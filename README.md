@@ -2,9 +2,9 @@
 
 Raven's OSINT capability showcase: passive reconnaissance, entity resolution and source verification for African markets.
 
-This is a static Next.js 16.4.6 website with seven locales (`en`, `sw`, `fr`, `es`, `de`, `ja`, `pt`), complete translated copy in every locale, SEO metadata (canonical, hreflang, JSON-LD, sitemap, robots) and no backend or database. The root path detects the browser language on first visit; a compact language control in the header lets visitors switch manually, and that choice is remembered.
+This is a Next.js 16.4.6 website with seven locales (`en`, `sw`, `fr`, `es`, `de`, `ja`, `pt`), complete translated copy in every locale, SEO metadata (canonical, hreflang, JSON-LD, sitemap, robots), server-only feed handlers at `/api/feeds/*` and no database. Pages are prerenderable; only the feed API is request-time. The root path detects the browser language on first visit; a compact language control in the header lets visitors switch manually, and that choice is remembered.
 
-The home page **is** a fullscreen MapLibre GL JS globe: the map canvas is fixed to the entire viewport and there is no page scroll. The only persistent HUD is the top status bar, the left layer panel with its intel feed, the right tool rail, the map attribution and the language control; on small screens the layer panel collapses behind a toggle into a bottom sheet. It renders bundled, hand-authored **DEMO** records across eleven toggleable layers (aviation, maritime, satellites, public cameras, sample and USGS earthquakes, fires, cyber signals, news events, conflict zones and submarine cable segments). The only optional live source is the keyless USGS earthquake feed; when it cannot be reached the UI keeps the last good response or shows no live markers and marks the layer **DEGRADED**. No record is presented as live collection. If the CARTO basemap CDN is unreachable, the map falls back to a minimal offline style and the status chip reads **DEGRADED**; if WebGL is unavailable a readable **DEGRADED** panel replaces the map.
+The home page **is** a fullscreen MapLibre GL JS globe: the map canvas is fixed to the entire viewport and there is no page scroll. The only persistent HUD is the top status bar, the left layer panel with its intel feed, the right tool rail, the map attribution and the language control; on small screens the layer panel collapses behind a toggle into a bottom sheet. It renders bundled, hand-authored **DEMO** records across eleven toggleable layers (aviation, maritime, satellites, public cameras, sample and USGS earthquakes, fires, cyber signals, news events, conflict zones and submarine cable segments). Live data, when configured, comes from keyless public endpoints and from server-side `/api/feeds/*` routes that hold provider keys; the browser never receives those keys. Feed states are honest: `live` (fresh upstream response), `degraded` (a lower-fidelity fallback was used), `stale` (refresh failed; last good observation served with its original timestamp), `unavailable` (no data and no cached value) and `key_missing` (keyed source has no key). No substitute records are fabricated, and nothing is presented as live collection unless a live source supplied it. If the CARTO basemap CDN is unreachable, the map falls back to a minimal offline style and the status chip reads **DEGRADED**; if WebGL is unavailable a readable **DEGRADED** panel replaces the map.
 
 A custom boot overlay shows an adapted Eye of Horus mark from OSIRIS (MIT, credited in `docs/third-party-libraries.md`) with a pulse/scan animation and localized progress text. It fades out once the map has loaded a style and painted a frame, and a 15-second deadline plus the WebGL/offline fallbacks guarantee it never becomes a permanent screen.
 
@@ -25,7 +25,11 @@ The nginx policy keeps the existing hardening and adds a narrow `connect-src` al
 
 ## Environment variables
 
-All values are optional and read at **build time** (Next.js inlines `NEXT_PUBLIC_*` into the export). Unset or blank values are no-ops: no placeholder IDs, fake tokens or third-party script URLs appear in the built HTML. Rebuild after changing any value; a single image cannot carry different values to different environments.
+Two classes of configuration exist and must not be mixed.
+
+### Build-time public values (`NEXT_PUBLIC_*`)
+
+All values in this class are optional and read at **build time** (Next.js inlines `NEXT_PUBLIC_*` into client JavaScript). Unset or blank values are no-ops: no placeholder IDs, fake tokens or third-party script URLs appear in the built HTML. Rebuild after changing any value; a single build cannot carry different values to different environments.
 
 | Variable | Purpose | Behaviour when set |
 | --- | --- | --- |
@@ -35,6 +39,23 @@ All values are optional and read at **build time** (Next.js inlines `NEXT_PUBLIC
 | `NEXT_PUBLIC_GSC_VERIFICATION_TOKEN` | Google Search Console HTML verification token | Emits `<meta name="google-site-verification">` in the static `<head>` of all seven locales |
 
 The two analytics scripts are client-side only and never appear in the exported HTML. Supply real values through the build environment (local shell or CI secrets); do not commit them.
+
+### Server-side feed keys (never `NEXT_PUBLIC_*`)
+
+The live feed handlers read these at runtime from the process environment, not from client JavaScript. All are optional; licences, attribution and commercial verdicts are recorded in `docs/third-party-libraries.md`.
+
+| Variable | Feed | Value needed |
+| --- | --- | --- |
+| `AISSTREAM_API_KEY` | Live vessels via AISStream.io WebSocket | Required to enable that layer |
+| `FIRMS_MAP_KEY` | NASA FIRMS area fires | Optional; keyless global CSV already used |
+| `LL2_API_TOKEN` | Launch Library 2 launches | Optional courtesy/token |
+| `TOMTOM_API_KEY` | TomTom live traffic flow | Required to enable that layer |
+| `CLOUDFLARE_API_TOKEN` | Cloudflare Radar signals | Required to enable that layer |
+| `TFL_APP_KEY` | TfL CCTV cameras | Optional; raises the rate limit |
+
+Locally, copy the names from `.env.example` into an untracked `.env.local` at the project root (or export them in the shell) before `npm run dev`; `.env.local` is gitignored. In Vercel, use **Project → Settings → Environment Variables**, add each name and value for the environments that need it (Preview and/or Production), then redeploy so the handlers pick up the change. Never commit real values.
+
+Do **not** add a `NEXT_PUBLIC_` prefix to any of these keys: that prefix embeds the value in client JavaScript at build time, publishing it and breaking server-only WebSocket/REST calls. A missing or blank key is safe: that layer reports **`key_missing`** and shows no fake data. Feed states are `live`, `degraded`, `stale`, `unavailable` and `key_missing`; bundled sample layers are shown as `demo` and never presented as live.
 
 ## Verification
 
