@@ -27,6 +27,7 @@ const ALLOWED_HOSTS = new Set([
   "stream.aisstream.io",
   "all.api.radio-browser.info",
   "api.cloudflare.com",
+  "nominatim.openstreetmap.org",
 ]);
 
 // Directory-returned Radio Browser peers are allowed only inside this shape.
