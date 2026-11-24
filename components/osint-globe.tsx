@@ -57,7 +57,6 @@ const DEFAULT_ACTIVE = Object.fromEntries(LAYER_IDS.map((id) => [id, true])) as 
 
 type GlobeProps = {
   globe: GlobeDictionary;
-  hero: { eyebrow: string; title: string; summary: string };
 };
 
 function webglAvailable(): boolean {
@@ -89,7 +88,7 @@ function entityFromFeature(feature: Feature<Point, OsintProperties>): Entity | n
   };
 }
 
-export function OsintGlobe({ globe, hero }: GlobeProps) {
+export function OsintGlobe({ globe }: GlobeProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const popupRef = useRef<maplibregl.Popup | null>(null);
@@ -555,59 +554,77 @@ export function OsintGlobe({ globe, hero }: GlobeProps) {
         </div>
       ) : null}
 
-      {/* Top status bar */}
-      <div className="glass-panel hud-mono pointer-events-none absolute inset-x-3 top-3 z-10 flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-[10px] uppercase tracking-[0.18em] text-slate-300 sm:inset-x-6">
-        <span className="flex items-center gap-3">
+      {/* Top status bar: one row at every width. Tighter type on small screens
+          keeps the brand, badge, clock, count and live chip wrap-free. */}
+      <div className="glass-panel hud-mono pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-nowrap items-center justify-between gap-2 whitespace-nowrap px-3 py-2 text-[9px] text-slate-300 sm:inset-x-6 sm:gap-4 sm:px-4 sm:text-[10px] sm:tracking-[0.14em]">
+        <span className="flex shrink-0 items-center gap-2 sm:gap-3">
           <span className="font-semibold text-cyan-300">RAVEN / OSINT</span>
           <StatusChip kind="demo" text={d.sampleBadge} />
         </span>
-        <span className="flex items-center gap-4">
+        <span className="flex shrink-0 items-center gap-2 sm:gap-4">
           <span>{d.zulu} {zulu || "--:--:--"}</span>
           <span>{visibleTotal} {d.entities}</span>
           <StatusChip kind={offlineStyle ? "degraded" : feedStatus} text={offlineStyle ? d.status.degraded : feedStatus === "live" ? d.status.live : d.status.demo} />
         </span>
       </div>
 
-      {/* Hero stays in the crawlable HTML but does not block map input. */}
-      <div className="pointer-events-none absolute inset-x-4 top-16 z-10 mx-auto max-w-2xl text-center sm:top-20">
-        <p className="hud-mono text-[10px] uppercase tracking-[0.35em] text-amber-300/90">{hero.eyebrow}</p>
-        <h1 className="hero-title mt-2 text-xl font-semibold leading-tight text-white sm:text-3xl">{hero.title}</h1>
-        <p className="mx-auto mt-2 hidden max-w-xl text-xs leading-6 text-slate-300 sm:block">{hero.summary}</p>
+      {/* Left rail: one cohesive column bounded between the status bar and the
+          map edge. The layer list scrolls subtly inside its own flex space and
+          the intel feed sits directly beneath it with a clear gap. */}
+      <div className="pointer-events-none absolute bottom-3 left-3 top-14 z-10 flex w-52 flex-col gap-2 sm:bottom-6 sm:left-6 sm:top-16 sm:w-64">
+        <aside aria-label={d.layerPanelTitle} className="glass-panel pointer-events-auto flex min-h-0 flex-1 flex-col p-3">
+          <p className="hud-mono mb-2 shrink-0 text-[10px] uppercase tracking-[0.2em] text-cyan-300">{d.layerPanelTitle}</p>
+          <div className="osint-layer-scroll -mr-1 min-h-0 flex-1 overflow-y-auto pr-1">
+            {LAYER_GROUPS.map((group) => (
+              <div key={group} className="mb-3">
+                <p className="hud-mono mb-1 text-[9px] uppercase tracking-[0.18em] text-slate-500">{d.layerGroups[group]}</p>
+                <ul className="space-y-1">
+                  {LAYERS.filter((layer) => layer.group === group).map((layer) => {
+                    const state: BaseStatus = layer.source === "sample" ? "demo" : feedStatus;
+                    return (
+                      <li key={layer.id}>
+                        <label className="flex cursor-pointer items-center gap-2 rounded-md px-1 py-1 text-[11px] text-slate-300 hover:bg-white/5">
+                          <input
+                            type="checkbox"
+                            checked={activeLayers[layer.id]}
+                            onChange={() => toggleLayer(layer.id)}
+                            className="h-3 w-3 accent-cyan-400"
+                          />
+                          <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: layer.color }} aria-hidden="true" />
+                          <span className="min-w-0 flex-1 truncate">{d.layerNames[layer.id]}</span>
+                          <span className="hud-mono text-[9px] text-slate-500">{counts[layer.id]}</span>
+                          <StatusChip kind={state} text={d.status[state]} />
+                        </label>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </aside>
+
+        {/* Intel feed */}
+        <div className="glass-panel pointer-events-auto shrink-0 p-3">
+          <p className="hud-mono text-[9px] uppercase tracking-[0.2em] text-cyan-300">{d.feedTitle}</p>
+          <ul className="mt-1 space-y-1 text-[11px] text-slate-300">
+            {feed.length === 0 ? (
+              <li>{d.feedHint}</li>
+            ) : (
+              feed.map((entry, index) => (
+                <li key={`${entry.time}-${index}`} className="hud-mono truncate">
+                  <span className="mr-2 text-slate-500">{entry.time}</span>{entry.text}
+                </li>
+              ))
+            )}
+          </ul>
+          <p className="hud-mono mt-2 text-[9px] text-slate-500">{d.scanHint}</p>
+        </div>
       </div>
 
-      {/* Layer panel */}
-      <aside aria-label={d.layerPanelTitle} className="glass-panel absolute left-3 top-32 z-10 max-h-[52vh] w-56 overflow-y-auto p-3 sm:left-6 sm:top-40 sm:w-64">
-        <p className="hud-mono mb-2 text-[10px] uppercase tracking-[0.2em] text-cyan-300">{d.layerPanelTitle}</p>
-        {LAYER_GROUPS.map((group) => (
-          <div key={group} className="mb-3">
-            <p className="hud-mono mb-1 text-[9px] uppercase tracking-[0.18em] text-slate-500">{d.layerGroups[group]}</p>
-            <ul className="space-y-1">
-              {LAYERS.filter((layer) => layer.group === group).map((layer) => {
-                const state: BaseStatus = layer.source === "sample" ? "demo" : feedStatus;
-                return (
-                  <li key={layer.id}>
-                    <label className="flex cursor-pointer items-center gap-2 rounded-md px-1 py-1 text-[11px] text-slate-300 hover:bg-white/5">
-                      <input
-                        type="checkbox"
-                        checked={activeLayers[layer.id]}
-                        onChange={() => toggleLayer(layer.id)}
-                        className="h-3 w-3 accent-cyan-400"
-                      />
-                      <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: layer.color }} aria-hidden="true" />
-                      <span className="min-w-0 flex-1 truncate">{d.layerNames[layer.id]}</span>
-                      <span className="hud-mono text-[9px] text-slate-500">{counts[layer.id]}</span>
-                      <StatusChip kind={state} text={d.status[state]} />
-                    </label>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))}
-      </aside>
-
-      {/* Tool rail */}
-      <div className="glass-panel absolute right-3 top-32 z-10 flex flex-col gap-1 p-1 sm:right-6 sm:top-40">
+      {/* Tool rail: vertically centred and height-capped so it clears both
+          markers near the top and the attribution at the bottom. */}
+      <div className="glass-panel absolute right-3 top-1/2 z-10 flex max-h-[calc(100%-9rem)] -translate-y-1/2 flex-col gap-1 overflow-y-auto p-1 sm:right-6">
         <button type="button" title={d.zoomIn} aria-label={d.zoomIn} onClick={() => zoomBy(1)} disabled={mapUnavailable} className="tool-button">+</button>
         <button type="button" title={d.zoomOut} aria-label={d.zoomOut} onClick={() => zoomBy(-1)} disabled={mapUnavailable} className="tool-button">−</button>
         <button type="button" title={d.rotateLeft} aria-label={d.rotateLeft} onClick={() => rotateBy(-45)} disabled={mapUnavailable} className="tool-button">↶</button>
@@ -627,7 +644,7 @@ export function OsintGlobe({ globe, hero }: GlobeProps) {
 
       {/* Selection card */}
       {selected ? (
-        <div className="glass-panel absolute right-3 bottom-24 z-10 w-56 p-3 sm:right-6 sm:w-72">
+        <div className="glass-panel absolute right-3 bottom-24 z-20 w-56 p-3 sm:right-6 sm:w-72">
           <div className="flex items-start justify-between gap-2">
             <p className="hud-mono text-[9px] uppercase tracking-[0.18em] text-amber-300">{d.selectionTitle}</p>
             <button type="button" onClick={clearSelection} aria-label={d.close} className="text-xs text-slate-400 hover:text-white">✕</button>
@@ -638,25 +655,8 @@ export function OsintGlobe({ globe, hero }: GlobeProps) {
         </div>
       ) : null}
 
-      {/* Intel feed */}
-      <div className="glass-panel absolute bottom-3 left-3 right-3 z-10 p-3 sm:bottom-6 sm:left-6 sm:right-auto sm:max-w-lg">
-        <p className="hud-mono text-[9px] uppercase tracking-[0.2em] text-cyan-300">{d.feedTitle}</p>
-        <ul className="mt-1 space-y-1 text-[11px] text-slate-300">
-          {feed.length === 0 ? (
-            <li>{d.feedHint}</li>
-          ) : (
-            feed.map((entry, index) => (
-              <li key={`${entry.time}-${index}`} className="hud-mono truncate">
-                <span className="mr-2 text-slate-500">{entry.time}</span>{entry.text}
-              </li>
-            ))
-          )}
-        </ul>
-        <p className="hud-mono mt-2 text-[9px] text-slate-500">{d.scanHint}</p>
-      </div>
-
       {!ready && !mapUnavailable ? (
-        <p className="hud-mono pointer-events-none absolute bottom-24 left-1/2 z-10 -translate-x-1/2 text-[10px] uppercase tracking-[0.2em] text-slate-400">
+        <p className="hud-mono pointer-events-none absolute bottom-5 right-3 z-10 max-w-[9rem] text-right text-[10px] uppercase tracking-[0.2em] text-slate-400 sm:bottom-8 sm:left-1/2 sm:right-auto sm:max-w-none sm:-translate-x-1/2 sm:text-center">
           {d.title}
         </p>
       ) : null}

@@ -12,6 +12,32 @@ body {
 .hero-title { text-shadow: 0 0 18px rgba(0, 170, 255, 0.35); letter-spacing: 1px; }
 .notice { border: 1px solid rgba(251, 191, 36, 0.35); background: rgba(251, 191, 36, 0.08); }
 
+/* The hero is an opaque band above the globe: no basemap label or marker can
+   ever render behind the headline. The faint radial glow stays inside it. */
+.hero-band {
+  background-color: #04040a;
+  background-image: radial-gradient(circle at 50% 0%, rgba(14, 28, 51, 0.9) 0%, rgba(4, 4, 10, 0) 72%);
+}
+
+/* Bounded map viewport: the HUD rails fit inside it and the following section
+   starts cleanly after the divider, at every common viewport width. */
+.osint-map-section { height: clamp(440px, 56vh, 640px); }
+@media (max-width: 639px) {
+  .osint-map-section { height: clamp(420px, 50vh, 520px); }
+}
+/* Short desktop viewports: keep the whole HUD above the fold. */
+@media (max-height: 760px) {
+  .hero-band > div { padding-top: 1.25rem; padding-bottom: 1.25rem; }
+  .hero-band h1 { font-size: 1.5rem; line-height: 1.2; }
+  .hero-band p:last-child { margin-top: 0.75rem; }
+}
+
+/* Subtle, self-contained scrollbar for the bounded layer list. */
+.osint-layer-scroll { scrollbar-width: thin; scrollbar-color: rgba(0, 229, 255, 0.35) transparent; }
+.osint-layer-scroll::-webkit-scrollbar { width: 5px; }
+.osint-layer-scroll::-webkit-scrollbar-track { background: transparent; }
+.osint-layer-scroll::-webkit-scrollbar-thumb { background: rgba(0, 229, 255, 0.3); border-radius: 999px; }
+
 /* Dark operations HUD: cyan/gold on near-black, no external font requests.
    JetBrains Mono / Inter are preferred when installed locally; the system
    monospace and sans-serif stacks are the keyless fallback. */
