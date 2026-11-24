@@ -3,10 +3,16 @@ import { locales, type Locale } from "./i18n";
 /** Canonical origin — used for canonical URLs, hreflang, sitemap and JSON-LD. */
 export const site = {
   name: "Raven OSINT",
-  origin: process.env.NEXT_PUBLIC_SITE_ORIGIN ?? "https://osint.raven-innovations-ltd.com",
+  origin: process.env.NEXT_PUBLIC_SITE_ORIGIN ?? "https://osint.andrewaliela.com",
   locales,
   defaultLocale: "en" as Locale,
   contactEmail: "hello@raven-innovations-ltd.com",
+  author: { name: "Andrew Aliela", url: "https://andrewaliela.com" },
+  assets: {
+    favicon: "/favicon.ico",
+    appleTouchIcon: "/apple-touch-icon.png",
+    socialImage: "/og-image.png",
+  },
 } as const;
 
 /** Locale-aware path: English is unprefixed, other locales carry a prefix. */

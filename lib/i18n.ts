@@ -15,6 +15,17 @@ export const localeNames: Record<Locale, string> = {
   pt: "Português",
 };
 
+/** Open Graph locale codes (language_TERRITORY) for `og:locale`. */
+export const ogLocales: Record<Locale, string> = {
+  en: "en_GB",
+  sw: "sw_KE",
+  fr: "fr_FR",
+  es: "es_ES",
+  de: "de_DE",
+  ja: "ja_JP",
+  pt: "pt_PT",
+};
+
 export function isLocale(value: string): value is Locale {
   return (locales as readonly string[]).includes(value);
 }

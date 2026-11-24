@@ -13,6 +13,19 @@ npm run dev
 
 `docker compose up --build` serves the exported site on host port `8111`. For local Compose the external `raven-edge` network must exist (or be created); the deploy Compose file binds no host port and relies on the shared edge.
 
+## Environment variables
+
+All values are optional and read at **build time** (Next.js inlines `NEXT_PUBLIC_*` into the export). Unset or blank values are no-ops: no placeholder IDs, fake tokens or third-party script URLs appear in the built HTML. Rebuild after changing any value; a single image cannot carry different values to different environments.
+
+| Variable | Purpose | Behaviour when set |
+| --- | --- | --- |
+| `NEXT_PUBLIC_SITE_ORIGIN` | Canonical origin for canonical URLs, hreflang, sitemap, robots and JSON-LD | Defaults to `https://osint.andrewaliela.com` |
+| `NEXT_PUBLIC_META_PIXEL_ID` | Meta (Facebook) Pixel ID | Injects `fbevents.js` and fires `PageView` after hydration |
+| `NEXT_PUBLIC_GA_MEASUREMENT_ID` | Google Analytics 4 measurement ID | Injects `gtag.js` and sends a `config` event after hydration |
+| `NEXT_PUBLIC_GSC_VERIFICATION_TOKEN` | Google Search Console HTML verification token | Emits `<meta name="google-site-verification">` in the static `<head>` of all seven locales |
+
+The two analytics scripts are client-side only and never appear in the exported HTML. Supply real values through the build environment (local shell or CI secrets); do not commit them.
+
 ## Verification
 
 ```bash
