@@ -1,4 +1,5 @@
 import { emptyPayload, safeError, type FeedPayload } from "../feed-contract";
+import { attackOriginsFeed } from "./attack-origins";
 import { aviationFeed } from "./aviation";
 import { cablesFeed } from "./cables";
 import { cctvFeed } from "./cctv";
@@ -6,6 +7,7 @@ import { conflictFeed } from "./conflict";
 import { cyberFeed } from "./cyber";
 import { firesFeed } from "./fires";
 import { maritimeFeed } from "./maritime";
+import { netOutagesFeed } from "./net-outages";
 import { newsFeed } from "./news";
 import { radioFeed } from "./radio";
 import { seismicFeed } from "./seismic";
@@ -32,6 +34,8 @@ export const FEED_IDS = [
   "maritime",
   "traffic",
   "cables",
+  "net-outages",
+  "attack-origins",
 ] as const;
 
 export type FeedId = (typeof FEED_IDS)[number];
@@ -50,6 +54,8 @@ const PROVIDERS: Record<FeedId, () => Promise<FeedPayload>> = {
   maritime: maritimeFeed,
   traffic: trafficFeed,
   cables: cablesFeed,
+  "net-outages": netOutagesFeed,
+  "attack-origins": attackOriginsFeed,
 };
 
 export function isFeedId(id: string): id is FeedId {

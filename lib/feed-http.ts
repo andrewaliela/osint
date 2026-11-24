@@ -26,6 +26,7 @@ const ALLOWED_HOSTS = new Set([
   "api.tomtom.com",
   "stream.aisstream.io",
   "all.api.radio-browser.info",
+  "api.cloudflare.com",
 ]);
 
 // Directory-returned Radio Browser peers are allowed only inside this shape.
