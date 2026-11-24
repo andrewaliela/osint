@@ -111,7 +111,10 @@ export function OsintGlobe({ globe, hero }: GlobeProps) {
   const [selected, setSelected] = useState<Entity | null>(null);
   const [liveFeatures, setLiveFeatures] = useState<Feature<Point, OsintProperties>[]>([]);
   const [feedStatus, setFeedStatus] = useState<BaseStatus>("degraded");
-  const [zulu, setZulu] = useState(() => new Date().toISOString().slice(11, 19));
+  // Deterministic on the server: the real clock starts only after hydration,
+  // otherwise the prerendered second and the browser's second differ and React
+  // reports a hydration mismatch (#418).
+  const [zulu, setZulu] = useState("");
   const [feed, setFeed] = useState<FeedEntry[]>([]);
 
   useEffect(() => {
@@ -220,7 +223,9 @@ export function OsintGlobe({ globe, hero }: GlobeProps) {
       queueMicrotask(() => setMapUnavailable(true));
       return;
     }
-    map.setProjection({ type: "globe" });
+    // Do NOT call setProjection here: MapLibre rejects it until the style is
+    // loaded ("Style is not done loading"). The projection is applied from the
+    // style-ready handler below, together with all style-dependent layers.
     mapRef.current = map;
 
     // Style watchdog: if the keyless basemap cannot be reached, swap to the
@@ -246,6 +251,7 @@ export function OsintGlobe({ globe, hero }: GlobeProps) {
     }, 550);
 
     function installLayers(target: maplibregl.Map) {
+      if (!target.isStyleLoaded()) return;
       if (target.getSource("osint-terminator")) return;
 
       const terminator = solarTerminator(new Date());
@@ -380,11 +386,21 @@ export function OsintGlobe({ globe, hero }: GlobeProps) {
       if (cancelled) return;
       window.clearTimeout(watchdog);
       styleReadyRef.current = true;
+      if (!map.isStyleLoaded()) {
+        window.setTimeout(() => {
+          if (!cancelled) onStyleReady();
+        }, 150);
+        return;
+      }
       try {
+        map.resize();
         installLayers(map);
         applyVisibility(map, activeRef.current);
         applyFeedData(map, liveRef.current);
-        if (projectionRef.current === "mercator") map.setProjection({ type: "mercator" });
+        // The style is ready now, so projection changes are safe here. The
+        // globe is the default view; the tool rail can switch to mercator.
+        const requested = projectionRef.current;
+        if (map.getProjection()?.type !== requested) map.setProjection({ type: requested });
       } catch {
         setMapUnavailable(true);
         return;
@@ -462,7 +478,9 @@ export function OsintGlobe({ globe, hero }: GlobeProps) {
   }, [applyFeedData]);
 
   useEffect(() => {
-    const timer = window.setInterval(() => setZulu(new Date().toISOString().slice(11, 19)), 1_000);
+    const tick = () => setZulu(new Date().toISOString().slice(11, 19));
+    queueMicrotask(tick);
+    const timer = window.setInterval(tick, 1_000);
     return () => window.clearInterval(timer);
   }, []);
 
@@ -473,7 +491,7 @@ export function OsintGlobe({ globe, hero }: GlobeProps) {
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !ready) return;
+    if (!map || !ready || !map.isStyleLoaded()) return;
     if (map.getProjection()?.type !== projection) map.setProjection({ type: projection });
   }, [projection, ready]);
 
@@ -521,7 +539,15 @@ export function OsintGlobe({ globe, hero }: GlobeProps) {
 
   return (
     <div className="osint-globe relative h-full w-full overflow-hidden bg-[#04040A]">
-      <div ref={containerRef} className="absolute inset-0" aria-hidden="true" />
+      {/* Inline sizing is deliberate: maplibre-gl.css adds `.maplibregl-map`
+          with `position: relative`, which otherwise overrides Tailwind's
+          `.absolute` and collapses this container to height 0. */}
+      <div
+        ref={containerRef}
+        className="absolute inset-0"
+        style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, width: "100%", height: "100%" }}
+        aria-hidden="true"
+      />
 
       {mapUnavailable ? (
         <div className="absolute inset-0 z-20 flex items-center justify-center p-6">
@@ -536,7 +562,7 @@ export function OsintGlobe({ globe, hero }: GlobeProps) {
           <StatusChip kind="demo" text={d.sampleBadge} />
         </span>
         <span className="flex items-center gap-4">
-          <span>{d.zulu} {zulu}</span>
+          <span>{d.zulu} {zulu || "--:--:--"}</span>
           <span>{visibleTotal} {d.entities}</span>
           <StatusChip kind={offlineStyle ? "degraded" : feedStatus} text={offlineStyle ? d.status.degraded : feedStatus === "live" ? d.status.live : d.status.demo} />
         </span>
