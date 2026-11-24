@@ -2,7 +2,7 @@
 
 Raven's OSINT capability showcase: passive reconnaissance, entity resolution and source verification for African markets.
 
-This is a static Next.js 16.4.6 website with seven locales (`en`, `sw`, `fr`, `es`, `de`, `ja`, `pt`), SEO metadata (canonical, hreflang, JSON-LD, sitemap, robots) and no backend or database. Page copy is **placeholder content**, visibly marked in the HTML; real copy and open decisions await owner review.
+This is a static Next.js 16.4.6 website with seven locales (`en`, `sw`, `fr`, `es`, `de`, `ja`, `pt`), complete translated copy in every locale, SEO metadata (canonical, hreflang, JSON-LD, sitemap, robots) and no backend or database. The root path detects the browser language on first visit; a compact language control in the header lets visitors switch manually, and that choice is remembered.
 
 ## Local development
 

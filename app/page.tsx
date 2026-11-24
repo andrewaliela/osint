@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { LocaleRedirect } from "@/components/locale-redirect";
 import { SiteHome } from "@/components/site-home";
 import { dictionary } from "@/lib/dictionaries";
 import { alternateLanguages } from "@/lib/site";
@@ -14,5 +15,10 @@ export const metadata: Metadata = {
 };
 
 export default function Home() {
-  return <SiteHome locale="en" />;
+  return (
+    <>
+      <LocaleRedirect />
+      <SiteHome locale="en" />
+    </>
+  );
 }

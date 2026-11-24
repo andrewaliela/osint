@@ -1,4 +1,4 @@
-import { dictionary, features } from "@/lib/dictionaries";
+import { dictionary } from "@/lib/dictionaries";
 import type { Locale } from "@/lib/i18n";
 import { SiteShell } from "./site-shell";
 
@@ -24,7 +24,7 @@ export function SiteHome({ locale }: { locale: Locale }) {
             </h2>
           </div>
           <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {features.map((feature, index) => (
+            {d.features.map((feature, index) => (
               <li
                 key={feature.title}
                 className="rounded-xl border border-white/10 bg-white/5 p-5"
