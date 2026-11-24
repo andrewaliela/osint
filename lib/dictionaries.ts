@@ -31,6 +31,7 @@ export type GlobeDictionary = {
   sampleNoteBody: string;
   attribution: string;
   mapUnavailable: string;
+  loading: { status: string; ready: string; failed: string };
 };
 
 export type Dictionary = {
@@ -81,7 +82,8 @@ const en: Dictionary = {
     sampleNoteTitle: "About this demonstration",
     sampleNoteBody: "The globe uses hand-authored sample records and an optional keyless USGS earthquake feed. It demonstrates Raven's OSINT interface; it collects no data and makes no real-time claim. Visual patterns are adapted from OSIRIS (MIT) and functional ideas from God's Eye View (MIT code only — no third-party datasets are bundled).",
     attribution: "Map © CARTO / OpenStreetMap contributors · MapLibre GL JS (BSD-3) · Sample records by Raven",
-    mapUnavailable: "3D map unavailable: WebGL could not start. The sample data and capability notes remain below.",
+    mapUnavailable: "3D map unavailable: WebGL could not start. The HUD stays visible in limited mode; sample layers remain listed on the left.",
+      loading: { status: "Acquiring basemap · aligning layers", ready: "Globe ready", failed: "3D view unavailable — limited mode" },
   },
   footer: "Open-source intelligence for African markets.",
   features: [
@@ -128,7 +130,8 @@ export const dictionaries: Record<Locale, Dictionary> = {
       sampleNoteTitle: "Kuhusu onyesho hili",
       sampleNoteBody: "Globe hii inatumia rekodi za mfano zilizoandikwa kwa mkono na chanzo cha hiari cha USGS. Inaonyesha kiolesura cha OSINT cha Raven; haikusanyi data wala kudai hali ya wakati halisi.",
       attribution: "Ramani © CARTO / washiriki wa OpenStreetMap · MapLibre GL JS (BSD-3) · Rekodi za mfano na Raven",
-      mapUnavailable: "Ramani ya 3D haipatikani: WebGL haikuweza kuanza. Data ya mfano na maelezo yako chini.",
+      mapUnavailable: "Ramani ya 3D haipatikani: WebGL haikuweza kuanza. HUD inabaki katika hali ndogo; safu za mfano zimeorodheshwa kushoto.",
+      loading: { status: "Inapata ramani · inapanga safu", ready: "Globe iko tayari", failed: "Mtazamo wa 3D haupatikani — hali ndogo" },
     },
     footer: "Ujasusi wa chanzo wazi kwa masoko ya Afrika.",
     features: [
@@ -172,7 +175,8 @@ export const dictionaries: Record<Locale, Dictionary> = {
       sampleNoteTitle: "À propos de cette démonstration",
       sampleNoteBody: "Ce globe utilise des exemples rédigés à la main et, en option, le flux USGS sans clé. Il illustre l'interface OSINT de Raven ; il ne collecte aucune donnée et ne prétend pas couvrir l'actualité en temps réel.",
       attribution: "Carte © CARTO / contributeurs OpenStreetMap · MapLibre GL JS (BSD-3) · Exemples par Raven",
-      mapUnavailable: "Carte 3D indisponible : WebGL n'a pas pu démarrer. Les exemples et les notes restent accessibles ci-dessous.",
+      mapUnavailable: "Carte 3D indisponible : WebGL n'a pas pu démarrer. Le HUD reste affiché en mode limité ; les couches d'exemple restent listées à gauche.",
+      loading: { status: "Chargement du fond de carte · alignement des couches", ready: "Globe prêt", failed: "Vue 3D indisponible — mode limité" },
     },
     footer: "Le renseignement de sources ouvertes pour les marchés africains.",
     features: [
@@ -216,7 +220,8 @@ export const dictionaries: Record<Locale, Dictionary> = {
       sampleNoteTitle: "Sobre esta demostración",
       sampleNoteBody: "Este globo usa registros de ejemplo creados a mano y, de forma opcional, el feed de USGS sin clave. Muestra la interfaz OSINT de Raven; no recopila datos ni afirma cobertura en tiempo real.",
       attribution: "Mapa © CARTO / colaboradores de OpenStreetMap · MapLibre GL JS (BSD-3) · Ejemplos de Raven",
-      mapUnavailable: "Mapa 3D no disponible: WebGL no pudo iniciarse. Los ejemplos y las notas siguen abajo.",
+      mapUnavailable: "Mapa 3D no disponible: WebGL no pudo iniciarse. El HUD permanece en modo limitado; las capas de ejemplo siguen a la izquierda.",
+      loading: { status: "Cargando el mapa base · alineando capas", ready: "Globo listo", failed: "Vista 3D no disponible — modo limitado" },
     },
     footer: "Inteligencia de fuentes abiertas para los mercados africanos.",
     features: [
@@ -260,7 +265,8 @@ export const dictionaries: Record<Locale, Dictionary> = {
       sampleNoteTitle: "Über diese Demonstration",
       sampleNoteBody: "Dieser Globus nutzt manuell erstellte Beispieldaten und optional den schlüsselfreien USGS-Feed. Er zeigt Ravens OSINT-Oberfläche; er sammelt keine Daten und behauptet keine Echtzeitabdeckung.",
       attribution: "Karte © CARTO / OpenStreetMap-Mitwirkende · MapLibre GL JS (BSD-3) · Beispieldaten von Raven",
-      mapUnavailable: "3D-Karte nicht verfügbar: WebGL konnte nicht starten. Beispieldaten und Hinweise bleiben unten verfügbar.",
+      mapUnavailable: "3D-Karte nicht verfügbar: WebGL konnte nicht starten. Das HUD bleibt im eingeschränkten Modus sichtbar; Beispielebenen stehen links.",
+      loading: { status: "Basiskarte wird geladen · Ebenen werden ausgerichtet", ready: "Globus bereit", failed: "3D-Ansicht nicht verfügbar — eingeschränkter Modus" },
     },
     footer: "Open-Source-Intelligence für afrikanische Märkte.",
     features: [
@@ -304,7 +310,8 @@ export const dictionaries: Record<Locale, Dictionary> = {
       sampleNoteTitle: "このデモについて",
       sampleNoteBody: "このグローブは手作成のサンプル記録と、任意のキー不要な USGS フィードを使用します。Raven の OSINT 画面を紹介するもので、データ収集やリアルタイム性を主張するものではありません。",
       attribution: "地図 © CARTO / OpenStreetMap 貢献者 · MapLibre GL JS (BSD-3) · サンプルデータは Raven 作成",
-      mapUnavailable: "3D 地図を表示できません: WebGL が起動しませんでした。サンプルデータと説明は下に残っています。",
+      mapUnavailable: "3D 地図を表示できません: WebGL が起動しませんでした。HUD は制限モードで表示され、サンプルレイヤーは左に残ります。",
+      loading: { status: "地図を読み込み中 · レイヤーを調整中", ready: "グローブの準備ができました", failed: "3D 表示を利用できません — 制限モード" },
     },
     footer: "アフリカ市場向けのオープンソースインテリジェンス。",
     features: [
@@ -348,7 +355,8 @@ export const dictionaries: Record<Locale, Dictionary> = {
       sampleNoteTitle: "Sobre esta demonstração",
       sampleNoteBody: "Este globo usa registos de exemplo criados à mão e, opcionalmente, o feed da USGS sem chave. Demonstra a interface OSINT da Raven; não recolhe dados nem afirma cobertura em tempo real.",
       attribution: "Mapa © CARTO / colaboradores do OpenStreetMap · MapLibre GL JS (BSD-3) · Exemplos da Raven",
-      mapUnavailable: "Mapa 3D indisponível: o WebGL não pôde iniciar. Os exemplos e as notas permanecem abaixo.",
+      mapUnavailable: "Mapa 3D indisponível: o WebGL não pôde iniciar. O HUD permanece em modo limitado; as camadas de exemplo continuam à esquerda.",
+      loading: { status: "A carregar o mapa base · a alinhar camadas", ready: "Globo pronto", failed: "Vista 3D indisponível — modo limitado" },
     },
     footer: "Inteligência de fontes abertas para os mercados africanos.",
     features: [

@@ -1,35 +1,22 @@
 @import "tailwindcss";
 
 :root { color-scheme: dark; }
-html { scroll-behavior: smooth; }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 body {
   background: #04040a;
   color: #f8fafc;
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
-.site-shell { background: radial-gradient(circle at 50% 0%, #0e1c33 0%, #070b14 55%, #04040a 100%); }
-.hero-title { text-shadow: 0 0 18px rgba(0, 170, 255, 0.35); letter-spacing: 1px; }
-.notice { border: 1px solid rgba(251, 191, 36, 0.35); background: rgba(251, 191, 36, 0.08); }
+/* The globe is the page. No document flow, no scroll, no content behind it. */
+.osint-viewport { position: fixed; inset: 0; width: 100vw; height: 100dvh; overflow: hidden; }
 
-/* The hero is an opaque band above the globe: no basemap label or marker can
-   ever render behind the headline. The faint radial glow stays inside it. */
-.hero-band {
-  background-color: #04040a;
-  background-image: radial-gradient(circle at 50% 0%, rgba(14, 28, 51, 0.9) 0%, rgba(4, 4, 10, 0) 72%);
-}
-
-/* Bounded map viewport: the HUD rails fit inside it and the following section
-   starts cleanly after the divider, at every common viewport width. */
-.osint-map-section { height: clamp(440px, 56vh, 640px); }
-@media (max-width: 639px) {
-  .osint-map-section { height: clamp(420px, 50vh, 520px); }
-}
-/* Short desktop viewports: keep the whole HUD above the fold. */
-@media (max-height: 760px) {
-  .hero-band > div { padding-top: 1.25rem; padding-bottom: 1.25rem; }
-  .hero-band h1 { font-size: 1.5rem; line-height: 1.2; }
-  .hero-band p:last-child { margin-top: 0.75rem; }
+/* Language control floats above the status bar's reserved right edge. */
+.osint-language { position: fixed; top: 0.75rem; right: 0.75rem; z-index: 40; }
+.osint-language button { padding: 0.4rem 0.55rem; font-size: 0.6875rem; }
+@media (min-width: 640px) {
+  .osint-language { right: 1.5rem; }
+  .osint-language button { padding: 0.5rem 0.75rem; font-size: 0.75rem; }
 }
 
 /* Subtle, self-contained scrollbar for the bounded layer list. */
@@ -97,3 +84,94 @@ body {
 .osint-popup-title { margin-top: 5px; color: #fff; font-size: 12px; font-weight: 600; }
 .osint-popup-detail { margin-top: 4px; color: #cbd5e1; font-size: 10px; line-height: 1.5; }
 .osint-popup-content .hud-chip { margin-top: 8px; }
+
+/* ---------------------------------------------------------------------------
+   Boot overlay. The Eye of Horus mark is adapted from OSIRIS (MIT); see
+   public/eye-of-horus.svg and docs/third-party-libraries.md. The overlay is
+   removed by OsintGlobe after MapLibre paints a frame (or after a hard
+   deadline), so it can never become a permanent screen.
+--------------------------------------------------------------------------- */
+.osint-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.85rem;
+  padding: 1.5rem;
+  text-align: center;
+  background: radial-gradient(circle at 50% 42%, #0b1b2e 0%, #050811 46%, #04040a 100%);
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 700ms ease, visibility 700ms ease;
+}
+.osint-loader--leaving { opacity: 0; visibility: hidden; pointer-events: none; }
+.osint-loader__halo {
+  position: absolute;
+  width: min(62vmin, 440px);
+  aspect-ratio: 1;
+  border: 1px solid rgba(0, 229, 255, 0.18);
+  border-radius: 50%;
+  box-shadow: 0 0 60px rgba(0, 229, 255, 0.07), inset 0 0 60px rgba(0, 229, 255, 0.05);
+  animation: osint-halo 3.4s ease-in-out infinite;
+}
+.osint-loader__halo::after {
+  content: "";
+  position: absolute;
+  inset: 14%;
+  border: 1px dashed rgba(212, 175, 55, 0.22);
+  border-radius: 50%;
+}
+.osint-loader__mark {
+  position: relative;
+  width: min(52vw, 260px);
+  overflow: hidden;
+  filter: drop-shadow(0 0 22px rgba(212, 175, 55, 0.32));
+  animation: osint-eye 3.4s ease-in-out infinite;
+}
+.osint-loader__mark img { display: block; width: 100%; height: auto; }
+.osint-loader__scan {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -20%;
+  height: 20%;
+  background: linear-gradient(180deg, transparent, rgba(0, 229, 255, 0.22), transparent);
+  animation: osint-scan 2.2s ease-in-out infinite;
+}
+.osint-loader__brand { margin-top: 0.6rem; font-size: 10px; letter-spacing: 0.4em; color: #d4af37; }
+.osint-loader__title { font-size: 1.05rem; font-weight: 600; letter-spacing: 0.04em; color: #f8fafc; }
+.osint-loader__track { width: min(64vw, 260px); height: 2px; overflow: hidden; background: rgba(255, 255, 255, 0.12); }
+.osint-loader__bar {
+  display: block;
+  height: 100%;
+  width: 38%;
+  background: linear-gradient(90deg, #d4af37, #00e5ff);
+  animation: osint-progress 1.9s ease-in-out infinite;
+}
+.osint-loader__status { min-height: 1.2em; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: #7dd3fc; }
+
+@keyframes osint-halo {
+  0%, 100% { transform: scale(0.96); opacity: 0.55; }
+  50% { transform: scale(1.04); opacity: 1; }
+}
+@keyframes osint-eye {
+  0%, 100% { opacity: 0.82; transform: scale(0.985); }
+  50% { opacity: 1; transform: scale(1.015); }
+}
+@keyframes osint-scan {
+  0% { top: -20%; }
+  100% { top: 100%; }
+}
+@keyframes osint-progress {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(300%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .osint-loader__halo, .osint-loader__mark, .osint-loader__scan, .osint-loader__bar { animation: none; }
+  .osint-loader__scan { top: 40%; }
+  .osint-loader__bar { width: 100%; }
+}

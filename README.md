@@ -4,7 +4,11 @@ Raven's OSINT capability showcase: passive reconnaissance, entity resolution and
 
 This is a static Next.js 16.4.6 website with seven locales (`en`, `sw`, `fr`, `es`, `de`, `ja`, `pt`), complete translated copy in every locale, SEO metadata (canonical, hreflang, JSON-LD, sitemap, robots) and no backend or database. The root path detects the browser language on first visit; a compact language control in the header lets visitors switch manually, and that choice is remembered.
 
-The home page is dominated by an interactive MapLibre GL JS globe. It renders bundled, hand-authored **DEMO** records across eleven toggleable layers (aviation, maritime, satellites, public cameras, sample and USGS earthquakes, fires, cyber signals, news events, conflict zones and submarine cable segments), with a status bar, layer panel, tool rail, detail card and selection feed. The only optional live source is the keyless USGS earthquake feed; when it cannot be reached the UI keeps the last good response or shows no live markers and marks the layer **DEGRADED**. No record is presented as live collection. If the CARTO basemap CDN is unreachable, the map falls back to a minimal offline style and the status chip reads **DEGRADED**; if WebGL is unavailable a readable message replaces the map.
+The home page **is** a fullscreen MapLibre GL JS globe: the map canvas is fixed to the entire viewport and there is no page scroll. The only persistent HUD is the top status bar, the left layer panel with its intel feed, the right tool rail, the map attribution and the language control; on small screens the layer panel collapses behind a toggle into a bottom sheet. It renders bundled, hand-authored **DEMO** records across eleven toggleable layers (aviation, maritime, satellites, public cameras, sample and USGS earthquakes, fires, cyber signals, news events, conflict zones and submarine cable segments). The only optional live source is the keyless USGS earthquake feed; when it cannot be reached the UI keeps the last good response or shows no live markers and marks the layer **DEGRADED**. No record is presented as live collection. If the CARTO basemap CDN is unreachable, the map falls back to a minimal offline style and the status chip reads **DEGRADED**; if WebGL is unavailable a readable **DEGRADED** panel replaces the map.
+
+A custom boot overlay shows an adapted Eye of Horus mark from OSIRIS (MIT, credited in `docs/third-party-libraries.md`) with a pulse/scan animation and localized progress text. It fades out once the map has loaded a style and painted a frame, and a 15-second deadline plus the WebGL/offline fallbacks guarantee it never becomes a permanent screen.
+
+The former hero, feature cards, sample note and authorisation notice are no longer displayed. Their localized copy remains in the exported HTML in a visually hidden (`sr-only`) block, alongside the unchanged title, description, canonical/hreflang, Open Graph, Twitter, JSON-LD, robots, favicon and author metadata, so crawlers still see meaningful page content in all seven locales.
 
 ## Local development
 
@@ -45,7 +49,7 @@ test -f out/index.html && for l in sw fr es de ja pt; do test -f "out/$l/index.h
 grep -riE 'placeholder|coming soon' app components lib out --exclude-dir=_next # must be empty
 ```
 
-The build writes a static export to `out/`. The globe is a client component prerendered into each locale's HTML, so the hero copy, layer names and honest sample-data note remain crawlable without JavaScript; the WebGL map itself starts after hydration. See `docs/testing-plan.md` for what is and is not verified.
+The build writes a static export to `out/`. The globe is a client component prerendered into each locale's HTML, so the hidden marketing copy, layer names and sample-data note remain crawlable without JavaScript; the WebGL map itself starts after hydration. Browser verification serves `out/` locally and captures headless Chrome at 1440×900, 1280×720 and 390×844 (`/tmp/opencode/osint-fullscreen-*.png`), checking for page/console errors, overlay removal, fullscreen geometry, language control visibility and panel overlap. See `docs/testing-plan.md` for what is and is not verified.
 
 ## Deployment
 
