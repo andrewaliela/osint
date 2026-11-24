@@ -37,7 +37,8 @@ function checkShape(id, body) {
       errors.push(`feature ${i}: properties must have id, name, detail`);
     }
     const keys = Object.keys(props ?? {});
-    if (keys.some((k) => !["id", "name", "detail", "category"].includes(k))) {
+    // mediaUrl/mediaType are the cctv-only click-through media contract.
+    if (keys.some((k) => !["id", "name", "detail", "category", "mediaUrl", "mediaType"].includes(k))) {
       errors.push(`feature ${i}: unexpected properties ${keys.join(",")}`);
     }
   }
