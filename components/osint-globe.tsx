@@ -1,9 +1,11 @@
 "use client";
 
 /**
- * Interactive OSINT globe. All bundled records are SAMPLE data; the only
- * optional live source is the keyless USGS earthquake feed. No feed requires
- * an API key and no third-party dataset is bundled.
+ * Interactive OSINT globe. No observation records are bundled: every marker
+ * comes from this project's own `/api/feeds/{layerId}` endpoint. Each layer is
+ * polled at its own cadence, keeps its last good response on failure and
+ * reports its source and state (live, degraded, stale, unavailable, key
+ * missing or loading). Nothing is labelled live unless the API says so.
  *
  * MapLibre GL JS is BSD-3-Clause. The dark basemap is CARTO Dark Matter
  * (CARTO basemap + OpenStreetMap contributors); its attribution control stays
@@ -13,25 +15,29 @@
 
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import type { Feature, Point, Polygon } from "geojson";
+import type { Feature, FeatureCollection, LineString, Point, Polygon } from "geojson";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { GlobeDictionary } from "@/lib/dictionaries";
 import { LoadingOverlay, type LoaderState } from "./loading-overlay";
 import {
+  AGGREGATE_LAYER_IDS,
   EMPTY_COLLECTION,
+  FEED_INTERVAL_MS,
+  FEED_TIMEOUT_MS,
   LAYERS,
   LAYER_GROUPS,
   LAYER_IDS,
-  SAMPLE_COUNTS,
-  SAMPLE_GEOJSON,
+  LICENSING_EXCLUDED,
+  emptyCollection,
+  normalizeFeed,
   solarTerminator,
-  usgsToFeatures,
+  type FeedState,
+  type LayerFeed,
   type LayerId,
   type OsintProperties,
 } from "@/lib/osint-data";
 
 const ONLINE_STYLE_URL = "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json";
-const USGS_URL = "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson";
 
 /** Minimal keyless style used when the basemap CDN cannot be reached. */
 const OFFLINE_STYLE = {
@@ -40,14 +46,11 @@ const OFFLINE_STYLE = {
   layers: [{ id: "offline-background", type: "background", paint: { "background-color": "#04040A" } }],
 } as unknown as Parameters<maplibregl.Map["setStyle"]>[0];
 
-type BaseStatus = "demo" | "live" | "degraded";
-
 type Entity = {
   id: string;
-  category: LayerId;
+  layerId: LayerId;
   name: string;
   detail: string;
-  source: "sample" | "usgs";
   lat: number;
   lng: number;
 };
@@ -60,6 +63,28 @@ type GlobeProps = {
   globe: GlobeDictionary;
 };
 
+function initialFeeds(): Record<LayerId, LayerFeed> {
+  return Object.fromEntries(
+    LAYER_IDS.map((id) => [
+      id,
+      LICENSING_EXCLUDED.has(id)
+        ? {
+            state: "unavailable" as FeedState,
+            source: "",
+            reason: "Licensing restrictions",
+            reasonKey: "licensing" as const,
+            collection: emptyCollection(),
+          }
+        : {
+            state: "loading" as FeedState,
+            source: "",
+            reasonKey: "unknown" as const,
+            collection: emptyCollection(),
+          },
+    ]),
+  ) as Record<LayerId, LayerFeed>;
+}
+
 function webglAvailable(): boolean {
   try {
     const canvas = document.createElement("canvas");
@@ -69,24 +94,35 @@ function webglAvailable(): boolean {
   }
 }
 
-function StatusChip({ kind, text }: { kind: BaseStatus; text: string }) {
+function StatusChip({ kind, text }: { kind: string; text: string }) {
   return <span className={`hud-chip hud-chip--${kind}`}>{text}</span>;
 }
 
-function entityFromFeature(feature: Feature<Point, OsintProperties>): Entity | null {
-  const p = feature.properties;
-  if (!p || !p.id || !p.category) return null;
-  const coords = feature.geometry.coordinates;
-  if (!Array.isArray(coords) || coords.length < 2) return null;
-  return {
-    id: p.id,
-    category: p.category,
-    name: p.name,
-    detail: p.detail,
-    source: p.source,
-    lat: coords[1],
-    lng: coords[0],
-  };
+function chipKind(state: FeedState): string {
+  return state === "key_missing" ? "key-missing" : state;
+}
+
+/** Aggregate chip ignores licensing exclusions, which are an expected state. */
+function aggregateState(feeds: Record<LayerId, LayerFeed>): FeedState {
+  const states = AGGREGATE_LAYER_IDS.map((id) => feeds[id].state);
+  for (const state of ["key_missing", "unavailable", "degraded", "stale", "loading"] as FeedState[]) {
+    if (states.includes(state)) return state;
+  }
+  return "live";
+}
+
+function displaySource(d: GlobeDictionary, layerId: LayerId, feed: LayerFeed): string {
+  return feed.source || d.sourceLabels[layerId];
+}
+
+/** Always show a localized reason; a provider's raw English reason is data, not UI copy. */
+function localizedReason(d: GlobeDictionary, feed: LayerFeed): string {
+  return d.reasons[feed.reasonKey];
+}
+
+function feedDetail(d: GlobeDictionary, layerId: LayerId, feed: LayerFeed): string {
+  const source = displaySource(d, layerId, feed);
+  return feed.state === "live" ? source : `${source} · ${localizedReason(d, feed)}`;
 }
 
 export function OsintGlobe({ globe }: GlobeProps) {
@@ -98,8 +134,6 @@ export function OsintGlobe({ globe }: GlobeProps) {
   const activeRef = useRef<Record<LayerId, boolean>>(DEFAULT_ACTIVE);
   const projectionRef = useRef<"globe" | "mercator">("globe");
   const selectedRef = useRef<Entity | null>(null);
-  const liveRef = useRef<Feature<Point, OsintProperties>[]>([]);
-  const feedStatusRef = useRef<BaseStatus>("degraded");
   const styleReadyRef = useRef(false);
   const offlineRef = useRef(false);
 
@@ -112,8 +146,8 @@ export function OsintGlobe({ globe }: GlobeProps) {
   const [projection, setProjection] = useState<"globe" | "mercator">("globe");
   const [activeLayers, setActiveLayers] = useState<Record<LayerId, boolean>>(DEFAULT_ACTIVE);
   const [selected, setSelected] = useState<Entity | null>(null);
-  const [liveFeatures, setLiveFeatures] = useState<Feature<Point, OsintProperties>[]>([]);
-  const [feedStatus, setFeedStatus] = useState<BaseStatus>("degraded");
+  const [feeds, setFeeds] = useState<Record<LayerId, LayerFeed>>(initialFeeds);
+  const feedsRef = useRef(feeds);
   // Deterministic on the server: the real clock starts only after hydration,
   // otherwise the prerendered second and the browser's second differ and React
   // reports a hydration mismatch (#418).
@@ -124,6 +158,9 @@ export function OsintGlobe({ globe }: GlobeProps) {
     dictionaryRef.current = globe;
   }, [globe]);
   useEffect(() => {
+    feedsRef.current = feeds;
+  }, [feeds]);
+  useEffect(() => {
     projectionRef.current = projection;
   }, [projection]);
   useEffect(() => {
@@ -132,12 +169,6 @@ export function OsintGlobe({ globe }: GlobeProps) {
   useEffect(() => {
     selectedRef.current = selected;
   }, [selected]);
-  useEffect(() => {
-    liveRef.current = liveFeatures;
-  }, [liveFeatures]);
-  useEffect(() => {
-    feedStatusRef.current = feedStatus;
-  }, [feedStatus]);
 
   // The boot graphic waits for a real paint, not just for MapLibre's load
   // event. A hard deadline guarantees it is removed even if the map hangs.
@@ -177,34 +208,44 @@ export function OsintGlobe({ globe }: GlobeProps) {
 
   const entities = useMemo(() => {
     const index = new Map<string, Entity>();
-    for (const layer of LAYERS) {
-      for (const feature of SAMPLE_GEOJSON[layer.id].features) {
-        if (feature.geometry.type === "Point") {
-          const entity = entityFromFeature(feature as Feature<Point, OsintProperties>);
-          if (entity) index.set(entity.id, entity);
-        }
+    for (const layerId of LAYER_IDS) {
+      for (const feature of feeds[layerId].collection.features) {
+        if (feature.geometry.type !== "Point") continue;
+        const p = feature.properties;
+        const coords = feature.geometry.coordinates;
+        if (!p?.id || !Array.isArray(coords) || coords.length < 2) continue;
+        index.set(`${layerId}:${p.id}`, {
+          id: p.id,
+          layerId: p.category ?? layerId,
+          name: p.name || p.id,
+          detail: p.detail || "",
+          lat: coords[1],
+          lng: coords[0],
+        });
       }
     }
-    for (const feature of liveFeatures) {
-      const entity = entityFromFeature(feature);
-      if (entity) index.set(entity.id, entity);
-    }
     return index;
-  }, [liveFeatures]);
+  }, [feeds]);
 
   useEffect(() => {
     entitiesRef.current = entities;
   }, [entities]);
 
   const counts = useMemo(
-    () => ({ ...SAMPLE_COUNTS, seismicLive: liveFeatures.length }) as Record<LayerId, number>,
-    [liveFeatures],
+    () => Object.fromEntries(LAYER_IDS.map((id) => [id, feeds[id].collection.features.length])) as Record<LayerId, number>,
+    [feeds],
   );
 
   const visibleTotal = useMemo(
     () => LAYER_IDS.reduce((sum, id) => sum + (activeLayers[id] ? counts[id] : 0), 0),
     [activeLayers, counts],
   );
+
+  const liveCount = useMemo(
+    () => AGGREGATE_LAYER_IDS.filter((id) => feeds[id].state === "live").length,
+    [feeds],
+  );
+  const overallState = useMemo(() => aggregateState(feeds), [feeds]);
 
   const applyVisibility = useCallback((map: maplibregl.Map, active: Record<LayerId, boolean>) => {
     for (const id of LAYER_IDS) {
@@ -219,14 +260,17 @@ export function OsintGlobe({ globe }: GlobeProps) {
     }
   }, []);
 
-  const applyFeedData = useCallback((map: maplibregl.Map, features: Feature<Point, OsintProperties>[]) => {
-    try {
-      const source = map.getSource("seismicLive") as maplibregl.GeoJSONSource | undefined;
-      if (source) source.setData({ type: "FeatureCollection", features } as never);
-    } catch {
-      // Source not installed yet; the style-ready handler reapplies it.
-    }
-  }, []);
+  const applyLayerData = useCallback(
+    (map: maplibregl.Map, layerId: LayerId, collection: FeatureCollection<Point | LineString, OsintProperties>) => {
+      try {
+        const source = map.getSource(layerId) as maplibregl.GeoJSONSource | undefined;
+        if (source) source.setData(collection as never);
+      } catch {
+        // Source not installed yet; the style-ready handler reapplies it.
+      }
+    },
+    [],
+  );
 
   // Map lifecycle ---------------------------------------------------------
   useEffect(() => {
@@ -310,7 +354,8 @@ export function OsintGlobe({ globe }: GlobeProps) {
       });
 
       for (const layer of LAYERS) {
-        target.addSource(layer.id, { type: "geojson", data: SAMPLE_GEOJSON[layer.id] as never });
+        // Sources start empty; the feed client fills them from /api/feeds/{id}.
+        target.addSource(layer.id, { type: "geojson", data: emptyCollection() as never });
         if (layer.kind === "line") {
           target.addLayer({
             id: layer.id,
@@ -348,7 +393,7 @@ export function OsintGlobe({ globe }: GlobeProps) {
           const feature = event.features?.[0];
           if (!feature) return;
           const props = feature.properties as unknown as OsintProperties;
-          const entity = entitiesRef.current.get(props.id);
+          const entity = entitiesRef.current.get(`${layer.id}:${props.id}`);
           if (!entity) return;
           selectedRef.current = entity;
           setSelected(entity);
@@ -360,11 +405,12 @@ export function OsintGlobe({ globe }: GlobeProps) {
           });
 
           const d = dictionaryRef.current;
+          const feedState = feedsRef.current[entity.layerId];
           const root = document.createElement("div");
           root.className = "osint-popup-content";
           const heading = document.createElement("p");
           heading.className = "osint-popup-heading";
-          heading.textContent = d.layerNames[entity.category];
+          heading.textContent = d.layerNames[entity.layerId];
           const title = document.createElement("p");
           title.className = "osint-popup-title";
           title.textContent = entity.name;
@@ -372,12 +418,24 @@ export function OsintGlobe({ globe }: GlobeProps) {
           detail.className = "osint-popup-detail";
           detail.textContent = entity.detail;
           const chip = document.createElement("p");
-          const liveState = feedStatusRef.current;
-          chip.className = `hud-chip hud-chip--${entity.source === "usgs" ? (liveState === "live" ? "live" : "degraded") : "demo"}`;
-          chip.textContent = entity.source === "usgs"
-            ? liveState === "live" ? d.status.live : d.status.degraded
-            : d.status.demo;
-          root.append(heading, title, detail, chip);
+          chip.className = `hud-chip hud-chip--${chipKind(feedState.state)}`;
+          chip.textContent = d.status[feedState.state];
+          const source = document.createElement("p");
+          source.className = "osint-popup-source";
+          source.textContent = displaySource(d, entity.layerId, feedState);
+          root.append(heading, title, detail, chip, source);
+          if (feedState.state !== "live") {
+            const reason = document.createElement("p");
+            reason.className = "osint-popup-reason";
+            reason.textContent = localizedReason(d, feedState);
+            root.append(reason);
+          }
+          if (feedState.fetchedAt) {
+            const updated = document.createElement("p");
+            updated.className = "osint-popup-source";
+            updated.textContent = `${d.updatedLabel} ${feedState.fetchedAt.slice(11, 16) || feedState.fetchedAt} Z`;
+            root.append(updated);
+          }
 
           popupRef.current?.remove();
           popupRef.current = new maplibregl.Popup({
@@ -391,7 +449,7 @@ export function OsintGlobe({ globe }: GlobeProps) {
             .setDOMContent(root)
             .addTo(target);
 
-          pushFeed(`${d.layerNames[entity.category]} · ${entity.name}`);
+          pushFeed(`${d.layerNames[entity.layerId]} · ${entity.name}`);
         });
 
         target.on("mouseenter", layer.id, () => {
@@ -431,7 +489,7 @@ export function OsintGlobe({ globe }: GlobeProps) {
         map.resize();
         installLayers(map);
         applyVisibility(map, activeRef.current);
-        applyFeedData(map, liveRef.current);
+        for (const id of LAYER_IDS) applyLayerData(map, id, feedsRef.current[id].collection);
         // The style is ready now, so projection changes are safe here. The
         // globe is the default view; the tool rail can switch to mercator.
         const requested = projectionRef.current;
@@ -481,44 +539,92 @@ export function OsintGlobe({ globe }: GlobeProps) {
       setMapFrameReady(false);
       map.remove();
     };
-  }, [applyFeedData, applyVisibility, pushFeed]);
+  }, [applyLayerData, applyVisibility, pushFeed]);
 
-  // Live USGS feed: best effort, keyless, 5s timeout, last-good fallback.
+  // Feed client -----------------------------------------------------------
+  // One generic fetch per layer. Every request has its own AbortController
+  // deadline, an in-flight guard against duplicate polls, and a last-good
+  // fallback that is always marked degraded/unavailable — never live.
   useEffect(() => {
     let cancelled = false;
-    let lastGood: Feature<Point, OsintProperties>[] = [];
+    const controllers = new Map<LayerId, AbortController>();
+    const inFlight = new Set<LayerId>();
+    const timeouts: number[] = [];
+    const intervals: number[] = [];
 
-    async function load() {
-      const controller = new AbortController();
-      const timer = window.setTimeout(() => controller.abort(), 5_000);
-      try {
-        const response = await fetch(USGS_URL, { signal: controller.signal, cache: "no-store" });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const features = usgsToFeatures(await response.json());
-        if (cancelled) return;
-        lastGood = features;
-        setLiveFeatures(features);
-        setFeedStatus("live");
-        const map = mapRef.current;
-        if (map) applyFeedData(map, features);
-      } catch {
-        if (cancelled) return;
-        setLiveFeatures(lastGood);
-        setFeedStatus("degraded");
-        const map = mapRef.current;
-        if (map) applyFeedData(map, lastGood);
-      } finally {
-        window.clearTimeout(timer);
+    function commit(id: LayerId, next: LayerFeed) {
+      const previous = feedsRef.current[id];
+      feedsRef.current = { ...feedsRef.current, [id]: next };
+      setFeeds(feedsRef.current);
+      const map = mapRef.current;
+      if (map) applyLayerData(map, id, next.collection);
+      if (previous.state !== next.state) {
+        pushFeed(`${dictionaryRef.current.layerNames[id]} · ${dictionaryRef.current.status[next.state]}`);
       }
     }
 
-    void load();
-    const refresh = window.setInterval(() => void load(), 600_000);
+    async function load(id: LayerId) {
+      if (inFlight.has(id)) return;
+      inFlight.add(id);
+      controllers.get(id)?.abort();
+      const controller = new AbortController();
+      controllers.set(id, controller);
+      const deadline = window.setTimeout(() => controller.abort(), FEED_TIMEOUT_MS);
+
+      try {
+        const response = await fetch(`/api/feeds/${encodeURIComponent(id)}`, {
+          signal: controller.signal,
+          cache: "no-store",
+          headers: { Accept: "application/json" },
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const normalized = normalizeFeed(id, await response.json());
+        if (cancelled) return;
+        commit(
+          id,
+          LICENSING_EXCLUDED.has(id)
+            ? {
+                ...normalized,
+                state: "unavailable",
+                reason: normalized.reason ?? "Licensing restrictions",
+                reasonKey: "licensing",
+                collection: emptyCollection(),
+              }
+            : normalized,
+        );
+      } catch (error) {
+        if (cancelled) return;
+        const previous = feedsRef.current[id];
+        const timedOut = error instanceof Error && error.name === "AbortError";
+        const hasLastGood = previous.collection.features.length > 0;
+        commit(id, {
+          ...previous,
+          state: hasLastGood ? "degraded" : "unavailable",
+          reason: timedOut ? "Request timed out" : "Feed unreachable",
+          reasonKey: timedOut ? "timeout" : "upstream",
+        });
+      } finally {
+        window.clearTimeout(deadline);
+        if (controllers.get(id) === controller) controllers.delete(id);
+        inFlight.delete(id);
+      }
+    }
+
+    for (const [index, id] of LAYER_IDS.entries()) {
+      // A small stagger avoids an 11-request burst on first paint.
+      timeouts.push(window.setTimeout(() => { if (!cancelled) void load(id); }, index * 120));
+      intervals.push(window.setInterval(() => { if (!cancelled) void load(id); }, FEED_INTERVAL_MS[id]));
+    }
+
     return () => {
       cancelled = true;
-      window.clearInterval(refresh);
+      for (const timer of timeouts) window.clearTimeout(timer);
+      for (const timer of intervals) window.clearInterval(timer);
+      for (const controller of controllers.values()) controller.abort();
+      controllers.clear();
+      inFlight.clear();
     };
-  }, [applyFeedData]);
+  }, [applyLayerData, pushFeed]);
 
   useEffect(() => {
     const tick = () => setZulu(new Date().toISOString().slice(11, 19));
@@ -588,20 +694,26 @@ export function OsintGlobe({ globe }: GlobeProps) {
         <p className="hud-mono mb-1 text-[9px] uppercase tracking-[0.18em] text-slate-500">{d.layerGroups[group]}</p>
         <ul className="space-y-1">
           {LAYERS.filter((layer) => layer.group === group).map((layer) => {
-            const state: BaseStatus = layer.source === "sample" ? "demo" : feedStatus;
+            const feed = feeds[layer.id];
+            const detail = feedDetail(d, layer.id, feed);
             return (
               <li key={layer.id}>
-                <label className="flex cursor-pointer items-center gap-2 rounded-md px-1 py-1 text-[11px] text-slate-300 hover:bg-white/5">
+                <label className="flex cursor-pointer items-start gap-2 rounded-md px-1 py-1 text-[11px] text-slate-300 hover:bg-white/5" title={detail}>
                   <input
                     type="checkbox"
                     checked={activeLayers[layer.id]}
                     onChange={() => toggleLayer(layer.id)}
-                    className="h-3 w-3 accent-cyan-400"
+                    className="mt-0.5 h-3 w-3 shrink-0 accent-cyan-400"
                   />
-                  <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: layer.color }} aria-hidden="true" />
-                  <span className="min-w-0 flex-1 truncate">{d.layerNames[layer.id]}</span>
-                  <span className="hud-mono text-[9px] text-slate-500">{counts[layer.id]}</span>
-                  <StatusChip kind={state} text={d.status[state]} />
+                  <span className="mt-1 h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: layer.color }} aria-hidden="true" />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1">
+                      <span className="min-w-0 flex-1 truncate">{d.layerNames[layer.id]}</span>
+                      <span className="hud-mono shrink-0 text-[9px] text-slate-500">{counts[layer.id]}</span>
+                      <StatusChip kind={chipKind(feed.state)} text={d.status[feed.state]} />
+                    </span>
+                    <span className="mt-0.5 block truncate text-[9px] text-slate-500">{detail}</span>
+                  </span>
                 </label>
               </li>
             );
@@ -667,12 +779,17 @@ export function OsintGlobe({ globe }: GlobeProps) {
       >
         <span className="flex shrink-0 items-center gap-2 sm:gap-3">
           <span className="font-semibold text-cyan-300">RAVEN<span className="hidden sm:inline"> / OSINT</span></span>
-          <span className="hidden sm:inline-flex"><StatusChip kind="demo" text={d.sampleBadge} /></span>
+          <span className="hidden sm:inline-flex">
+            <StatusChip kind="summary" text={`${liveCount}/${AGGREGATE_LAYER_IDS.length} ${d.feedSummary}`} />
+          </span>
         </span>
         <span className="flex shrink-0 items-center gap-2 sm:gap-4">
           <span>{d.zulu} {zulu || "--:--:--"}</span>
           <span className="hidden sm:inline">{visibleTotal} {d.entities}</span>
-          <StatusChip kind={offlineStyle ? "degraded" : feedStatus} text={offlineStyle ? d.status.degraded : feedStatus === "live" ? d.status.live : d.status.demo} />
+          <StatusChip
+            kind={offlineStyle ? "degraded" : chipKind(overallState)}
+            text={offlineStyle ? d.status.degraded : d.status[overallState]}
+          />
         </span>
       </div>
 
@@ -744,7 +861,12 @@ export function OsintGlobe({ globe }: GlobeProps) {
           </div>
           <p className="mt-2 text-sm font-semibold text-white">{selected.name}</p>
           <p className="mt-1 text-[11px] leading-5 text-slate-300">{selected.detail}</p>
-          <p className="hud-mono mt-2 text-[9px] text-slate-500">{d.layerNames[selected.category]}</p>
+          <div className="mt-2 flex items-center gap-2">
+            <StatusChip kind={chipKind(feeds[selected.layerId].state)} text={d.status[feeds[selected.layerId].state]} />
+            <span className="hud-mono min-w-0 truncate text-[9px] text-slate-500" title={feedDetail(d, selected.layerId, feeds[selected.layerId])}>
+              {feedDetail(d, selected.layerId, feeds[selected.layerId])}
+            </span>
+          </div>
         </div>
       ) : null}
 
