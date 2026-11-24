@@ -10,7 +10,9 @@
  * MapLibre GL JS is BSD-3-Clause. The dark basemap is CARTO Dark Matter
  * (CARTO basemap + OpenStreetMap contributors); its attribution control stays
  * enabled. The day/night terminator is adapted from OSIRIS (MIT) — see
- * lib/osint-data.ts. Worker self-hosting follows the same OSIRIS pattern.
+ * lib/osint-data.ts. Worker self-hosting follows the same OSIRIS pattern. The
+ * altitude-lifted satellite custom layer is also adapted from OSIRIS (MIT) —
+ * see components/satellite-layer.ts.
  */
 
 import * as maplibregl from "maplibre-gl";
@@ -18,7 +20,20 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import type { Feature, FeatureCollection, LineString, Point, Polygon } from "geojson";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { GlobeDictionary } from "@/lib/dictionaries";
+import type { Locale } from "@/lib/i18n";
+import {
+  Activity, Cable, Camera as CameraIcon, Crosshair, Flame, Grid3X3,
+  Newspaper, Plane, Satellite as SatelliteIcon, ShieldAlert, Ship,
+  type LucideIcon,
+} from "lucide-react";
 import { LoadingOverlay, type LoaderState } from "./loading-overlay";
+import { CameraViewer, type CameraTarget, type MediaType } from "./camera-viewer";
+import { globeUi } from "./osint-ui-strings";
+import {
+  createSatelliteLayer,
+  type SatPoint,
+  type SatelliteLayer,
+} from "./satellite-layer";
 import {
   AGGREGATE_LAYER_IDS,
   EMPTY_COLLECTION,
@@ -53,14 +68,94 @@ type Entity = {
   detail: string;
   lat: number;
   lng: number;
+  /** Published only when a feed supplies it; otherwise CameraViewer checks the raw feed. */
+  mediaUrl?: string;
+  mediaType?: MediaType;
+  /** Satellite display altitude in km, real when published, otherwise labelled visual. */
+  altKm?: number;
 };
 
 type FeedEntry = { time: string; text: string };
+
+type ViewPreset = "africa" | "middleEast" | "europe" | "global";
+
+/** View presets only move the camera; they are not data sources. */
+const VIEW_PRESETS: Record<ViewPreset, { center: [number, number]; zoom: number }> = {
+  africa: { center: [18, 2], zoom: 2.6 },
+  middleEast: { center: [45, 28], zoom: 3.1 },
+  europe: { center: [15, 50], zoom: 3.0 },
+  global: { center: [18, 2], zoom: 1.7 },
+};
+
+const LAYER_ICONS: Record<LayerId, LucideIcon> = {
+  aviation: Plane,
+  maritime: Ship,
+  satellites: SatelliteIcon,
+  cctv: CameraIcon,
+  seismic: Activity,
+  seismicLive: Activity,
+  fires: Flame,
+  cyber: ShieldAlert,
+  news: Newspaper,
+  conflict: Crosshair,
+  cables: Cable,
+};
+
+/** Stable per NORAD id so a satellite's visual height does not jump between polls. */
+function hashUnit(seed: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) / 4294967296;
+}
+
+/**
+ * Altitude for the display lift. Real published altitude wins. When the live
+ * feed publishes only the SGP4 sub-satellite point (the current case), a
+ * deterministic visual altitude is derived from the real object id and biased
+ * toward the crowded LEO shell. It is a labelled display scale, never a
+ * measured orbit and never a substitute position; the HUD says so explicitly.
+ */
+function visualAltKm(id: string, published: unknown): number {
+  if (typeof published === "number" && Number.isFinite(published) && published > 0) {
+    return Math.min(Math.max(published, 150), 36000);
+  }
+  if (typeof published === "string" && published.trim() !== "") {
+    const parsed = Number(published);
+    if (Number.isFinite(parsed) && parsed > 0) return Math.min(Math.max(parsed, 150), 36000);
+  }
+  const u = hashUnit(id);
+  if (u < 0.82) return 420 + (u / 0.82) * 1180;
+  if (u < 0.95) return 20_000 + ((u - 0.82) / 0.13) * 8_000;
+  return 35_786;
+}
+
+/** A coarse coordinate grid generated locally; no external data or new source. */
+function graticuleCollection(): FeatureCollection<LineString> {
+  const features: Feature<LineString>[] = [];
+  for (let lng = -180; lng <= 180; lng += 30) {
+    const coordinates: [number, number][] = [];
+    for (let lat = -85; lat <= 85; lat += 5) coordinates.push([lng, lat]);
+    features.push({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates } });
+  }
+  for (let lat = -60; lat <= 60; lat += 30) {
+    const coordinates: [number, number][] = [];
+    for (let lng = -180; lng <= 180; lng += 5) coordinates.push([lng, lat]);
+    features.push({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates } });
+  }
+  return { type: "FeatureCollection", features };
+}
+
+type SatVisual = SatPoint & { entity: Entity };
+type SatTrack = { lng: number; lat: number; altKm: number; at: number };
 
 const DEFAULT_ACTIVE = Object.fromEntries(LAYER_IDS.map((id) => [id, true])) as Record<LayerId, boolean>;
 
 type GlobeProps = {
   globe: GlobeDictionary;
+  locale: Locale;
 };
 
 function initialFeeds(): Record<LayerId, LayerFeed> {
@@ -125,17 +220,24 @@ function feedDetail(d: GlobeDictionary, layerId: LayerId, feed: LayerFeed): stri
   return feed.state === "live" ? source : `${source} · ${localizedReason(d, feed)}`;
 }
 
-export function OsintGlobe({ globe }: GlobeProps) {
+export function OsintGlobe({ globe, locale }: GlobeProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const popupRef = useRef<maplibregl.Popup | null>(null);
   const dictionaryRef = useRef(globe);
+  const localeRef = useRef(locale);
   const entitiesRef = useRef<Map<string, Entity>>(new Map());
   const activeRef = useRef<Record<LayerId, boolean>>(DEFAULT_ACTIVE);
   const projectionRef = useRef<"globe" | "mercator">("globe");
   const selectedRef = useRef<Entity | null>(null);
   const styleReadyRef = useRef(false);
   const offlineRef = useRef(false);
+  const satelliteLayerRef = useRef<SatelliteLayer | null>(null);
+  const satVisualsRef = useRef<SatVisual[]>([]);
+  const satTracksRef = useRef<Map<string, SatTrack[]>>(new Map());
+  const selectedSatRef = useRef<number | null>(null);
+  const graticuleRef = useRef(false);
+  const sat3dRef = useRef(false);
 
   const [ready, setReady] = useState(false);
   const [mapFrameReady, setMapFrameReady] = useState(false);
@@ -148,6 +250,12 @@ export function OsintGlobe({ globe }: GlobeProps) {
   const [selected, setSelected] = useState<Entity | null>(null);
   const [feeds, setFeeds] = useState<Record<LayerId, LayerFeed>>(initialFeeds);
   const feedsRef = useRef(feeds);
+  const [cameraTarget, setCameraTarget] = useState<CameraTarget | null>(null);
+  const [viewPreset, setViewPreset] = useState<ViewPreset>("global");
+  const [graticule, setGraticule] = useState(false);
+  const [satellitePoints, setSatellitePoints] = useState(0);
+  const [sat3dInstalled, setSat3dInstalled] = useState(false);
+  const ui = globeUi[locale] ?? globeUi.en;
   // Deterministic on the server: the real clock starts only after hydration,
   // otherwise the prerendered second and the browser's second differ and React
   // reports a hydration mismatch (#418).
@@ -157,6 +265,9 @@ export function OsintGlobe({ globe }: GlobeProps) {
   useEffect(() => {
     dictionaryRef.current = globe;
   }, [globe]);
+  useEffect(() => {
+    localeRef.current = locale;
+  }, [locale]);
   useEffect(() => {
     feedsRef.current = feeds;
   }, [feeds]);
@@ -169,6 +280,9 @@ export function OsintGlobe({ globe }: GlobeProps) {
   useEffect(() => {
     selectedRef.current = selected;
   }, [selected]);
+  useEffect(() => {
+    graticuleRef.current = graticule;
+  }, [graticule]);
 
   // The boot graphic waits for a real paint, not just for MapLibre's load
   // event. A hard deadline guarantees it is removed even if the map hangs.
@@ -214,6 +328,19 @@ export function OsintGlobe({ globe }: GlobeProps) {
         const p = feature.properties;
         const coords = feature.geometry.coordinates;
         if (!p?.id || !Array.isArray(coords) || coords.length < 2) continue;
+        // Extra fields survive only when the feed contract keeps them; the
+        // camera viewer re-reads the raw feed when they have been normalised
+        // away, so this path is an optimisation rather than a dependency.
+        const extra = p as OsintProperties & {
+          mediaUrl?: unknown;
+          mediaType?: unknown;
+          altitude?: unknown;
+          altKm?: unknown;
+        };
+        const mediaType = extra.mediaType === "image" || extra.mediaType === "mjpeg" || extra.mediaType === "hls"
+          ? (extra.mediaType as MediaType)
+          : undefined;
+        const publishedAlt = extra.altitude ?? extra.altKm;
         index.set(`${layerId}:${p.id}`, {
           id: p.id,
           layerId: p.category ?? layerId,
@@ -221,6 +348,9 @@ export function OsintGlobe({ globe }: GlobeProps) {
           detail: p.detail || "",
           lat: coords[1],
           lng: coords[0],
+          mediaUrl: typeof extra.mediaUrl === "string" ? extra.mediaUrl : undefined,
+          mediaType,
+          altKm: layerId === "satellites" ? visualAltKm(p.id, publishedAlt) : undefined,
         });
       }
     }
@@ -271,6 +401,76 @@ export function OsintGlobe({ globe }: GlobeProps) {
     },
     [],
   );
+
+  /** Lift every real sub-satellite point to its display altitude; keep a real track history. */
+  const buildSatVisuals = useCallback(
+    (collection: FeatureCollection<Point | LineString, OsintProperties>): SatVisual[] => {
+      const out: SatVisual[] = [];
+      const seen = new Set<string>();
+      const at = Date.now();
+      for (const feature of collection.features) {
+        if (feature.geometry.type !== "Point") continue;
+        const coords = feature.geometry.coordinates;
+        if (!Array.isArray(coords) || coords.length < 2) continue;
+        const props = feature.properties as OsintProperties & { altitude?: unknown; altKm?: unknown };
+        const id = typeof props?.id === "string" ? props.id : "";
+        if (!id || seen.has(id)) continue;
+        seen.add(id);
+        const altKm = visualAltKm(id, props.altitude ?? props.altKm);
+        const entity: Entity = {
+          id,
+          layerId: "satellites",
+          name: props.name || id,
+          detail: props.detail || "",
+          lat: coords[1],
+          lng: coords[0],
+          altKm,
+        };
+        out.push({ lng: coords[0], lat: coords[1], altKm, color: 0xb388ff, size: 1, entity });
+        const history = satTracksRef.current.get(id) ?? [];
+        history.push({ lng: coords[0], lat: coords[1], altKm, at });
+        satTracksRef.current.set(id, history.slice(-16));
+      }
+      return out;
+    },
+    [],
+  );
+
+  const syncSatelliteLayer = useCallback((visuals: SatVisual[], active: boolean) => {
+    satVisualsRef.current = visuals;
+    setSatellitePoints(active ? visuals.length : 0);
+    const points: SatPoint[] = active
+      ? visuals.map(({ lng, lat, altKm, color, size }) => ({ lng, lat, altKm, color, size }))
+      : [];
+    satelliteLayerRef.current?.setPoints(points);
+
+    const selectedEntity = selectedRef.current;
+    if (selectedEntity?.layerId === "satellites") {
+      const index = visuals.findIndex((visual) => visual.entity.id === selectedEntity.id);
+      selectedSatRef.current = index >= 0 ? index : null;
+      const history = satTracksRef.current.get(selectedEntity.id) ?? [];
+      satelliteLayerRef.current?.setSelected(selectedSatRef.current);
+      satelliteLayerRef.current?.setOrbit(history.length > 1 ? [history] : null, 0xb388ff);
+    } else {
+      selectedSatRef.current = null;
+      satelliteLayerRef.current?.setSelected(null);
+      satelliteLayerRef.current?.setOrbit(null);
+    }
+  }, []);
+
+  // Assigned by installLayers so the circle layers and the custom satellite
+  // layer use exactly the same selection/popup path.
+  const showEntityRef = useRef<(map: maplibregl.Map, entity: Entity) => void>(() => {});
+
+  const selectSatellite = useCallback((index: number, map: maplibregl.Map) => {
+    const visual = satVisualsRef.current[index];
+    if (!visual) return;
+    selectedSatRef.current = index;
+    satelliteLayerRef.current?.setSelected(index);
+    const history = satTracksRef.current.get(visual.entity.id) ?? [];
+    satelliteLayerRef.current?.setOrbit(history.length > 1 ? [history] : null, 0xb388ff);
+    showEntityRef.current(map, visual.entity);
+  }, []);
 
   // Map lifecycle ---------------------------------------------------------
   useEffect(() => {
@@ -353,6 +553,83 @@ export function OsintGlobe({ globe }: GlobeProps) {
         paint: { "line-color": "#00E5FF", "line-opacity": 0.22, "line-width": 1 },
       });
 
+      // Optional coordinate grid. Generated locally from plain degrees: it is
+      // a view aid, not a new data source, and defaults to off.
+      target.addSource("osint-graticule", { type: "geojson", data: graticuleCollection() as never });
+      target.addLayer({
+        id: "osint-graticule-lines",
+        type: "line",
+        source: "osint-graticule",
+        layout: { visibility: graticuleRef.current ? "visible" : "none" },
+        paint: { "line-color": "#7DD3FC", "line-opacity": 0.14, "line-width": 0.6 },
+      });
+
+      function showEntity(mapView: maplibregl.Map, entity: Entity) {
+        selectedRef.current = entity;
+        setSelected(entity);
+        mapView.flyTo({
+          center: [entity.lng, entity.lat],
+          zoom: Math.max(mapView.getZoom(), 3.4),
+          duration: 900,
+          essential: true,
+        });
+
+        const d = dictionaryRef.current;
+        const feedState = feedsRef.current[entity.layerId];
+        const root = document.createElement("div");
+        root.className = "osint-popup-content";
+        const heading = document.createElement("p");
+        heading.className = "osint-popup-heading";
+        heading.textContent = d.layerNames[entity.layerId];
+        const title = document.createElement("p");
+        title.className = "osint-popup-title";
+        title.textContent = entity.name;
+        const detail = document.createElement("p");
+        detail.className = "osint-popup-detail";
+        detail.textContent = entity.detail;
+        root.append(heading, title, detail);
+        if (entity.layerId === "satellites") {
+          const note = document.createElement("p");
+          note.className = "osint-popup-reason";
+          note.textContent = (globeUi[localeRef.current] ?? globeUi.en).altitudeNote;
+          root.append(note);
+        }
+        const chip = document.createElement("p");
+        chip.className = `hud-chip hud-chip--${chipKind(feedState.state)}`;
+        chip.textContent = d.status[feedState.state];
+        const source = document.createElement("p");
+        source.className = "osint-popup-source";
+        source.textContent = displaySource(d, entity.layerId, feedState);
+        root.append(chip, source);
+        if (feedState.state !== "live") {
+          const reason = document.createElement("p");
+          reason.className = "osint-popup-reason";
+          reason.textContent = localizedReason(d, feedState);
+          root.append(reason);
+        }
+        if (feedState.fetchedAt) {
+          const updated = document.createElement("p");
+          updated.className = "osint-popup-source";
+          updated.textContent = `${d.updatedLabel} ${feedState.fetchedAt.slice(11, 16) || feedState.fetchedAt} Z`;
+          root.append(updated);
+        }
+
+        popupRef.current?.remove();
+        popupRef.current = new maplibregl.Popup({
+          closeButton: false,
+          closeOnClick: false,
+          offset: 14,
+          maxWidth: "260px",
+          className: "osint-popup",
+        })
+          .setLngLat([entity.lng, entity.lat])
+          .setDOMContent(root)
+          .addTo(mapView);
+
+        pushFeed(`${d.layerNames[entity.layerId]} · ${entity.name}`);
+      }
+      showEntityRef.current = showEntity;
+
       for (const layer of LAYERS) {
         // Sources start empty; the feed client fills them from /api/feeds/{id}.
         target.addSource(layer.id, { type: "geojson", data: emptyCollection() as never });
@@ -387,6 +664,19 @@ export function OsintGlobe({ globe }: GlobeProps) {
               "circle-stroke-width": 1.2,
             },
           });
+          if (layer.id === "satellites") {
+            // The flat circle is kept only as the feed's data carrier. The
+            // visible marker is the altitude-lifted custom layer below.
+            target.setPaintProperty(layer.id, "circle-opacity", 0);
+            target.setPaintProperty(`${layer.id}-glow`, "circle-opacity", 0);
+          }
+        }
+
+        if (layer.id === "satellites") {
+          target.on("mouseenter", layer.id, () => {
+            target.getCanvas().style.cursor = "";
+          });
+          continue;
         }
 
         target.on("click", layer.id, (event) => {
@@ -395,61 +685,18 @@ export function OsintGlobe({ globe }: GlobeProps) {
           const props = feature.properties as unknown as OsintProperties;
           const entity = entitiesRef.current.get(`${layer.id}:${props.id}`);
           if (!entity) return;
-          selectedRef.current = entity;
-          setSelected(entity);
-          target.flyTo({
-            center: [entity.lng, entity.lat],
-            zoom: Math.max(target.getZoom(), 3.4),
-            duration: 900,
-            essential: true,
-          });
+          showEntity(target, entity);
 
-          const d = dictionaryRef.current;
-          const feedState = feedsRef.current[entity.layerId];
-          const root = document.createElement("div");
-          root.className = "osint-popup-content";
-          const heading = document.createElement("p");
-          heading.className = "osint-popup-heading";
-          heading.textContent = d.layerNames[entity.layerId];
-          const title = document.createElement("p");
-          title.className = "osint-popup-title";
-          title.textContent = entity.name;
-          const detail = document.createElement("p");
-          detail.className = "osint-popup-detail";
-          detail.textContent = entity.detail;
-          const chip = document.createElement("p");
-          chip.className = `hud-chip hud-chip--${chipKind(feedState.state)}`;
-          chip.textContent = d.status[feedState.state];
-          const source = document.createElement("p");
-          source.className = "osint-popup-source";
-          source.textContent = displaySource(d, entity.layerId, feedState);
-          root.append(heading, title, detail, chip, source);
-          if (feedState.state !== "live") {
-            const reason = document.createElement("p");
-            reason.className = "osint-popup-reason";
-            reason.textContent = localizedReason(d, feedState);
-            root.append(reason);
+          if (entity.layerId === "cctv") {
+            setCameraTarget({
+              id: entity.id,
+              name: entity.name,
+              detail: entity.detail,
+              source: feedsRef.current.cctv.source || dictionaryRef.current.sourceLabels.cctv,
+              mediaUrl: entity.mediaUrl,
+              mediaType: entity.mediaType,
+            });
           }
-          if (feedState.fetchedAt) {
-            const updated = document.createElement("p");
-            updated.className = "osint-popup-source";
-            updated.textContent = `${d.updatedLabel} ${feedState.fetchedAt.slice(11, 16) || feedState.fetchedAt} Z`;
-            root.append(updated);
-          }
-
-          popupRef.current?.remove();
-          popupRef.current = new maplibregl.Popup({
-            closeButton: false,
-            closeOnClick: false,
-            offset: 14,
-            maxWidth: "260px",
-            className: "osint-popup",
-          })
-            .setLngLat([entity.lng, entity.lat])
-            .setDOMContent(root)
-            .addTo(target);
-
-          pushFeed(`${d.layerNames[entity.layerId]} · ${entity.name}`);
         });
 
         target.on("mouseenter", layer.id, () => {
@@ -459,6 +706,31 @@ export function OsintGlobe({ globe }: GlobeProps) {
           target.getCanvas().style.cursor = "";
         });
       }
+
+      // Altitude-lifted satellites. A style swap removes custom layers, so a
+      // fresh instance is created for each style-ready pass.
+      if (satelliteLayerRef.current) {
+        try {
+          target.removeLayer(satelliteLayerRef.current.id);
+        } catch {
+          // The style swap already removed it; onRemove has released its GL
+          // resources.
+        }
+        satelliteLayerRef.current = null;
+      }
+      const satelliteLayer = createSatelliteLayer("osint-satellites-3d");
+      target.addLayer(satelliteLayer as maplibregl.CustomLayerInterface);
+      satelliteLayerRef.current = satelliteLayer;
+      sat3dRef.current = true;
+      setSat3dInstalled(true);
+      syncSatelliteLayer(satVisualsRef.current, activeRef.current.satellites);
+
+      target.on("click", (event) => {
+        if (!satelliteLayerRef.current || !activeRef.current.satellites) return;
+        const index = satelliteLayerRef.current.pick(event.point.x, event.point.y);
+        if (index === null) return;
+        selectSatellite(index, target);
+      });
 
       target.addSource("selected-pulse", { type: "geojson", data: EMPTY_COLLECTION as never });
       target.addLayer({
@@ -533,13 +805,17 @@ export function OsintGlobe({ globe }: GlobeProps) {
       popupRef.current?.remove();
       popupRef.current = null;
       mapRef.current = null;
+      satelliteLayerRef.current = null;
+      sat3dRef.current = false;
+      setSat3dInstalled(false);
+      selectedSatRef.current = null;
       styleReadyRef.current = false;
       offlineRef.current = false;
       setReady(false);
       setMapFrameReady(false);
       map.remove();
     };
-  }, [applyLayerData, applyVisibility, pushFeed]);
+  }, [applyLayerData, applyVisibility, pushFeed, selectSatellite, syncSatelliteLayer]);
 
   // Feed client -----------------------------------------------------------
   // One generic fetch per layer. Every request has its own AbortController
@@ -558,6 +834,7 @@ export function OsintGlobe({ globe }: GlobeProps) {
       setFeeds(feedsRef.current);
       const map = mapRef.current;
       if (map) applyLayerData(map, id, next.collection);
+      if (id === "satellites") syncSatelliteLayer(buildSatVisuals(next.collection), activeRef.current.satellites);
       if (previous.state !== next.state) {
         pushFeed(`${dictionaryRef.current.layerNames[id]} · ${dictionaryRef.current.status[next.state]}`);
       }
@@ -624,7 +901,7 @@ export function OsintGlobe({ globe }: GlobeProps) {
       controllers.clear();
       inFlight.clear();
     };
-  }, [applyLayerData, pushFeed]);
+  }, [applyLayerData, buildSatVisuals, pushFeed, syncSatelliteLayer]);
 
   useEffect(() => {
     const tick = () => setZulu(new Date().toISOString().slice(11, 19));
@@ -636,7 +913,15 @@ export function OsintGlobe({ globe }: GlobeProps) {
   useEffect(() => {
     const map = mapRef.current;
     if (map && ready) applyVisibility(map, activeLayers);
-  }, [activeLayers, applyVisibility, ready]);
+    syncSatelliteLayer(satVisualsRef.current, activeLayers.satellites);
+  }, [activeLayers, applyVisibility, ready, syncSatelliteLayer]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready || !map.isStyleLoaded()) return;
+    const layer = map.getLayer("osint-graticule-lines");
+    if (layer) map.setLayoutProperty("osint-graticule-lines", "visibility", graticule ? "visible" : "none");
+  }, [graticule, ready]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -663,7 +948,14 @@ export function OsintGlobe({ globe }: GlobeProps) {
     pushFeed(`${dictionaryRef.current.layerNames[id]} · #${counts[id]}`);
   }
 
+  function focusView(preset: ViewPreset) {
+    const target = VIEW_PRESETS[preset];
+    setViewPreset(preset);
+    mapRef.current?.flyTo({ center: target.center, zoom: target.zoom, duration: 900, essential: true });
+  }
+
   function resetView() {
+    setViewPreset("global");
     mapRef.current?.flyTo({ center: [18, 2], zoom: 1.7, bearing: 0, pitch: 0, duration: 900, essential: true });
     setSelected(null);
   }
@@ -681,6 +973,9 @@ export function OsintGlobe({ globe }: GlobeProps) {
   function clearSelection() {
     popupRef.current?.remove();
     popupRef.current = null;
+    selectedSatRef.current = null;
+    satelliteLayerRef.current?.setSelected(null);
+    satelliteLayerRef.current?.setOrbit(null);
     setSelected(null);
   }
 
@@ -696,23 +991,27 @@ export function OsintGlobe({ globe }: GlobeProps) {
           {LAYERS.filter((layer) => layer.group === group).map((layer) => {
             const feed = feeds[layer.id];
             const detail = feedDetail(d, layer.id, feed);
+            const Icon = LAYER_ICONS[layer.id];
             return (
               <li key={layer.id}>
-                <label className="flex cursor-pointer items-start gap-2 rounded-md px-1 py-1 text-[11px] text-slate-300 hover:bg-white/5" title={detail}>
+                <label className="osint-layer-row flex cursor-pointer items-start gap-1.5 rounded-md px-1 py-1 text-[11px] text-slate-300 hover:bg-white/5" title={detail}>
                   <input
                     type="checkbox"
                     checked={activeLayers[layer.id]}
                     onChange={() => toggleLayer(layer.id)}
                     className="mt-0.5 h-3 w-3 shrink-0 accent-cyan-400"
                   />
-                  <span className="mt-1 h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: layer.color }} aria-hidden="true" />
+                  <Icon size={13} strokeWidth={1.8} className="mt-px shrink-0" style={{ color: layer.color }} aria-hidden="true" data-testid={`osint-layer-icon-${layer.id}`} />
                   <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-1">
+                    <span className="flex min-w-0 items-center gap-1">
                       <span className="min-w-0 flex-1 truncate">{d.layerNames[layer.id]}</span>
                       <span className="hud-mono shrink-0 text-[9px] text-slate-500">{counts[layer.id]}</span>
                       <StatusChip kind={chipKind(feed.state)} text={d.status[feed.state]} />
                     </span>
                     <span className="mt-0.5 block truncate text-[9px] text-slate-500">{detail}</span>
+                    {layer.id === "satellites" ? (
+                      <span className="mt-0.5 block text-[8px] leading-3 text-slate-500/90">{ui.altitudeNote}</span>
+                    ) : null}
                   </span>
                 </label>
               </li>
@@ -748,6 +1047,9 @@ export function OsintGlobe({ globe }: GlobeProps) {
       className="osint-globe fixed inset-0 z-0 overflow-hidden bg-[#04040A]"
       style={{ position: "fixed", inset: 0, width: "100vw", height: "100dvh" }}
       data-testid="osint-globe"
+      data-satellites-3d={sat3dInstalled ? "installed" : "pending"}
+      data-satellite-points={satellitePoints}
+      data-view={viewPreset}
     >
       {/* Inline sizing is deliberate: maplibre-gl.css adds `.maplibregl-map`
           with `position: relative`, which otherwise overrides Tailwind's
@@ -791,6 +1093,42 @@ export function OsintGlobe({ globe }: GlobeProps) {
             text={offlineStyle ? d.status.degraded : d.status[overallState]}
           />
         </span>
+      </div>
+
+      {/* Compact view control: camera presets and an optional coordinate grid.
+          These move the camera only — no layer or feed is added or removed. */}
+      <div
+        className="osint-view-control glass-panel pointer-events-auto absolute left-1/2 top-14 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-0.5 p-1 sm:top-16"
+        role="group"
+        aria-label={ui.viewTitle}
+        data-testid="osint-view-control"
+      >
+        {(Object.keys(VIEW_PRESETS) as ViewPreset[]).map((preset) => (
+          <button
+            key={preset}
+            type="button"
+            data-testid={`osint-view-${preset}`}
+            title={ui.viewFull[preset]}
+            aria-label={ui.viewFull[preset]}
+            aria-pressed={viewPreset === preset}
+            onClick={() => focusView(preset)}
+            className={`osint-view-chip hud-mono ${viewPreset === preset ? "osint-view-chip--active" : ""}`}
+          >
+            {ui.view[preset]}
+          </button>
+        ))}
+        <span className="mx-0.5 h-3 w-px shrink-0 bg-white/15" aria-hidden="true" />
+        <button
+          type="button"
+          data-testid="osint-view-grid"
+          title={ui.grid}
+          aria-label={ui.grid}
+          aria-pressed={graticule}
+          onClick={() => setGraticule((value) => !value)}
+          className={`osint-view-chip osint-view-chip--icon ${graticule ? "osint-view-chip--active" : ""}`}
+        >
+          <Grid3X3 size={12} aria-hidden="true" />
+        </button>
       </div>
 
       {/* Desktop left rail: bounded between the status bar and the map edge. */}
@@ -861,6 +1199,9 @@ export function OsintGlobe({ globe }: GlobeProps) {
           </div>
           <p className="mt-2 text-sm font-semibold text-white">{selected.name}</p>
           <p className="mt-1 text-[11px] leading-5 text-slate-300">{selected.detail}</p>
+          {selected.layerId === "satellites" ? (
+            <p className="mt-1 text-[9px] leading-4 text-slate-400">{ui.altitudeNote}</p>
+          ) : null}
           <div className="mt-2 flex items-center gap-2">
             <StatusChip kind={chipKind(feeds[selected.layerId].state)} text={d.status[feeds[selected.layerId].state]} />
             <span className="hud-mono min-w-0 truncate text-[9px] text-slate-500" title={feedDetail(d, selected.layerId, feeds[selected.layerId])}>
@@ -868,6 +1209,14 @@ export function OsintGlobe({ globe }: GlobeProps) {
             </span>
           </div>
         </div>
+      ) : null}
+
+      {cameraTarget ? (
+        <CameraViewer
+          target={cameraTarget}
+          strings={ui.camera}
+          onClose={() => setCameraTarget(null)}
+        />
       ) : null}
 
       <LoadingOverlay state={loaderState} title={d.title} strings={d.loading} />

@@ -181,3 +181,54 @@ body {
   .osint-loader__scan { top: 40%; }
   .osint-loader__bar { width: 100%; }
 }
+
+/* ---------------------------------------------------------------------------
+   View control: camera presets + coordinate grid. Kept compact enough to sit
+   between the status bar and the globe at 390px without covering the HUD.
+--------------------------------------------------------------------------- */
+.osint-view-control { max-width: calc(100vw - 1rem); overflow: hidden; }
+.osint-view-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 0.26rem 0.36rem;
+  border-radius: 5px;
+  color: #94a3b8;
+  font-size: 9px;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.osint-view-chip:hover { color: #e2e8f0; background: rgba(255, 255, 255, 0.06); }
+.osint-view-chip:focus-visible { outline: 2px solid #67e8f9; outline-offset: 1px; }
+.osint-view-chip--active {
+  color: #a5f3fc;
+  background: rgba(0, 229, 255, 0.13);
+  box-shadow: inset 0 0 0 1px rgba(0, 229, 255, 0.35);
+}
+.osint-view-chip--icon { padding: 0.26rem 0.3rem; }
+@media (min-width: 640px) {
+  .osint-view-chip { padding: 0.32rem 0.55rem; font-size: 10px; letter-spacing: 0.08em; }
+}
+
+/* Layer rows carry a distinct icon per intelligence layer. The label column
+   stays min-width:0 so icons, counts and state chips never push the row wide
+   on a 390px screen. */
+.osint-layer-row { min-width: 0; }
+
+/* ---------------------------------------------------------------------------
+   Camera viewer. The globe stays rendered underneath; only a translucent
+   backdrop covers it. Failed or missing media is replaced by an honest error,
+   never by a placeholder presented as a working stream.
+--------------------------------------------------------------------------- */
+.osint-camera-backdrop { background: rgba(2, 4, 10, 0.74); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.osint-camera-panel { max-height: min(86dvh, 42rem); }
+.osint-camera-stage { min-height: 9rem; max-height: 52dvh; }
+.osint-camera-media {
+  display: block;
+  width: 100%;
+  max-height: min(48dvh, 30rem);
+  object-fit: contain;
+  background: #000;
+}

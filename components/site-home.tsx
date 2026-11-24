@@ -32,7 +32,7 @@ export function SiteHome({ locale }: { locale: Locale }) {
           <p>{d.globe.feedNoteBody}</p>
           <p>{d.globe.attribution}</p>
         </div>
-        <OsintGlobe globe={d.globe} />
+        <OsintGlobe globe={d.globe} locale={locale} />
       </main>
     </SiteShell>
   );
