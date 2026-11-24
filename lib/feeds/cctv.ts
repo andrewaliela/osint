@@ -226,6 +226,10 @@ function caltransFeatures(data: Caltrans): CctvFeature[] {
 
 export async function cctvFeed(): Promise<FeedPayload> {
   const value = await getCached("cctv", TTL_MS, async () => {
+    // TFL_APP_KEY is server-only and raises the JamCam catalogue quota.
+    // TFL_APP_KEY_SECONDARY is intentionally NOT read by this code: it is
+    // operator-managed config reserved for key rotation only. Never add it to
+    // a request, response, log or proxied frame URL.
     const tflUrl = process.env.TFL_APP_KEY ? `${TFL_URL}?app_key=${encodeURIComponent(process.env.TFL_APP_KEY)}` : TFL_URL;
     const results = await Promise.allSettled([
       fetchJson<TfLPlace[]>(tflUrl, { timeoutMs: 25_000, maxBytes: 4 * 1024 * 1024 }),

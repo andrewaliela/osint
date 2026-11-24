@@ -17,8 +17,42 @@ const TLE_URL = "https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT
 const TLE_TTL_MS = 6 * 60 * 60_000;
 const LAUNCH_TTL_MS = 15 * 60_000;
 const LAUNCH_URL = "https://ll.thespacedevs.com/2.3.0/launches/?limit=10&ordering=-net&mode=detailed";
-const MAX_SATELLITES = 400;
+/** Target the whole active CelesTrak catalogue (~15k objects) for a dense
+ *  shell of real positions. A larger upstream catalogue is capped with an
+ *  explicit reason instead of being silently truncated. */
+const MAX_SATELLITES = 15_000;
 const SOURCE = "CelesTrak / Dr T.S. Kelso (active TLE, SGP4) — optional LL2 launch schedule";
+
+/**
+ * High-level satellite categories. These are the exact `properties.category`
+ * values the renderer expects; `noradId` stays in the feature id/detail so the
+ * feed contract's allowed property keys are unchanged.
+ * Keyword rules follow OSIRIS (MIT), src/app/api/satellites/route.ts:14-55, 293-318.
+ */
+export type SatelliteCategory = "starlink" | "military" | "navigation" | "earth_obs" | "science" | "other";
+export type CategoryCounts = Record<SatelliteCategory, number>;
+
+const MILITARY_KEYWORDS = ["USA", "NROL", "LACROSSE", "MENTOR", "ORION", "TRUMPET", "SBIRS", "DSP", "COSMOS", "YAOGAN"] as const;
+const NAVIGATION_KEYWORDS = ["GPS", "NAVSTAR", "GLONASS", "GALILEO", "BEIDOU"] as const;
+const EARTH_KEYWORDS = ["PLANET", "WORLDVIEW", "FENGYUN", "GOES", "NOAA", "METEOSAT", "LANDSAT", "SENTINEL", "TERRA", "AQUA"] as const;
+const STATION_KEYWORDS = ["ISS", "TIANGONG", "HUBBLE", "JAMES WEBB"] as const;
+
+/** Classify from the real TLE name only; never from a guessed orbit or position. */
+export function classifySatellite(name: string): SatelliteCategory {
+  const upper = name.toUpperCase();
+  // Debris is explicitly "other", matching OSIRIS's ordering.
+  if (upper.includes(" DEB") || upper.includes("DEBRIS") || upper.includes(" R/B")) return "other";
+  if (MILITARY_KEYWORDS.some((keyword) => upper.includes(keyword))) return "military";
+  if (upper.includes("STARLINK")) return "starlink";
+  if (NAVIGATION_KEYWORDS.some((keyword) => upper.includes(keyword))) return "navigation";
+  if (EARTH_KEYWORDS.some((keyword) => upper.includes(keyword))) return "earth_obs";
+  if (STATION_KEYWORDS.some((keyword) => upper.includes(keyword))) return "science";
+  return "other";
+}
+
+function emptyCounts(): CategoryCounts {
+  return { starlink: 0, military: 0, navigation: 0, earth_obs: 0, science: 0, other: 0 };
+}
 
 type LaunchResponse = {
   results?: Array<{
@@ -45,7 +79,7 @@ function parseTles(text: string): Array<{ name: string; line1: string; line2: st
   return sets;
 }
 
-async function tleFeatures(): Promise<{ features: FeedFeature[]; total: number; fetchedAt: string }> {
+async function tleFeatures(): Promise<{ features: FeedFeature[]; total: number; categories: CategoryCounts; fetchedAt: string }> {
   const text = await fetchText(TLE_URL, {
     timeoutMs: 30_000,
     maxBytes: 8 * 1024 * 1024,
@@ -57,6 +91,7 @@ async function tleFeatures(): Promise<{ features: FeedFeature[]; total: number; 
   const now = new Date();
   const gmst = gstime(now);
   const features: FeedFeature[] = [];
+  const categories = emptyCounts();
   for (const set of sets.slice(0, MAX_SATELLITES)) {
     try {
       const satrec = twoline2satrec(set.line1, set.line2);
@@ -64,15 +99,18 @@ async function tleFeatures(): Promise<{ features: FeedFeature[]; total: number; 
       if (!pv) continue;
       const geo = eciToGeodetic(pv.position, gmst);
       if (!validLngLat(geo.longitude, geo.latitude)) continue;
-      const id = set.line2.slice(2, 7).trim() || `sat-${features.length}`;
+      // NORAD id comes from TLE line 2 columns 3-7 (real catalogue data).
+      const noradId = set.line2.slice(2, 7).trim() || `idx-${features.length}`;
+      const category = classifySatellite(set.name);
+      categories[category] += 1;
       features.push(
         pointFeature(
-          `sat-${id}`,
-          set.name || `NORAD ${id}`,
-          `CelesTrak TLE · SGP4 sub-satellite point at ${now.toISOString().slice(11, 19)}Z · real propagation, not a track history`,
+          `sat-${noradId}`,
+          set.name || `NORAD ${noradId}`,
+          `CelesTrak TLE · NORAD ${noradId} · ${category} · SGP4 sub-satellite point at ${now.toISOString().slice(11, 19)}Z · real propagation, not a track history`,
           geo.longitude,
           geo.latitude,
-          "satellites",
+          category,
         ),
       );
     } catch {
@@ -81,7 +119,7 @@ async function tleFeatures(): Promise<{ features: FeedFeature[]; total: number; 
     }
   }
   if (features.length === 0) throw new Error("No satellite position could be propagated");
-  return { features, total: sets.length, fetchedAt: now.toISOString() };
+  return { features, total: sets.length, categories, fetchedAt: now.toISOString() };
 }
 
 async function launchFeatures(): Promise<{ features: FeedFeature[]; fetchedAt: string }> {
@@ -119,14 +157,22 @@ export async function satellitesFeed(): Promise<FeedPayload> {
       fetchedAt: result.fetchedAt,
       state: "live" as const,
       total: result.total,
+      categories: result.categories,
     };
   });
   const features = [...tle.features.features];
   let state: "live" | "degraded" = tle.state === "stale" ? "degraded" : "live";
   let reason: string | undefined = tle.state === "stale" ? `TLE catalog is last-good; ${tle.reason ?? ""}` : undefined;
   if (tle.total > MAX_SATELLITES) {
+    state = "degraded";
     reason = `${reason ? reason + " " : ""}Showing ${MAX_SATELLITES} of ${tle.total} active catalog objects (display cap); positions are SGP4-propagated from real CelesTrak TLEs.`;
   }
+  const counts: CategoryCounts = tle.categories ?? emptyCounts();
+  const distribution = (Object.entries(counts) as Array<[SatelliteCategory, number]>)
+    .filter(([, count]) => count > 0)
+    .map(([category, count]) => `${category} ${count}`)
+    .join(", ");
+  reason = `${reason ? reason + " " : ""}Categories: ${distribution || "none"}.`;
 
   if (process.env.LL2_API_TOKEN) {
     try {
@@ -149,6 +195,10 @@ export async function satellitesFeed(): Promise<FeedPayload> {
       state = "degraded";
       reason = `${reason ? reason + " " : ""}Launch schedule unavailable: ${safeError(error)}`;
     }
+  } else {
+    // The launch schedule is optional. Skipping it must not downgrade the
+    // live TLE layer: positions below are still real SGP4 propagations.
+    reason = `${reason ? reason + " " : ""}Launch Library 2 token not configured; launch schedule skipped. TLE positions still live.`;
   }
 
   const result: {
