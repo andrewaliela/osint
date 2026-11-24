@@ -13,6 +13,11 @@ import { satellitesFeed } from "./satellites";
 import { trafficFeed } from "./traffic";
 import { weatherFeed } from "./weather";
 
+/** `seismicLive` is a client-layer alias for the same USGS feed as `seismic`. */
+export const FEED_ALIASES: Record<string, FeedId> = {
+  seismicLive: "seismic",
+};
+
 export const FEED_IDS = [
   "seismic",
   "fires",
@@ -53,7 +58,8 @@ export function isFeedId(id: string): id is FeedId {
 
 /** Never throws: every request yields a well-formed, honest HTTP-200 payload. */
 export async function getFeed(rawId: string): Promise<FeedPayload> {
-  if (!isFeedId(rawId)) {
+  const id = FEED_ALIASES[rawId] ?? rawId;
+  if (!isFeedId(id)) {
     return emptyPayload(
       rawId.slice(0, 64),
       "Raven OSINT API",
@@ -62,8 +68,8 @@ export async function getFeed(rawId: string): Promise<FeedPayload> {
     );
   }
   try {
-    return await PROVIDERS[rawId]();
+    return await PROVIDERS[id]();
   } catch (error) {
-    return emptyPayload(rawId, "Raven OSINT API", "unavailable", `Feed could not be loaded: ${safeError(error)}`);
+    return emptyPayload(id, "Raven OSINT API", "unavailable", `Feed could not be loaded: ${safeError(error)}`);
   }
 }
