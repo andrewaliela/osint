@@ -2,8 +2,72 @@
 
 :root { color-scheme: dark; }
 html { scroll-behavior: smooth; }
-body { background: #0b1120; color: #f8fafc; }
+body {
+  background: #04040a;
+  color: #f8fafc;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
 
-.site-shell { background: radial-gradient(circle at 50% 0%, #12233f 0%, #0b1120 55%, #070b14 100%); }
+.site-shell { background: radial-gradient(circle at 50% 0%, #0e1c33 0%, #070b14 55%, #04040a 100%); }
 .hero-title { text-shadow: 0 0 18px rgba(0, 170, 255, 0.35); letter-spacing: 1px; }
 .notice { border: 1px solid rgba(251, 191, 36, 0.35); background: rgba(251, 191, 36, 0.08); }
+
+/* Dark operations HUD: cyan/gold on near-black, no external font requests.
+   JetBrains Mono / Inter are preferred when installed locally; the system
+   monospace and sans-serif stacks are the keyless fallback. */
+.hud-mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.glass-panel {
+  background: rgba(4, 8, 18, 0.72);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(0, 229, 255, 0.18);
+  border-radius: 14px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+}
+.hud-chip {
+  display: inline-block;
+  flex-shrink: 0;
+  border-radius: 4px;
+  border: 1px solid currentColor;
+  padding: 0 5px;
+  font-size: 8px;
+  line-height: 15px;
+  letter-spacing: 0.1em;
+  font-weight: 600;
+}
+.hud-chip--demo { color: #d4af37; }
+.hud-chip--live { color: #00e5ff; }
+.hud-chip--degraded { color: #fb923c; }
+.tool-button {
+  height: 2rem;
+  width: 2rem;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 0.875rem;
+  color: #a5f3fc;
+}
+.tool-button:hover { border-color: rgba(0, 229, 255, 0.6); background: rgba(255, 255, 255, 0.05); }
+.tool-button:focus-visible { outline: 2px solid #67e8f9; }
+.tool-button:disabled { opacity: 0.4; }
+
+/* MapLibre's attribution control stays visible (CARTO + OSM credit). */
+.osint-globe .maplibregl-ctrl-attrib {
+  background: rgba(4, 4, 10, 0.75);
+  color: #94a3b8;
+  font-size: 9px;
+}
+.osint-globe .maplibregl-ctrl-attrib a { color: #7dd3fc; }
+.osint-popup .maplibregl-popup-content {
+  background: rgba(4, 8, 18, 0.94);
+  border: 1px solid rgba(0, 229, 255, 0.28);
+  border-radius: 10px;
+  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.45);
+  padding: 10px 12px;
+  color: #e2e8f0;
+}
+.osint-popup .maplibregl-popup-tip { border-top-color: rgba(0, 229, 255, 0.28); border-bottom-color: rgba(0, 229, 255, 0.28); }
+.osint-popup-content { font-family: "JetBrains Mono", ui-monospace, monospace; }
+.osint-popup-heading { color: #00e5ff; font-size: 9px; letter-spacing: 0.16em; text-transform: uppercase; }
+.osint-popup-title { margin-top: 5px; color: #fff; font-size: 12px; font-weight: 600; }
+.osint-popup-detail { margin-top: 4px; color: #cbd5e1; font-size: 10px; line-height: 1.5; }
+.osint-popup-content .hud-chip { margin-top: 8px; }

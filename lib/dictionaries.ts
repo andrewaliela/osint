@@ -1,6 +1,37 @@
+import type { LayerGroup, LayerId } from "./osint-data";
 import type { Locale } from "./i18n";
 
 export type Feature = { title: string; body: string };
+
+export type GlobeDictionary = {
+  title: string;
+  sampleBadge: string;
+  layerPanelTitle: string;
+  layerGroups: Record<LayerGroup, string>;
+  layerNames: Record<LayerId, string>;
+  status: { demo: string; live: string; degraded: string };
+  resetView: string;
+  zoomIn: string;
+  zoomOut: string;
+  rotateLeft: string;
+  rotateRight: string;
+  globe: string;
+  mercator: string;
+  details: string;
+  close: string;
+  entities: string;
+  zulu: string;
+  selectionTitle: string;
+  selectionHint: string;
+  feedTitle: string;
+  feedHint: string;
+  noSelection: string;
+  scanHint: string;
+  sampleNoteTitle: string;
+  sampleNoteBody: string;
+  attribution: string;
+  mapUnavailable: string;
+};
 
 export type Dictionary = {
   siteName: string;
@@ -13,6 +44,7 @@ export type Dictionary = {
   noteTitle: string;
   noteBody: string;
   labels: { language: string; home: string };
+  globe: GlobeDictionary;
   footer: string;
   features: Feature[];
 };
@@ -28,6 +60,29 @@ const en: Dictionary = {
   noteTitle: "Use only where you are authorised",
   noteBody: "This surface explains capability, not permission. Every investigation must stay within lawful, authorised scope.",
   labels: { language: "Language", home: "Home" },
+  globe: {
+    title: "OSINT globe",
+    sampleBadge: "SAMPLE DATA",
+    layerPanelTitle: "Intelligence layers",
+    layerGroups: { mobility: "Mobility", infrastructure: "Infrastructure", events: "Events", signals: "Signals" },
+    layerNames: {
+      aviation: "Aviation", maritime: "Maritime", satellites: "Satellites", cctv: "Public cameras",
+      seismic: "Earthquakes (sample)", seismicLive: "Earthquakes (USGS)", fires: "Fires",
+      cyber: "Cyber signals", news: "News events", conflict: "Conflict zones", cables: "Submarine cables",
+    },
+    status: { demo: "DEMO", live: "LIVE", degraded: "DEGRADED" },
+    resetView: "Reset view", zoomIn: "Zoom in", zoomOut: "Zoom out",
+    rotateLeft: "Rotate left", rotateRight: "Rotate right", globe: "Globe", mercator: "Mercator",
+    details: "Details", close: "Close", entities: "entities", zulu: "ZULU",
+    selectionTitle: "Selected entity", selectionHint: "Click a marker to inspect a sample record.",
+    feedTitle: "Intel feed", feedHint: "Selection and layer activity appear here.",
+    noSelection: "No entity selected",
+    scanHint: "The animated sweep is visual only — no live collection.",
+    sampleNoteTitle: "About this demonstration",
+    sampleNoteBody: "The globe uses hand-authored sample records and an optional keyless USGS earthquake feed. It demonstrates Raven's OSINT interface; it collects no data and makes no real-time claim. Visual patterns are adapted from OSIRIS (MIT) and functional ideas from God's Eye View (MIT code only — no third-party datasets are bundled).",
+    attribution: "Map © CARTO / OpenStreetMap contributors · MapLibre GL JS (BSD-3) · Sample records by Raven",
+    mapUnavailable: "3D map unavailable: WebGL could not start. The sample data and capability notes remain below.",
+  },
   footer: "Open-source intelligence for African markets.",
   features: [
     { title: "Passive reconnaissance", body: "Map public surfaces without touching the target; every observation is attributed to a source." },
@@ -52,6 +107,29 @@ export const dictionaries: Record<Locale, Dictionary> = {
     noteTitle: "Tumia tu ambapo umeidhinishwa",
     noteBody: "Ukurasa huu unaeleza uwezo, si ruhusa. Kila uchunguzi lazima ubaki ndani ya mipango halali na iliyoidhinishwa.",
     labels: { language: "Lugha", home: "Nyumbani" },
+    globe: {
+      title: "Globe ya OSINT",
+      sampleBadge: "DATA YA MFANO",
+      layerPanelTitle: "Safu za ujasusi",
+      layerGroups: { mobility: "Usafiri", infrastructure: "Miundombinu", events: "Matukio", signals: "Ishara" },
+      layerNames: {
+        aviation: "Anga", maritime: "Bahari", satellites: "Satelaiti", cctv: "Kamera za umma",
+        seismic: "Matetemeko (mfano)", seismicLive: "Matetemeko (USGS)", fires: "Moto",
+        cyber: "Ishara za mtandao", news: "Habari", conflict: "Maeneo ya mgogoro", cables: "Cable za chini ya bahari",
+      },
+      status: { demo: "MFANO", live: "WAWASI", degraded: "HAIJAKAMILIKA" },
+      resetView: "Rudisha mtazamo", zoomIn: "Kuza", zoomOut: "Punguza",
+      rotateLeft: "Zungusha kushoto", rotateRight: "Zungusha kulia", globe: "Dunia", mercator: "Mercator",
+      details: "Maelezo", close: "Funga", entities: "vitu", zulu: "ZULU",
+      selectionTitle: "Kitu kilichochaguliwa", selectionHint: "Bofya alama ili kutazama rekodi ya mfano.",
+      feedTitle: "Mkondo wa ujasusi", feedHint: "Uchaguzi na shughuli za safu zinaonekana hapa.",
+      noSelection: "Hakuna kitu kilichochaguliwa",
+      scanHint: "Uhuishaji wa skan ni taswira tu — hakukusanyi data.",
+      sampleNoteTitle: "Kuhusu onyesho hili",
+      sampleNoteBody: "Globe hii inatumia rekodi za mfano zilizoandikwa kwa mkono na chanzo cha hiari cha USGS. Inaonyesha kiolesura cha OSINT cha Raven; haikusanyi data wala kudai hali ya wakati halisi.",
+      attribution: "Ramani © CARTO / washiriki wa OpenStreetMap · MapLibre GL JS (BSD-3) · Rekodi za mfano na Raven",
+      mapUnavailable: "Ramani ya 3D haipatikani: WebGL haikuweza kuanza. Data ya mfano na maelezo yako chini.",
+    },
     footer: "Ujasusi wa chanzo wazi kwa masoko ya Afrika.",
     features: [
       { title: "Upelelezi usioingilia", body: "Panga nyuso za umma bila kugusa lengwa; kila kitu kinachozingatiwa kinatolewa kwa chanzo chake." },
@@ -73,6 +151,29 @@ export const dictionaries: Record<Locale, Dictionary> = {
     noteTitle: "N’utilisez que dans un cadre autorisé",
     noteBody: "Cette surface illustre une capacité, pas une autorisation. Toute enquête doit rester dans un cadre légal et autorisé.",
     labels: { language: "Langue", home: "Accueil" },
+    globe: {
+      title: "Globe OSINT",
+      sampleBadge: "DONNÉES D'EXEMPLE",
+      layerPanelTitle: "Couches de renseignement",
+      layerGroups: { mobility: "Mobilité", infrastructure: "Infrastructures", events: "Événements", signals: "Signaux" },
+      layerNames: {
+        aviation: "Aviation", maritime: "Maritime", satellites: "Satellites", cctv: "Caméras publiques",
+        seismic: "Séismes (exemple)", seismicLive: "Séismes (USGS)", fires: "Incendies",
+        cyber: "Signaux cyber", news: "Événements d'actualité", conflict: "Zones de conflit", cables: "Câbles sous-marins",
+      },
+      status: { demo: "EXEMPLE", live: "EN DIRECT", degraded: "DÉGRADÉ" },
+      resetView: "Réinitialiser la vue", zoomIn: "Zoom avant", zoomOut: "Zoom arrière",
+      rotateLeft: "Rotation gauche", rotateRight: "Rotation droite", globe: "Globe", mercator: "Mercator",
+      details: "Détails", close: "Fermer", entities: "entités", zulu: "ZULU",
+      selectionTitle: "Entité sélectionnée", selectionHint: "Cliquez sur un marqueur pour consulter un exemple.",
+      feedTitle: "Flux de renseignement", feedHint: "La sélection et l'activité des couches s'affichent ici.",
+      noSelection: "Aucune entité sélectionnée",
+      scanHint: "L'animation de balayage est purement visuelle — aucune collecte en direct.",
+      sampleNoteTitle: "À propos de cette démonstration",
+      sampleNoteBody: "Ce globe utilise des exemples rédigés à la main et, en option, le flux USGS sans clé. Il illustre l'interface OSINT de Raven ; il ne collecte aucune donnée et ne prétend pas couvrir l'actualité en temps réel.",
+      attribution: "Carte © CARTO / contributeurs OpenStreetMap · MapLibre GL JS (BSD-3) · Exemples par Raven",
+      mapUnavailable: "Carte 3D indisponible : WebGL n'a pas pu démarrer. Les exemples et les notes restent accessibles ci-dessous.",
+    },
     footer: "Le renseignement de sources ouvertes pour les marchés africains.",
     features: [
       { title: "Reconnaissance passive", body: "Cartographiez les surfaces publiques sans toucher à la cible ; chaque observation est attribuée à sa source." },
@@ -94,6 +195,29 @@ export const dictionaries: Record<Locale, Dictionary> = {
     noteTitle: "Úsalo solo donde tengas autorización",
     noteBody: "Esta sección ilustra una capacidad, no un permiso. Toda investigación debe mantenerse dentro de un marco legal y autorizado.",
     labels: { language: "Idioma", home: "Inicio" },
+    globe: {
+      title: "Globo OSINT",
+      sampleBadge: "DATOS DE EJEMPLO",
+      layerPanelTitle: "Capas de inteligencia",
+      layerGroups: { mobility: "Movilidad", infrastructure: "Infraestructura", events: "Eventos", signals: "Señales" },
+      layerNames: {
+        aviation: "Aviación", maritime: "Marítimo", satellites: "Satélites", cctv: "Cámaras públicas",
+        seismic: "Terremotos (ejemplo)", seismicLive: "Terremotos (USGS)", fires: "Incendios",
+        cyber: "Señales cibernéticas", news: "Eventos noticiosos", conflict: "Zonas de conflicto", cables: "Cables submarinos",
+      },
+      status: { demo: "EJEMPLO", live: "EN VIVO", degraded: "DEGRADADO" },
+      resetView: "Restablecer vista", zoomIn: "Acercar", zoomOut: "Alejar",
+      rotateLeft: "Girar a la izquierda", rotateRight: "Girar a la derecha", globe: "Globo", mercator: "Mercator",
+      details: "Detalles", close: "Cerrar", entities: "entidades", zulu: "ZULU",
+      selectionTitle: "Entidad seleccionada", selectionHint: "Haga clic en un marcador para ver un registro de ejemplo.",
+      feedTitle: "Flujo de inteligencia", feedHint: "Aquí aparecen la selección y la actividad de las capas.",
+      noSelection: "Ninguna entidad seleccionada",
+      scanHint: "El barrido animado es solo visual: no recopila datos.",
+      sampleNoteTitle: "Sobre esta demostración",
+      sampleNoteBody: "Este globo usa registros de ejemplo creados a mano y, de forma opcional, el feed de USGS sin clave. Muestra la interfaz OSINT de Raven; no recopila datos ni afirma cobertura en tiempo real.",
+      attribution: "Mapa © CARTO / colaboradores de OpenStreetMap · MapLibre GL JS (BSD-3) · Ejemplos de Raven",
+      mapUnavailable: "Mapa 3D no disponible: WebGL no pudo iniciarse. Los ejemplos y las notas siguen abajo.",
+    },
     footer: "Inteligencia de fuentes abiertas para los mercados africanos.",
     features: [
       { title: "Reconocimiento pasivo", body: "Mapea las superficies públicas sin interactuar con el objetivo; cada observación se atribuye a una fuente." },
@@ -115,6 +239,29 @@ export const dictionaries: Record<Locale, Dictionary> = {
     noteTitle: "Nur dort nutzen, wo Sie dazu berechtigt sind",
     noteBody: "Diese Seite zeigt eine Fähigkeit, keine Erlaubnis. Jede Untersuchung muss innerhalb eines rechtmäßigen und autorisierten Rahmens bleiben.",
     labels: { language: "Sprache", home: "Startseite" },
+    globe: {
+      title: "OSINT-Globus",
+      sampleBadge: "BEISPIELDATEN",
+      layerPanelTitle: "Intelligenz-Ebenen",
+      layerGroups: { mobility: "Mobilität", infrastructure: "Infrastruktur", events: "Ereignisse", signals: "Signale" },
+      layerNames: {
+        aviation: "Luftfahrt", maritime: "Schifffahrt", satellites: "Satelliten", cctv: "Öffentliche Kameras",
+        seismic: "Erdbeben (Beispiel)", seismicLive: "Erdbeben (USGS)", fires: "Brände",
+        cyber: "Cyber-Signale", news: "Nachrichtenereignisse", conflict: "Konfliktzonen", cables: "Unterseekabel",
+      },
+      status: { demo: "BEISPIEL", live: "LIVE", degraded: "BEEINTRÄCHTIGT" },
+      resetView: "Ansicht zurücksetzen", zoomIn: "Vergrößern", zoomOut: "Verkleinern",
+      rotateLeft: "Nach links drehen", rotateRight: "Nach rechts drehen", globe: "Globus", mercator: "Mercator",
+      details: "Details", close: "Schließen", entities: "Entitäten", zulu: "ZULU",
+      selectionTitle: "Ausgewählte Entität", selectionHint: "Klicken Sie auf einen Marker, um einen Beispieldatensatz zu öffnen.",
+      feedTitle: "Intelligence-Feed", feedHint: "Auswahl und Ebenenaktivität erscheinen hier.",
+      noSelection: "Keine Entität ausgewählt",
+      scanHint: "Die animierte Suche ist rein visuell – es werden keine Daten gesammelt.",
+      sampleNoteTitle: "Über diese Demonstration",
+      sampleNoteBody: "Dieser Globus nutzt manuell erstellte Beispieldaten und optional den schlüsselfreien USGS-Feed. Er zeigt Ravens OSINT-Oberfläche; er sammelt keine Daten und behauptet keine Echtzeitabdeckung.",
+      attribution: "Karte © CARTO / OpenStreetMap-Mitwirkende · MapLibre GL JS (BSD-3) · Beispieldaten von Raven",
+      mapUnavailable: "3D-Karte nicht verfügbar: WebGL konnte nicht starten. Beispieldaten und Hinweise bleiben unten verfügbar.",
+    },
     footer: "Open-Source-Intelligence für afrikanische Märkte.",
     features: [
       { title: "Passive Aufklärung", body: "Kartieren Sie öffentlich zugängliche Flächen, ohne das Ziel zu berühren; jede Beobachtung ist einer Quelle zugeordnet." },
@@ -136,6 +283,29 @@ export const dictionaries: Record<Locale, Dictionary> = {
     noteTitle: "許可されている範囲でのみ使用してください",
     noteBody: "このページは能力を示すものであり、許可を与えるものではありません。すべての調査は、合法で承認された範囲内で行う必要があります。",
     labels: { language: "言語", home: "ホーム" },
+    globe: {
+      title: "OSINT グローブ",
+      sampleBadge: "サンプルデータ",
+      layerPanelTitle: "インテリジェンスレイヤー",
+      layerGroups: { mobility: "移動", infrastructure: "インフラ", events: "出来事", signals: "シグナル" },
+      layerNames: {
+        aviation: "航空", maritime: "船舶", satellites: "衛星", cctv: "公共カメラ",
+        seismic: "地震（サンプル）", seismicLive: "地震（USGS）", fires: "火災",
+        cyber: "サイバーシグナル", news: "ニュース出来事", conflict: "紛争地域", cables: "海底ケーブル",
+      },
+      status: { demo: "サンプル", live: "ライブ", degraded: "劣化" },
+      resetView: "表示をリセット", zoomIn: "拡大", zoomOut: "縮小",
+      rotateLeft: "左に回転", rotateRight: "右に回転", globe: "地球儀", mercator: "メルカトル",
+      details: "詳細", close: "閉じる", entities: "件", zulu: "ZULU",
+      selectionTitle: "選択中のエンティティ", selectionHint: "マーカーをクリックするとサンプル記録を表示します。",
+      feedTitle: "インテリジェンスフィード", feedHint: "選択とレイヤーの状態がここに表示されます。",
+      noSelection: "エンティティは未選択",
+      scanHint: "アニメーションは演出のみで、データ収集は行いません。",
+      sampleNoteTitle: "このデモについて",
+      sampleNoteBody: "このグローブは手作成のサンプル記録と、任意のキー不要な USGS フィードを使用します。Raven の OSINT 画面を紹介するもので、データ収集やリアルタイム性を主張するものではありません。",
+      attribution: "地図 © CARTO / OpenStreetMap 貢献者 · MapLibre GL JS (BSD-3) · サンプルデータは Raven 作成",
+      mapUnavailable: "3D 地図を表示できません: WebGL が起動しませんでした。サンプルデータと説明は下に残っています。",
+    },
     footer: "アフリカ市場向けのオープンソースインテリジェンス。",
     features: [
       { title: "パッシブ偵察", body: "対象に触れることなく公開面を把握し、すべての観測に情報源を紐付けます。" },
@@ -157,6 +327,29 @@ export const dictionaries: Record<Locale, Dictionary> = {
     noteTitle: "Use apenas onde tiver autorização",
     noteBody: "Esta página ilustra uma capacidade, não uma permissão. Toda investigação deve permanecer dentro de um âmbito legal e autorizado.",
     labels: { language: "Idioma", home: "Início" },
+    globe: {
+      title: "Globo OSINT",
+      sampleBadge: "DADOS DE EXEMPLO",
+      layerPanelTitle: "Camadas de inteligência",
+      layerGroups: { mobility: "Mobilidade", infrastructure: "Infraestrutura", events: "Eventos", signals: "Sinais" },
+      layerNames: {
+        aviation: "Aviação", maritime: "Marítimo", satellites: "Satélites", cctv: "Câmaras públicas",
+        seismic: "Sismos (exemplo)", seismicLive: "Sismos (USGS)", fires: "Incêndios",
+        cyber: "Sinais cibernéticos", news: "Eventos noticiosos", conflict: "Zonas de conflito", cables: "Cabos submarinos",
+      },
+      status: { demo: "EXEMPLO", live: "EM DIRETO", degraded: "DEGRADADO" },
+      resetView: "Repor vista", zoomIn: "Aproximar", zoomOut: "Afastar",
+      rotateLeft: "Rodar à esquerda", rotateRight: "Rodar à direita", globe: "Globo", mercator: "Mercator",
+      details: "Detalhes", close: "Fechar", entities: "entidades", zulu: "ZULU",
+      selectionTitle: "Entidade selecionada", selectionHint: "Clique num marcador para ver um registo de exemplo.",
+      feedTitle: "Fluxo de inteligência", feedHint: "A seleção e a atividade das camadas aparecem aqui.",
+      noSelection: "Nenhuma entidade selecionada",
+      scanHint: "A varredura animada é apenas visual — não recolhe dados.",
+      sampleNoteTitle: "Sobre esta demonstração",
+      sampleNoteBody: "Este globo usa registos de exemplo criados à mão e, opcionalmente, o feed da USGS sem chave. Demonstra a interface OSINT da Raven; não recolhe dados nem afirma cobertura em tempo real.",
+      attribution: "Mapa © CARTO / colaboradores do OpenStreetMap · MapLibre GL JS (BSD-3) · Exemplos da Raven",
+      mapUnavailable: "Mapa 3D indisponível: o WebGL não pôde iniciar. Os exemplos e as notas permanecem abaixo.",
+    },
     footer: "Inteligência de fontes abertas para os mercados africanos.",
     features: [
       { title: "Reconhecimento passivo", body: "Mapeie superfícies públicas sem tocar no alvo; cada observação é atribuída a uma fonte." },

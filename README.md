@@ -4,6 +4,8 @@ Raven's OSINT capability showcase: passive reconnaissance, entity resolution and
 
 This is a static Next.js 16.4.6 website with seven locales (`en`, `sw`, `fr`, `es`, `de`, `ja`, `pt`), complete translated copy in every locale, SEO metadata (canonical, hreflang, JSON-LD, sitemap, robots) and no backend or database. The root path detects the browser language on first visit; a compact language control in the header lets visitors switch manually, and that choice is remembered.
 
+The home page is dominated by an interactive MapLibre GL JS globe. It renders bundled, hand-authored **DEMO** records across eleven toggleable layers (aviation, maritime, satellites, public cameras, sample and USGS earthquakes, fires, cyber signals, news events, conflict zones and submarine cable segments), with a status bar, layer panel, tool rail, detail card and selection feed. The only optional live source is the keyless USGS earthquake feed; when it cannot be reached the UI keeps the last good response or shows no live markers and marks the layer **DEGRADED**. No record is presented as live collection. If the CARTO basemap CDN is unreachable, the map falls back to a minimal offline style and the status chip reads **DEGRADED**; if WebGL is unavailable a readable message replaces the map.
+
 ## Local development
 
 ```bash
@@ -11,7 +13,11 @@ npm ci
 npm run dev
 ```
 
+`npm run prebuild` (also run automatically by `npm run dev` and `npm run build`) copies the pinned MapLibre worker and its shared module into `public/vendor/maplibre/6.7.0/`. These files are committed so a build that skips lifecycle scripts still serves a working map. The client calls `maplibregl.setWorkerUrl()` against that local path; no CDN worker and no API key are used.
+
 `docker compose up --build` serves the exported site on host port `8111`. For local Compose the external `raven-edge` network must exist (or be created); the deploy Compose file binds no host port and relies on the shared edge.
+
+The nginx policy keeps the existing hardening and adds a narrow `connect-src` allowlist for `basemaps.cartocdn.com` (basemap tiles/style) and `earthquake.usgs.gov` (optional feed), plus an explicit `worker-src 'self'`. No other origin is granted script, style, font or network access.
 
 ## Environment variables
 
@@ -34,9 +40,12 @@ node scripts/check-i18n.mjs
 npm run lint
 npm run build
 docker compose config -q
+# After a build, confirm seven locales, emitted globe CSS/JS and no stale copy:
+test -f out/index.html && for l in sw fr es de ja pt; do test -f "out/$l/index.html"; done
+grep -riE 'placeholder|coming soon' app components lib out --exclude-dir=_next # must be empty
 ```
 
-The build writes a static export to `out/`. See `docs/testing-plan.md` for what is and is not verified.
+The build writes a static export to `out/`. The globe is a client component prerendered into each locale's HTML, so the hero copy, layer names and honest sample-data note remain crawlable without JavaScript; the WebGL map itself starts after hydration. See `docs/testing-plan.md` for what is and is not verified.
 
 ## Deployment
 

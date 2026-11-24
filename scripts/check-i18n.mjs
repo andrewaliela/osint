@@ -5,7 +5,7 @@ const locales = ["en", "sw", "fr", "es", "de", "ja", "pt"];
 const fields = [
   "siteName", "siteDescription", "heroEyebrow", "heroTitle", "summary",
   "featureTitle", "featureIntro", "noteTitle", "noteBody", "labels",
-  "footer", "features",
+  "globe", "footer", "features",
 ];
 
 let bad = 0;

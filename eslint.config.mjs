@@ -11,6 +11,8 @@ const eslintConfig = defineConfig([
     ".next/**",
     "out/**",
     "build/**",
+    // Vendored MapLibre worker is copied verbatim from the pinned dependency.
+    "public/vendor/**",
     "next-env.d.ts",
   ]),
 ]);
