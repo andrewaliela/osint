@@ -1,36 +1,34 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# raven-osint-website
 
-## Getting Started
+Raven's OSINT capability showcase: passive reconnaissance, entity resolution and source verification for African markets.
 
-First, run the development server:
+This is a static Next.js 16.4.6 website with seven locales (`en`, `sw`, `fr`, `es`, `de`, `ja`, `pt`), SEO metadata (canonical, hreflang, JSON-LD, sitemap, robots) and no backend or database. Page copy is **placeholder content**, visibly marked in the HTML; real copy and open decisions await owner review.
+
+## Local development
 
 ```bash
+npm ci
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`docker compose up --build` serves the exported site on host port `8111`. For local Compose the external `raven-edge` network must exist (or be created); the deploy Compose file binds no host port and relies on the shared edge.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Verification
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+node scripts/check-secrets.mjs
+node scripts/check-i18n.mjs
+npm run lint
+npm run build
+docker compose config -q
+```
 
-## Learn More
+The build writes a static export to `out/`. See `docs/testing-plan.md` for what is and is not verified.
 
-To learn more about Next.js, take a look at the following resources:
+## Deployment
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Pushes to `staging` or `production` run validation, build a runtime image and deploy it through the host's shared edge and deploy script. Nothing in this repository deploys on its own. A domain assignment for this surface is recorded as an open decision in `docs/prd.md` where applicable.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Documentation
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+`docs/` holds the project documentation set. `AGENTS.md` holds agent-facing rules only.
