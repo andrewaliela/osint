@@ -105,7 +105,8 @@ export const FEED_INTERVAL_MS: Record<LayerId, number> = {
 };
 
 /** Per-request deadline. An aborted request keeps the last good response. */
-export const FEED_TIMEOUT_MS = 8_000;
+/** Server feed proxies can take >8s on a cold cache (CelesTrak, FIRMS, GDELT). */
+export const FEED_TIMEOUT_MS = 25_000;
 
 /** Sources Raven cannot licence or redistribute. Never rendered as live data. */
 export const LICENSING_EXCLUDED: ReadonlySet<LayerId> = new Set<LayerId>(["cables"]);
