@@ -392,7 +392,11 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   const [projection, setProjection] = useState<"globe" | "mercator">("globe");
   const [activeLayers, setActiveLayers] = useState<Record<LayerId, boolean>>(DEFAULT_ACTIVE);
   const [activeSubLayers, setActiveSubLayers] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(Object.values(SUB_LAYERS).flat().map((sub) => [sub.id, sub.parent === "satellites" ? sub.id === "sat-military" : true])),
+    Object.fromEntries(Object.values(SUB_LAYERS).flat().map((sub) => {
+      if (sub.parent === "satellites") return [sub.id, sub.id === "sat-military"];
+      if (sub.id === "av-airports" || sub.id === "cctv-locations") return [sub.id, false];
+      return [sub.id, true];
+    })),
   );
   const activeSubLayersRef = useRef(activeSubLayers);
   const [selected, setSelected] = useState<Entity | null>(null);
@@ -563,6 +567,11 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       const visibility = active[id] ? "visible" : "none";
       try {
         if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", visibility);
+        for (const sub of SUB_LAYERS[id]) {
+          if (map.getLayer(`sub-${sub.id}`)) {
+            map.setLayoutProperty(`sub-${sub.id}`, "visibility", active[id] && (activeSubLayersRef.current[sub.id] !== false) ? "visible" : "none");
+          }
+        }
       } catch {
         // Style may still be swapping; the next visibility pass will set it.
       }
@@ -647,12 +656,15 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       const before = LAYERS[0]?.id;
       if (clouds) {
         if (!map.getSource("cloud-overlay")) {
+          const day = new Date(Date.now() - 24 * 60 * 60_000).toISOString().slice(0, 10);
           map.addSource("cloud-overlay", {
-            type: "image",
-            url: "https://cdn.star.nesdis.noaa.gov/GOES16/ABI/FD/GEOCOLOR/1808x1808.jpg",
-            coordinates: [[-150, -60], [-10, -60], [-10, 75], [-150, 75]],
+            type: "raster",
+            tiles: [`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Terra_Cloud_Fraction_Day/default/${day}/GoogleMapsCompatible_Level6/{z}/{y}/{x}.png`],
+            tileSize: 256,
+            maxzoom: 6,
+            attribution: "NASA EOSDIS GIBS — MODIS cloud fraction (latest available day)",
           });
-          map.addLayer({ id: "cloud-overlay", type: "raster", source: "cloud-overlay", paint: { "raster-opacity": 0.35 } }, before);
+          map.addLayer({ id: "cloud-overlay", type: "raster", source: "cloud-overlay", paint: { "raster-opacity": 0.3 } }, before);
         }
       } else if (map.getLayer("cloud-overlay")) {
         map.removeLayer("cloud-overlay"); map.removeSource("cloud-overlay");
@@ -679,17 +691,22 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
    * style-ready pass and never assumes a previous style's sprite survives.
    */
   const installIconImages = useCallback(async (map: maplibregl.Map) => {
-    const missing = LAYERS.filter((layer) => !map.hasImage(`${ICON_IMAGE_PREFIX}${layer.id}`));
+    const urls = new Map<string, string>();
+    for (const layer of LAYERS) {
+      urls.set(`${ICON_IMAGE_PREFIX}${layer.id}`, `/icons/osint-${layer.id}.png`);
+    }
+    for (const sub of Object.values(SUB_LAYERS).flat()) {
+      urls.set(`sub-${sub.id}`, `/icons/sub-${sub.id}.png`);
+    }
+    const missing = [...urls.entries()].filter(([name]) => !map.hasImage(name));
     if (missing.length === 0) return;
     await Promise.all(
-      missing.map(async (layer) => {
-        const name = `${ICON_IMAGE_PREFIX}${layer.id}`;
+      missing.map(async ([name, url]) => {
         try {
-          const response = await map.loadImage(`/icons/osint-${layer.id}.png`);
+          const response = await map.loadImage(url);
           if (!map.hasImage(name)) map.addImage(name, response.data, { pixelRatio: ICON_PIXEL_RATIO });
         } catch {
-          // A missing asset only removes that layer's glyph; feed state and
-          // every other layer stay unchanged. No substitute dot is fabricated.
+          // A missing glyph only removes that icon; feed state is unchanged.
         }
       }),
     );
@@ -957,7 +974,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
             paint: {
               // Satellites stay a zero-opacity carrier: the altitude-lifted
               // custom layer below is the visible marker and owns click picking.
-              "icon-opacity": layer.id === "satellites" ? 0 : 0.98,
+              "icon-opacity": layer.id === "satellites" ? 0 : SUB_LAYERS[layer.id].length ? 0.25 : 0.98,
             },
           });
         }
@@ -967,6 +984,35 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
             target.getCanvas().style.cursor = "";
           });
           continue;
+        }
+
+        for (const sub of SUB_LAYERS[layer.id]) {
+          const clauses: unknown[] = sub.media === "feed"
+            ? ["has", "mediaUrl"]
+            : sub.media === "location"
+              ? ["!", ["has", "mediaUrl"]]
+              : ["in", ["get", "category"], ["literal", sub.categories ?? []]];
+          target.addLayer({
+            id: `sub-${sub.id}`,
+            type: "symbol",
+            source: layer.id,
+            filter: clauses as never,
+            layout: {
+              "icon-image": `sub-${sub.id}`,
+              "icon-size": 0.85,
+              "icon-anchor": "center",
+              "icon-allow-overlap": true,
+            },
+            paint: { "icon-opacity": 0.95 },
+          });
+          target.on("click", `sub-${sub.id}`, (event) => {
+            const feature = event.features?.[0];
+            if (!feature) return;
+            const props = feature.properties as unknown as OsintProperties;
+            const entity = entitiesRef.current.get(`${layer.id}:${props.id}`);
+            if (!entity) return;
+            showEntity(target, entity);
+          });
         }
 
         target.on("click", layer.id, (event) => {
@@ -1120,12 +1166,13 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
+    applyVisibility(map, activeRef.current);
     for (const id of LAYER_IDS) {
       const visible = filterBySubLayers(id, feedsRef.current[id].collection, activeSubLayers);
       applyLayerData(map, id, visible);
       if (id === "satellites") syncSatelliteLayer(buildSatVisuals(visible), activeRef.current.satellites);
     }
-  }, [activeSubLayers, applyLayerData, buildSatVisuals, syncSatelliteLayer]);
+  }, [activeSubLayers, applyLayerData, applyVisibility, buildSatVisuals, syncSatelliteLayer]);
 
   useEffect(() => {
     imageryRef.current = imagery;
@@ -1866,37 +1913,6 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         )}
       </div>
 
-      {/* View modes: one explicit way back to the globe, map and 3D terrain. */}
-      <div
-        className="glass-panel hud-mono pointer-events-auto absolute bottom-16 left-3 z-20 flex gap-1 p-1 text-[9px] sm:left-6"
-        data-testid="osint-view-modes"
-        role="group"
-        aria-label="Map view mode"
-      >
-        {(["globe", "map", "3d"] as const).map((mode) => (
-          <button
-            key={mode}
-            type="button"
-            data-testid={`osint-mode-${mode}`}
-            aria-pressed={viewMode === mode}
-            onClick={() => chooseViewMode(mode)}
-            className={`rounded px-2 py-1 uppercase tracking-wider ${viewMode === mode ? "bg-cyan-400/15 text-cyan-200" : "text-slate-400 hover:text-white"}`}
-          >
-            {mode}
-          </button>
-        ))}
-      </div>
-
-      {/* Public information pages, always reachable from the globe. */}
-      <div
-        className="glass-panel hud-mono pointer-events-auto absolute bottom-10 left-3 z-20 flex gap-2 px-2 py-1 text-[9px] uppercase tracking-[0.14em] text-slate-400 sm:left-6"
-        data-testid="osint-info-links"
-      >
-        <Link href={localePath(locale, "docs")} className="hover:text-cyan-300">Docs</Link>
-        <span aria-hidden="true" className="text-slate-600">·</span>
-        <Link href={localePath(locale, "privacy")} className="hover:text-cyan-300">Privacy</Link>
-      </div>
-
       {/* Small screens: the layers and feed collapse behind one toggle so the
           globe keeps the whole viewport. The sheet stops above the attribution. */}
       <button
@@ -1923,14 +1939,31 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         </div>
       ) : null}
 
-      {/* Live zoom and distance scale, matching the operations HUD pattern. */}
+      {/* One bottom-right bar: view modes, information links and live scale. */}
       <div
-        className="glass-panel hud-mono pointer-events-none absolute bottom-10 right-3 z-10 flex items-center gap-2 px-2 py-1 text-[9px] text-slate-400 sm:right-6"
-        data-testid="osint-scale"
-        aria-label="Map scale"
+        className="glass-panel hud-mono pointer-events-auto absolute bottom-10 right-3 z-20 flex items-center gap-2 px-2 py-1 text-[9px] text-slate-400 sm:right-6"
+        data-testid="osint-bottom-bar"
       >
-        <span className="text-cyan-300">Z {mapScale.zoom.toFixed(1)}</span>
-        <span className="h-2 w-px bg-white/15" aria-hidden="true" />
+        <span className="flex items-center gap-1" data-testid="osint-view-modes" role="group" aria-label="Map view mode">
+          {(["globe", "map", "3d"] as const).map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              data-testid={`osint-mode-${mode}`}
+              aria-pressed={viewMode === mode}
+              onClick={() => chooseViewMode(mode)}
+              className={`rounded px-1.5 py-0.5 uppercase tracking-wider ${viewMode === mode ? "bg-cyan-400/15 text-cyan-200" : "hover:text-white"}`}
+            >{mode}</button>
+          ))}
+        </span>
+        <span className="h-3 w-px bg-white/15" aria-hidden="true" />
+        <span className="flex items-center gap-1" data-testid="osint-info-links">
+          <Link href={localePath(locale, "docs")} className="hover:text-cyan-300">Docs</Link>
+          <span aria-hidden="true" className="text-slate-600">·</span>
+          <Link href={localePath(locale, "privacy")} className="hover:text-cyan-300">Privacy</Link>
+        </span>
+        <span className="h-3 w-px bg-white/15" aria-hidden="true" />
+        <span className="text-cyan-300" aria-label="Map scale">Z {mapScale.zoom.toFixed(1)}</span>
         <span className="relative block h-2 border-b border-l border-r border-slate-400" style={{ width: mapScale.width }} aria-hidden="true" />
         <span>{mapScale.label}</span>
       </div>
