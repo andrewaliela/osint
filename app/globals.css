@@ -331,19 +331,19 @@ body {
 }
 .osint-solar-orbit--a {
   width: 80vmax; height: 34vmax; margin-left: -40vmax; margin-top: -17vmax;
-  animation: osint-planet-drift 900s ease-in-out infinite alternate;
+  animation: osint-planet-drift 320s ease-in-out infinite alternate;
 }
 .osint-solar-orbit--b {
   width: 100vmax; height: 42vmax; margin-left: -50vmax; margin-top: -21vmax;
-  animation: osint-planet-drift 1100s ease-in-out infinite alternate-reverse;
+  animation: osint-planet-drift 400s ease-in-out infinite alternate-reverse;
 }
 .osint-solar-orbit--c {
   width: 70vmax; height: 28vmax; margin-left: -35vmax; margin-top: -14vmax;
-  animation: osint-planet-drift 760s ease-in-out infinite alternate;
+  animation: osint-planet-drift 280s ease-in-out infinite alternate;
 }
 .osint-solar-orbit--d {
   width: 88vmax; height: 38vmax; margin-left: -44vmax; margin-top: -19vmax;
-  animation: osint-planet-drift 1300s ease-in-out infinite alternate-reverse;
+  animation: osint-planet-drift 460s ease-in-out infinite alternate-reverse;
 }
 .osint-planet {
   position: absolute;
@@ -376,31 +376,7 @@ body {
 }
 @keyframes osint-planet-drift {
   from { transform: translate3d(0, 0, 0); }
-  to { transform: translate3d(26px, 10px, 0); }
-}
-
-/* A limb glow and a gentle depth vignette make the globe read as a lit planet
-   in space rather than a flat projection. */
-.osint-atmosphere {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  --limb-r: var(--globe-radius, 240px);
-  background:
-    radial-gradient(circle at 50% 50%,
-      transparent calc(var(--limb-r) - 12px),
-      rgba(120, 205, 255, 0.13) calc(var(--limb-r) + 2px),
-      rgba(74, 150, 240, 0.075) calc(var(--limb-r) + 30px),
-      transparent calc(var(--limb-r) + 86px)),
-    radial-gradient(circle at 38% 36%, rgba(175, 225, 255, 0.09), transparent calc(var(--limb-r) + 110px));
-}
-.osint-limb {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  box-shadow: inset 0 0 170px rgba(0, 0, 0, 0.42);
+  to { transform: translate3d(42px, 16px, 0); }
 }
 
 @media (prefers-reduced-motion: reduce) {

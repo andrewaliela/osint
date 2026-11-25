@@ -288,7 +288,7 @@ type SatTrack = { lng: number; lat: number; altKm: number; at: number };
 
 const DEFAULT_ON: LayerId[] = [
   "aviation", "traffic", "satellites", "cctv", "openMeteo", "weather",
-  "nuclear", "cables", "feodo", "cyber",
+  "nuclear", "feodo", "cyber",
 ];
 const DEFAULT_ACTIVE = Object.fromEntries(
   LAYER_IDS.map((id) => [id, DEFAULT_ON.includes(id)]),
@@ -412,7 +412,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   const dataSignaturesRef = useRef<Record<string, string>>({});
   const [cameraTarget, setCameraTarget] = useState<CameraTarget | null>(null);
   const [viewPreset, setViewPreset] = useState<ViewPreset>("global");
-  const [graticule, setGraticule] = useState(false);
+  const graticule = false;
   const [satellitePoints, setSatellitePoints] = useState(0);
   const [imagery, setImagery] = useState(true);
   const [terrain3d, setTerrain3d] = useState(false);
@@ -461,9 +461,6 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   useEffect(() => {
     selectedRef.current = selected;
   }, [selected]);
-  useEffect(() => {
-    graticuleRef.current = graticule;
-  }, [graticule]);
 
   // The boot graphic waits for a real paint, not just for MapLibre's load
   // event. A hard deadline guarantees it is removed even if the map hangs.
@@ -662,9 +659,6 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     }
     for (const sub of Object.values(SUB_LAYERS).flat()) {
       urls.set(`sub-${sub.id}`, `/icons/sub-${sub.id}.png`);
-    }
-    for (const [name, url] of [...urls.entries()]) {
-      urls.set(`3d-${name}`, url.replace("/icons/", "/icons/3d-"));
     }
     const missing = [...urls.entries()].filter(([name]) => !map.hasImage(name));
     if (missing.length === 0) return;
@@ -1129,23 +1123,6 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     };
   }, [applyImagery, applyLayerData, applyTerrain, applyVisibility, installIconImages, pushFeed, selectSatellite, syncSatelliteLayer]);
 
-  // In the 3D globe view, use raised/shaded glyph variants for coherence.
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !ready) return;
-    const prefix = projection === "globe" ? "3d-" : "";
-    for (const layer of LAYERS) {
-      if (map.getLayer(layer.id) && layer.kind === "point") {
-        map.setLayoutProperty(layer.id, "icon-image", `${prefix}${ICON_IMAGE_PREFIX}${layer.id}`);
-      }
-      for (const sub of SUB_LAYERS[layer.id]) {
-        if (map.getLayer(`sub-${sub.id}`)) {
-          map.setLayoutProperty(`sub-${sub.id}`, "icon-image", `${prefix}sub-${sub.id}`);
-        }
-      }
-    }
-  }, [projection, ready]);
-
   // Sub-layer toggles only filter existing data; reapply it to the map.
   useEffect(() => {
     const map = mapRef.current;
@@ -1493,11 +1470,12 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     setActiveSubLayers((previous) => ({ ...previous, [id]: !previous[id] }));
   }
 
-  function chooseProjection(mode: "globe" | "mercator") {
-    setProjection(mode);
-    setTerrain3d(false);
+  function chooseProjection(mode: "2d" | "3d") {
+    setProjection("globe");
+    setTerrain3d(mode === "3d");
     const map = mapRef.current;
-    if (map) map.easeTo({ pitch: 0, bearing: mode === "globe" ? 0 : map.getBearing(), duration: 600 });
+    if (map) map.easeTo({ pitch: 0, bearing: 0, duration: 600 });
+    pushFeed(`View · ${mode.toUpperCase()}`);
   }
 
   function focusView(preset: ViewPreset) {
@@ -1660,7 +1638,6 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         <div className="osint-solar-orbit osint-solar-orbit--c"><span className="osint-planet osint-planet--mars" /></div>
         <div className="osint-solar-orbit osint-solar-orbit--d"><span className="osint-planet osint-planet--neptune" /></div>
       </div>
-      <div className="osint-atmosphere" aria-hidden="true" />
       {/* Subtle universe backdrop: pure CSS, behind the map, never clickable. */}
       <div className="osint-starfield" aria-hidden="true" />
       {/* Inline sizing is deliberate: maplibre-gl.css adds `.maplibregl-map`
@@ -1878,15 +1855,15 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
 
       {/* Floating bottom-left controls: two layers (MAP/SAT) and two views (2D/3D). */}
       <div
-        className="glass-panel hud-mono pointer-events-auto absolute bottom-16 left-3 z-20 flex items-center gap-1 p-1 text-[9px] sm:left-6"
+        className="glass-panel hud-mono pointer-events-auto absolute bottom-16 right-3 z-20 flex items-center gap-1 p-1 text-[9px] sm:right-6"
         data-testid="osint-view-modes"
         role="group"
         aria-label="Map view controls"
       >
-        <button type="button" data-testid="osint-mode-3d" aria-pressed={projection === "globe"} onClick={() => chooseProjection("globe")}
-          className={`rounded px-1.5 py-1 uppercase tracking-wider ${projection === "globe" ? "bg-cyan-400/15 text-cyan-200" : "text-slate-400 hover:text-white"}`}>3D</button>
-        <button type="button" data-testid="osint-mode-2d" aria-pressed={projection === "mercator"} onClick={() => chooseProjection("mercator")}
-          className={`rounded px-1.5 py-1 uppercase tracking-wider ${projection === "mercator" ? "bg-cyan-400/15 text-cyan-200" : "text-slate-400 hover:text-white"}`}>2D</button>
+        <button type="button" data-testid="osint-mode-3d" aria-pressed={!terrain3d} onClick={() => chooseProjection("2d")}
+          className={`rounded px-1.5 py-1 uppercase tracking-wider ${!terrain3d ? "bg-cyan-400/15 text-cyan-200" : "text-slate-400 hover:text-white"}`}>2D</button>
+        <button type="button" data-testid="osint-mode-2d" aria-pressed={terrain3d} onClick={() => chooseProjection("3d")}
+          className={`rounded px-1.5 py-1 uppercase tracking-wider ${terrain3d ? "bg-cyan-400/15 text-cyan-200" : "text-slate-400 hover:text-white"}`}>3D</button>
         <span className="mx-0.5 h-3 w-px bg-white/15" aria-hidden="true" />
         <button type="button" data-testid="osint-mode-map" aria-pressed={!imagery} onClick={() => setImagery(false)}
           className={`rounded px-1.5 py-1 uppercase tracking-wider ${!imagery ? "bg-cyan-400/15 text-cyan-200" : "text-slate-400 hover:text-white"}`}>MAP</button>
@@ -1900,7 +1877,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         </span>
       </div>
       <div
-        className="glass-panel hud-mono pointer-events-none absolute bottom-8 left-3 z-20 flex items-center gap-2 px-2 py-1 text-[9px] text-slate-400 sm:left-6"
+        className="glass-panel hud-mono pointer-events-none absolute bottom-8 right-3 z-20 flex items-center gap-2 px-2 py-1 text-[9px] text-slate-400 sm:right-6"
         data-testid="osint-scale"
         aria-label="Map scale"
       >
@@ -1921,14 +1898,24 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         <button type="button" title={d.rotateRight} aria-label={d.rotateRight} onClick={() => rotateBy(45)} disabled={mapUnavailable} className="tool-button">↷</button>
         <button
           type="button"
-          title={ui.grid}
-          aria-label={ui.grid}
-          aria-pressed={graticule}
-          onClick={() => setGraticule((value) => !value)}
+          title="Find my location"
+          aria-label="Find my location"
+          onClick={() => {
+            if (!navigator.geolocation) return;
+            navigator.geolocation.getCurrentPosition(
+              (position) => {
+                const { latitude, longitude } = position.coords;
+                mapRef.current?.flyTo({ center: [longitude, latitude], zoom: 10, duration: 1400, essential: true });
+                pushFeed(`Location · ${latitude.toFixed(3)}, ${longitude.toFixed(3)}`);
+              },
+              () => pushFeed("Location unavailable"),
+              { enableHighAccuracy: true, timeout: 12_000 },
+            );
+          }}
           disabled={mapUnavailable}
           className="tool-button"
         >
-          #
+          ⌖
         </button>
         <button type="button" title={d.resetView} aria-label={d.resetView} onClick={() => resetView()} disabled={mapUnavailable} className="tool-button">⌂</button>
       </div>
