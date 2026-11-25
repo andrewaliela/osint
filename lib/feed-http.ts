@@ -91,7 +91,29 @@ export async function fetchBytes(url: string, options: SafeFetchOptions = {}): P
         ...options.headers,
       },
     });
-    if (!response.ok) throw new Error(`upstream returned ${response.status}`);
+    if (!response.ok) {
+      // Surface a short, safe upstream error message (never a URL, header or
+      // key) so the HUD can explain an auth/entitlement/parameter failure.
+      let detail = "";
+      try {
+        const body = await response.text();
+        const parsed = JSON.parse(body.slice(0, 4096)) as {
+          errors?: Array<{ code?: unknown; message?: unknown }>;
+          message?: unknown;
+        };
+        const first = parsed.errors?.[0];
+        if (first) {
+          const code = typeof first.code === "number" ? `${first.code}: ` : "";
+          const message = typeof first.message === "string" ? first.message.slice(0, 120) : "";
+          detail = `${code}${message}`;
+        } else if (typeof parsed.message === "string") {
+          detail = parsed.message.slice(0, 120);
+        }
+      } catch {
+        // Non-JSON error bodies stay generic.
+      }
+      throw new Error(`upstream returned ${response.status}${detail ? ` (${detail.replace(/[()]/g, "")})` : ""}`);
+    }
     const declared = Number(response.headers.get("content-length") ?? "0");
     if (Number.isFinite(declared) && declared > maxBytes) {
       throw new Error(`upstream response exceeds ${maxBytes} byte cap`);
