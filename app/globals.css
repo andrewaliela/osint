@@ -393,8 +393,8 @@ body {
   background-image: url("/nebula.jpg");
   background-size: cover;
   background-position: center;
-  opacity: 0.24;
-  filter: blur(0.6px) saturate(1.02);
+  opacity: 0.14;
+  filter: blur(1.2px) saturate(0.85);
   mix-blend-mode: screen;
   animation: osint-nebula-drift 120s ease-in-out infinite alternate;
 }
