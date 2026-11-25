@@ -27,7 +27,6 @@ export async function openskyFeed(): Promise<FeedPayload> {
   }
   const value = await getCached("opensky:states", 5 * 60_000, async () => {
     let token: { access_token?: string } | undefined;
-    let lastError: string | undefined;
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         const url = "https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token";
@@ -48,8 +47,8 @@ export async function openskyFeed(): Promise<FeedPayload> {
         if (!parsed.access_token) throw new Error("token response invalid");
         token = parsed;
         break;
-      } catch (error) {
-        lastError = error instanceof Error ? error.message : String(error);
+      } catch {
+        // try the next authentication form
       }
     }
     // If OAuth egress is blocked, fall through to the keyless anonymous tier.

@@ -458,18 +458,23 @@ html:has(.osint-doc-page), body:has(.osint-doc-page) {
 /* Periodic meteors: brief, subtle streaks across the night sky. */
 .osint-meteor {
   position: absolute; z-index: 0; pointer-events: none;
-  width: 130px; height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(190, 225, 255, 0.9));
-  opacity: 0; transform: rotate(-34deg);
+  width: 92px; height: 2px; border-radius: 2px;
+  background: linear-gradient(90deg, transparent 0%, rgba(120, 180, 255, 0.12) 45%, rgba(225, 240, 255, 0.85) 100%);
+  opacity: 0; transform-origin: right center; transform: rotate(-35deg);
   animation: osint-meteor 17s linear infinite;
+}
+.osint-meteor::after {
+  content: ""; position: absolute; right: -2px; top: -2px;
+  width: 6px; height: 6px; border-radius: 50%;
+  background: #f4faff; box-shadow: 0 0 10px 3px rgba(150, 200, 255, 0.65);
 }
 .osint-meteor--a { left: 12%; top: 16%; animation-delay: 2s; }
 .osint-meteor--b { left: 58%; top: 8%; animation-delay: 9s; animation-duration: 23s; }
 .osint-meteor--c { left: 78%; top: 38%; animation-delay: 15s; animation-duration: 29s; }
 @keyframes osint-meteor {
-  0%, 72% { opacity: 0; transform: translate3d(0, 0, 0) rotate(-34deg); }
-  73% { opacity: 0.85; }
-  82% { opacity: 0; transform: translate3d(360px, 230px, 0) rotate(-34deg); }
+  0%, 72% { opacity: 0; transform: translate3d(0, 0, 0) rotate(-35deg); }
+  73% { opacity: 0.9; }
+  82% { opacity: 0; transform: translate3d(320px, -224px, 0) rotate(-35deg); }
   100% { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .osint-meteor { animation: none; } }

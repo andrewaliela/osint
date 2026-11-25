@@ -108,11 +108,22 @@ type FeedEntry = { time: string; text: string };
 function collectionSignature(collection: { features: Array<{ geometry: { type: string; coordinates?: unknown }; properties?: { id?: string } }> }): string {
   const rows = collection.features;
   if (!rows.length) return "0";
-  const point = (row: (typeof rows)[number]) =>
-    row.geometry.type === "Point" && Array.isArray(row.geometry.coordinates)
-      ? `${row.geometry.coordinates[0]?.toFixed?.(4) ?? ""},${row.geometry.coordinates[1]?.toFixed?.(4) ?? ""}`
-      : String(row.properties?.id ?? "");
-  return `${rows.length}:${point(rows[0])}:${point(rows[rows.length - 1])}`;
+  // Rolling hash of every id and coordinate: identical responses never trigger
+  // a MapLibre setData (and therefore never re-layout symbol glyphs).
+  let hash = 2166136261;
+  const mix = (value: string) => {
+    for (let i = 0; i < value.length; i++) {
+      hash ^= value.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+  };
+  mix(String(rows.length));
+  for (const row of rows) {
+    mix(String(row.properties?.id ?? ""));
+    const c = row.geometry.coordinates;
+    if (Array.isArray(c)) mix(`${c[0] ?? ""},${c[1] ?? ""}`);
+  }
+  return `${rows.length}:${(hash >>> 0).toString(36)}`;
 }
 type SearchResult = {
   id: string;
@@ -290,6 +301,7 @@ type SatTrack = { lng: number; lat: number; altKm: number; at: number };
 const DEFAULT_ON: LayerId[] = [
   "aviation", "traffic", "satellites", "cctv", "openMeteo", "weather",
   "nuclear", "feodo", "cyber", "malware",
+  "fires", "seismic", "seismicLive", "conflict",
 ];
 const DEFAULT_ACTIVE = Object.fromEntries(
   LAYER_IDS.map((id) => [id, DEFAULT_ON.includes(id)]),
@@ -392,14 +404,14 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   const [panelOpen, setPanelOpen] = useState(false);
   const [railCollapsed, setRailCollapsed] = useState(true);
   const [showUnavailable, setShowUnavailable] = useState(false);
-  const [showDegraded, setShowDegraded] = useState(true);
+  const [showDegraded, setShowDegraded] = useState(false);
   const [mapUnavailable, setMapUnavailable] = useState(false);
   const [offlineStyle, setOfflineStyle] = useState(false);
   const [projection, setProjection] = useState<"globe" | "mercator">("globe");
   const [activeLayers, setActiveLayers] = useState<Record<LayerId, boolean>>(DEFAULT_ACTIVE);
   const [activeSubLayers, setActiveSubLayers] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(Object.values(SUB_LAYERS).flat().map((sub) => {
-      if (["sat-comms", "sat-other", "av-airports", "cctv-locations", "wx-events", "wx-metar", "wx-pirep", "wx-hazard"].includes(sub.id)) {
+      if (["sat-comms", "av-airports", "cctv-locations", "wx-events", "wx-metar", "wx-pirep", "wx-hazard"].includes(sub.id)) {
         return [sub.id, false];
       }
       return [sub.id, true];
@@ -1066,7 +1078,13 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
           map.easeTo({ padding: { top: 130, bottom: 40, left: 0, right: 0 }, duration: 0 });
           installLayers(map);
           applyImagery(map, imageryRef.current);
-          setMapPaintReady(true);
+          let attempts = 0;
+          const reveal = () => {
+            attempts += 1;
+            if (map.isSourceLoaded("satellite-imagery") || attempts > 30) setMapPaintReady(true);
+            else window.setTimeout(reveal, 150);
+          };
+          reveal();
           applyTerrain(map, terrainRef.current);
           applyVisibility(map, activeRef.current);
           for (const id of LAYER_IDS) applyLayerData(map, id, feedsRef.current[id].collection);
@@ -1202,6 +1220,35 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       map.off("move", update);
       map.off("zoom", update);
     };
+  }, [ready]);
+
+  // Land on the user's own continent without a permission prompt. Browser
+  // timezone is a good continent signal; only already-granted geolocation is
+  // used for a more precise fly-to.
+  useEffect(() => {
+    if (!ready) return;
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+    let continent: ViewPreset = "africa";
+    if (tz.startsWith("Europe/")) continent = "europe";
+    else if (tz.startsWith("Asia/")) continent = "asia";
+    else if (tz.startsWith("Australia/") || tz.startsWith("Pacific/")) continent = "oceania";
+    else if (tz.startsWith("Antarctica/")) continent = "antarctica";
+    else if (tz.startsWith("America/")) {
+      const south = /Argentina|Sao_Paulo|Buenos_Aires|Lima|Bogota|Santiago|Caracas|La_Paz|Montevideo|Asuncion|Quito|Cayenne/;
+      continent = south.test(tz) ? "southAmerica" : "northAmerica";
+    }
+    queueMicrotask(() => setViewPreset(continent));
+    const target = VIEW_PRESETS[continent];
+    mapRef.current?.flyTo({ center: target.center, zoom: target.zoom, duration: 900, essential: true });
+    if (navigator.permissions?.query) {
+      navigator.permissions.query({ name: "geolocation" as PermissionName }).then((result) => {
+        if (result.state !== "granted") return;
+        navigator.geolocation.getCurrentPosition((position) => {
+          const { latitude, longitude } = position.coords;
+          mapRef.current?.flyTo({ center: [longitude, latitude], zoom: 6, duration: 1200, essential: true });
+        }, () => undefined, { maximumAge: 600_000, timeout: 5_000 });
+      }).catch(() => undefined);
+    }
   }, [ready]);
 
   // Feed client -----------------------------------------------------------
@@ -1437,7 +1484,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     const timer = window.setInterval(() => {
       if (reduce || !mapRef.current || Date.now() - lastInteractionRef.current < 20_000) return;
       autoRotatingRef.current = true;
-      mapRef.current.rotateTo((mapRef.current.getBearing() + 0.05) % 360, { duration: 0 });
+      mapRef.current.rotateTo((mapRef.current.getBearing() + 0.22) % 360, { duration: 0 });
       autoRotatingRef.current = false;
     }, 400);
     return () => {
