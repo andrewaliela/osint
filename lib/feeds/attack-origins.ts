@@ -11,7 +11,7 @@ import { centroidFor, radarFailureReason, radarResult } from "./net-outages";
 
 const ORIGINS_URL =
   // Cloudflare's Radar enum is uppercase JSON; lowercase is rejected with 400.
-  "https://api.cloudflare.com/client/v4/radar/attacks/layer3/top/locations/origin?limit=25&format=JSON";
+  "https://api.cloudflare.com/client/v4/radar/attacks/layer3/top/locations/origin?limit=25&format=JSON&dateRange=7d";
 const TTL_MS = 5 * 60_000;
 const MAX_FEATURES = 25;
 const SOURCE = "Cloudflare Radar L3 attack-origin distribution (periodic aggregate; not live ongoing attacks)";
