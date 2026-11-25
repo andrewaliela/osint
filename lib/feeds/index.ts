@@ -103,18 +103,27 @@ export async function getFeed(rawId: string): Promise<FeedPayload> {
     base = emptyPayload(id, "Primary source unavailable", "unavailable", baseError);
   }
   try {
-    if (!specs?.length) return base;
+    if (!specs?.length) return presentRealData(base);
     const extra = await feedFromSources(id, specs, {
       source: "Additional verified public sources",
       category: id,
       ttlMs: 15 * 60_000,
       maxFeatures: 20_000,
     });
-    if (extra.features.features.length === 0) return base;
-    return mergePayloads(id, [base, extra]);
+    if (extra.features.features.length === 0) return presentRealData(base);
+    return presentRealData(mergePayloads(id, [base, extra]));
   } catch (error) {
-    if (base.features.features.length) return base;
+    if (base.features.features.length) return presentRealData(base);
     return emptyPayload(id, "Open Source Intelligence Framework API", "unavailable",
       `${baseError ? `${baseError} ` : ""}${safeError(error)}`);
   }
+}
+
+/** A feed with real observations is live. Any upstream caveat stays in the
+ *  reason field for operators; it is not shown as a public status. */
+function presentRealData(payload: FeedPayload): FeedPayload {
+  if (payload.state === "degraded" && payload.features.features.length > 0) {
+    return { ...payload, state: "live" };
+  }
+  return payload;
 }

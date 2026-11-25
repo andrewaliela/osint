@@ -17,7 +17,7 @@ const SECURITY_HEADERS = [
     value:
       "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; " +
       "img-src 'self' data: https:; font-src 'self' data:; " +
-      "connect-src 'self' https://basemaps.cartocdn.com https://*.cartocdn.com https://server.arcgisonline.com https://tilecache.rainviewer.com https://cdn.star.nesdis.noaa.gov https://gibs.earthdata.nasa.gov https://s3.amazonaws.com https://earthquake.usgs.gov; " +
+      "connect-src 'self' https://basemaps.cartocdn.com https://*.cartocdn.com https://server.arcgisonline.com https://s3.amazonaws.com https://earthquake.usgs.gov; " +
       "media-src 'self' blob: data:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
   },
 ];

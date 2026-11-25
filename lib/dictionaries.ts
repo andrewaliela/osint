@@ -57,7 +57,7 @@ export type Dictionary = {
 
 const en: Dictionary = {
   siteName: "Open Source Intelligence Framework",
-  siteDescription: "Explore live, openly sourced observations of aircraft, vessels, satellites, cameras, hazards and signals. An open source intelligence framework built as a hobby project by Andrew Aliela.",
+  siteDescription: "Explore live, openly sourced observations of aircraft, vessels, satellites, cameras, hazards and signals. An open source intelligence framework built by Andrew Aliela.",
   heroEyebrow: "Capability showcase",
   heroTitle: "Open-source intelligence, built for the field",
   summary: "This framework brings live, openly sourced observations together on one map. Every layer names its source and reports its state; degraded, stale and unavailable readings are never shown as live.",
@@ -131,7 +131,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
   en,
   sw: {
     siteName: "Open Source Intelligence Framework",
-    siteDescription: "Chunguza taarifa za moja kwa moja za ndege, vyombo vya baharini, satelaiti, kamera, majanga na ishara. Mfumo wa ujasusi wa chanzo wazi uliojengwa kama mradi wa burudani na Andrew Aliela.",
+    siteDescription: "Chunguza taarifa za moja kwa moja za ndege, vyombo vya baharini, satelaiti, kamera, majanga na ishara. Mfumo wa ujasusi wa chanzo wazi uliojengwa na Andrew Aliela.",
     heroEyebrow: "Onyesho la uwezo",
     heroTitle: "Ujasusi wa chanzo wazi, uliojengwa kwa uwanja",
     summary: "Mfumo huu unakusanya taarifa za chanzo wazi za moja kwa moja katika ramani moja. Kila safu inataja chanzo chake na hali yake; taarifa zilizoharibika, za kale au zisizopatikana hazionyeshwi kama za moja kwa moja.",
@@ -202,7 +202,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
   },
   fr: {
     siteName: "Open Source Intelligence Framework",
-    siteDescription: "Explorez des observations en direct et ouvertes sur les avions, les navires, les satellites, les caméras, les aléas et les signaux. Un framework de renseignement de sources ouvertes réalisé comme projet personnel par Andrew Aliela.",
+    siteDescription: "Explorez des observations en direct et ouvertes sur les avions, les navires, les satellites, les caméras, les aléas et les signaux. Un framework de renseignement de sources ouvertes construit par Andrew Aliela.",
     heroEyebrow: "Démonstration de capacités",
     heroTitle: "Le renseignement de sources ouvertes, pensé pour le terrain",
     summary: "Ce framework réunit des observations ouvertes et en direct sur une seule carte. Chaque couche indique sa source et son état ; les données dégradées, périmées ou indisponibles ne sont jamais présentées comme en direct.",
@@ -273,7 +273,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
   },
   es: {
     siteName: "Open Source Intelligence Framework",
-    siteDescription: "Explora observaciones abiertas y en directo de aeronaves, buques, satélites, cámaras, riesgos y señales. Un framework de inteligencia de fuentes abiertas creado como proyecto personal por Andrew Aliela.",
+    siteDescription: "Explora observaciones abiertas y en directo de aeronaves, buques, satélites, cámaras, riesgos y señales. Un framework de inteligencia de fuentes abiertas construido por Andrew Aliela.",
     heroEyebrow: "Muestra de capacidades",
     heroTitle: "Inteligencia de fuentes abiertas, creada para el campo",
     summary: "Este framework reúne observaciones abiertas y en directo en un único mapa. Cada capa indica su fuente y su estado; los datos degradados, obsoletos o no disponibles nunca se presentan como en vivo.",
@@ -344,7 +344,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
   },
   de: {
     siteName: "Open Source Intelligence Framework",
-    siteDescription: "Erkunden Sie Live-Beobachtungen aus offenen Quellen zu Flugzeugen, Schiffen, Satelliten, Kameras, Gefahren und Signalen. Ein Framework für Open-Source-Intelligence, als Hobbyprojekt von Andrew Aliela erstellt.",
+    siteDescription: "Erkunden Sie Live-Beobachtungen aus offenen Quellen zu Flugzeugen, Schiffen, Satelliten, Kameras, Gefahren und Signalen. Ein Framework für Open-Source-Intelligence, erstellt von Andrew Aliela.",
     heroEyebrow: "Fähigkeiten im Überblick",
     heroTitle: "Open-Source-Intelligence, gemacht für den Einsatz",
     summary: "Dieses Framework bündelt offene Live-Beobachtungen auf einer Karte. Jede Ebene nennt ihre Quelle und ihren Status; beeinträchtigte, veraltete oder nicht verfügbare Daten werden nie als live ausgegeben.",
@@ -415,7 +415,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
   },
   ja: {
     siteName: "Open Source Intelligence Framework",
-    siteDescription: "航空機、船舶、衛星、カメラ、災害、信号に関するオープンなリアルタイム観測を探索できます。Andrew Aliela が趣味で制作したオープンソースインテリジェンスフレームワークです。",
+    siteDescription: "航空機、船舶、衛星、カメラ、災害、信号に関するオープンなリアルタイム観測を探索できます。Andrew Aliela が制作したオープンソースインテリジェンスフレームワークです。",
     heroEyebrow: "能力紹介",
     heroTitle: "現場のために作られた、オープンソースインテリジェンス",
     summary: "このフレームワークはオープンなリアルタイム観測を一つの地図にまとめます。各レイヤーは情報源と状態を表示し、劣化・古い・利用不可のデータがライブとして示されることはありません。",
@@ -486,7 +486,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
   },
   pt: {
     siteName: "Open Source Intelligence Framework",
-    siteDescription: "Explore observações abertas e em direto sobre aeronaves, navios, satélites, câmaras, riscos e sinais. Um framework de inteligência de fontes abertas criado como projeto pessoal por Andrew Aliela.",
+    siteDescription: "Explore observações abertas e em direto sobre aeronaves, navios, satélites, câmaras, riscos e sinais. Um framework de inteligência de fontes abertas construído por Andrew Aliela.",
     heroEyebrow: "Vitrine de capacidades",
     heroTitle: "Inteligência de fontes abertas, feita para o campo",
     summary: "Este framework reúne observações abertas e em direto num único mapa. Cada camada indica a sua fonte e o seu estado; os dados degradados, desatualizados ou indisponíveis nunca são apresentados como em direto.",

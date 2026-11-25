@@ -49,7 +49,7 @@ const ALLOWED_HOSTS = new Set([
   "tie.digitraffic.fi",
   "511on.ca", "traffic.ottawa.ca", "www.livetraffic.com", "www.dgt.es",
   "gagnaveita.vegagerdin.is", "thbapp.thb.gov.tw", "prod-ut.ibi511.com", "mdotjboss.state.mi.us",
-  "api.rainviewer.com", "tilecache.rainviewer.com", "cdn.star.nesdis.noaa.gov", "gibs.earthdata.nasa.gov", "overpass-api.de",
+  "overpass-api.de",
   "auth.opensky-network.org",
   "opensky-network.org",
   "feodotracker.abuse.ch",

@@ -286,7 +286,13 @@ function graticuleCollection(): FeatureCollection<LineString> {
 type SatVisual = SatPoint & { entity: Entity };
 type SatTrack = { lng: number; lat: number; altKm: number; at: number };
 
-const DEFAULT_ACTIVE = Object.fromEntries(LAYER_IDS.map((id) => [id, true])) as Record<LayerId, boolean>;
+const DEFAULT_ON: LayerId[] = [
+  "aviation", "traffic", "satellites", "cctv", "openMeteo", "weather",
+  "nuclear", "cables", "feodo", "cyber",
+];
+const DEFAULT_ACTIVE = Object.fromEntries(
+  LAYER_IDS.map((id) => [id, DEFAULT_ON.includes(id)]),
+) as Record<LayerId, boolean>;
 
 type GlobeProps = {
   globe: GlobeDictionary;
@@ -344,18 +350,19 @@ function aggregateState(feeds: Record<LayerId, LayerFeed>): FeedState {
   return "unavailable";
 }
 
-function displaySource(d: GlobeDictionary, layerId: LayerId, feed: LayerFeed): string {
-  return feed.source || d.sourceLabels[layerId];
+/** Public surfaces only ever show curated labels. Provider strings, upstream
+ *  errors and operator notes stay server-side. */
+function publicSource(d: GlobeDictionary, layerId: LayerId): string {
+  return d.sourceLabels[layerId] ?? "Public source";
 }
 
-/** Always show a localized reason; a provider's raw English reason is data, not UI copy. */
-function localizedReason(d: GlobeDictionary, feed: LayerFeed): string {
-  return d.reasons[feed.reasonKey];
+function publicReason(d: GlobeDictionary, feed: LayerFeed): string {
+  return d.reasons[feed.reasonKey] ?? "Source temporarily unavailable";
 }
 
-function feedDetail(d: GlobeDictionary, layerId: LayerId, feed: LayerFeed): string {
-  const source = displaySource(d, layerId, feed);
-  return feed.state === "live" ? source : `${source} · ${localizedReason(d, feed)}`;
+export function feedDetail(d: GlobeDictionary, layerId: LayerId, feed: LayerFeed): string {
+  const source = publicSource(d, layerId);
+  return feed.state === "live" ? source : `${source} · ${publicReason(d, feed)}`;
 }
 
 export function OsintGlobe({ globe, locale }: GlobeProps) {
@@ -384,17 +391,15 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   const [railCollapsed, setRailCollapsed] = useState(true);
   const [showUnavailable, setShowUnavailable] = useState(false);
   const [showDegraded, setShowDegraded] = useState(true);
-  const [rainOverlay, setRainOverlay] = useState(true);
-  const [cloudOverlay, setCloudOverlay] = useState(true);
-  const [rainFrame, setRainFrame] = useState<{ host: string; path: string } | null>(null);
   const [mapUnavailable, setMapUnavailable] = useState(false);
   const [offlineStyle, setOfflineStyle] = useState(false);
   const [projection, setProjection] = useState<"globe" | "mercator">("globe");
   const [activeLayers, setActiveLayers] = useState<Record<LayerId, boolean>>(DEFAULT_ACTIVE);
   const [activeSubLayers, setActiveSubLayers] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(Object.values(SUB_LAYERS).flat().map((sub) => {
-      if (sub.parent === "satellites") return [sub.id, sub.id === "sat-military"];
-      if (sub.id === "av-airports" || sub.id === "cctv-locations") return [sub.id, false];
+      if (["sat-comms", "sat-other", "av-airports", "cctv-locations", "wx-events", "wx-metar", "wx-pirep", "wx-hazard"].includes(sub.id)) {
+        return [sub.id, false];
+      }
       return [sub.id, true];
     })),
   );
@@ -411,7 +416,6 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   const [satellitePoints, setSatellitePoints] = useState(0);
   const [imagery, setImagery] = useState(true);
   const [terrain3d, setTerrain3d] = useState(false);
-  const [viewMode, setViewMode] = useState<"globe" | "map" | "3d">("globe");
   const [mapScale, setMapScale] = useState({ zoom: 2.0, label: "1000 km", width: 80 });
   const terrainRef = useRef(false);
   const imageryRef = useRef(true);
@@ -433,6 +437,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const lastInteractionRef = useRef(0);
   const autoRotatingRef = useRef(false);
+  const pitchDirRef = useRef(1);
   const search: SearchStrings = searchStrings[locale] ?? searchStrings.en;
 
   useEffect(() => {
@@ -645,46 +650,6 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     }
   }, []);
 
-  /** Live weather overlays: RainViewer radar + NOAA GOES full-disc clouds. */
-  const applyWeatherOverlays = useCallback((
-    map: maplibregl.Map,
-    rain: boolean,
-    clouds: boolean,
-    frame: { host: string; path: string } | null,
-  ) => {
-    try {
-      const before = LAYERS[0]?.id;
-      if (clouds) {
-        if (!map.getSource("cloud-overlay")) {
-          const day = new Date(Date.now() - 24 * 60 * 60_000).toISOString().slice(0, 10);
-          map.addSource("cloud-overlay", {
-            type: "raster",
-            tiles: [`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Terra_Cloud_Fraction_Day/default/${day}/GoogleMapsCompatible_Level6/{z}/{y}/{x}.png`],
-            tileSize: 256,
-            maxzoom: 6,
-            attribution: "NASA EOSDIS GIBS — MODIS cloud fraction (latest available day)",
-          });
-          map.addLayer({ id: "cloud-overlay", type: "raster", source: "cloud-overlay", paint: { "raster-opacity": 0.3 } }, before);
-        }
-      } else if (map.getLayer("cloud-overlay")) {
-        map.removeLayer("cloud-overlay"); map.removeSource("cloud-overlay");
-      }
-      if (rain && frame) {
-        const tiles = [`${frame.host}${frame.path}/256/{z}/{x}/{y}/2/1_1.png`];
-        const existing = map.getSource("rain-radar") as maplibregl.RasterTileSource | undefined;
-        if (existing) existing.setTiles(tiles);
-        else {
-          map.addSource("rain-radar", { type: "raster", tiles, tileSize: 256, maxzoom: 10, attribution: "RainViewer radar" });
-          map.addLayer({ id: "rain-radar", type: "raster", source: "rain-radar", paint: { "raster-opacity": 0.55 } }, before);
-        }
-      } else if (map.getLayer("rain-radar")) {
-        map.removeLayer("rain-radar"); map.removeSource("rain-radar");
-      }
-    } catch {
-      // A style swap may be in progress; the next pass retries.
-    }
-  }, []);
-
   /**
    * Register every layer's legend glyph with the current style. A style swap
    * (including the offline fallback) drops images, so this is replayed on each
@@ -697,6 +662,9 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     }
     for (const sub of Object.values(SUB_LAYERS).flat()) {
       urls.set(`sub-${sub.id}`, `/icons/sub-${sub.id}.png`);
+    }
+    for (const [name, url] of [...urls.entries()]) {
+      urls.set(`3d-${name}`, url.replace("/icons/", "/icons/3d-"));
     }
     const missing = [...urls.entries()].filter(([name]) => !map.hasImage(name));
     if (missing.length === 0) return;
@@ -913,12 +881,12 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         chip.textContent = d.status[feedState.state];
         const source = document.createElement("p");
         source.className = "osint-popup-source";
-        source.textContent = displaySource(d, entity.layerId, feedState);
+        source.textContent = publicSource(d, entity.layerId);
         root.append(chip, source);
         if (feedState.state !== "live") {
           const reason = document.createElement("p");
           reason.className = "osint-popup-reason";
-          reason.textContent = localizedReason(d, feedState);
+          reason.textContent = publicReason(d, feedState);
           root.append(reason);
         }
         if (feedState.fetchedAt) {
@@ -1103,7 +1071,6 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
           installLayers(map);
           applyImagery(map, imageryRef.current);
           applyTerrain(map, terrainRef.current);
-          applyWeatherOverlays(map, rainOverlay, cloudOverlay, rainFrame);
           applyVisibility(map, activeRef.current);
           for (const id of LAYER_IDS) applyLayerData(map, id, feedsRef.current[id].collection);
           // The style is ready now, so projection changes are safe here. The
@@ -1160,7 +1127,24 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       setMapFrameReady(false);
       map.remove();
     };
-  }, [applyImagery, applyLayerData, applyTerrain, applyVisibility, applyWeatherOverlays, cloudOverlay, installIconImages, pushFeed, rainFrame, rainOverlay, selectSatellite, syncSatelliteLayer]);
+  }, [applyImagery, applyLayerData, applyTerrain, applyVisibility, installIconImages, pushFeed, selectSatellite, syncSatelliteLayer]);
+
+  // In the 3D globe view, use raised/shaded glyph variants for coherence.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    const prefix = projection === "globe" ? "3d-" : "";
+    for (const layer of LAYERS) {
+      if (map.getLayer(layer.id) && layer.kind === "point") {
+        map.setLayoutProperty(layer.id, "icon-image", `${prefix}${ICON_IMAGE_PREFIX}${layer.id}`);
+      }
+      for (const sub of SUB_LAYERS[layer.id]) {
+        if (map.getLayer(`sub-${sub.id}`)) {
+          map.setLayoutProperty(`sub-${sub.id}`, "icon-image", `${prefix}sub-${sub.id}`);
+        }
+      }
+    }
+  }, [projection, ready]);
 
   // Sub-layer toggles only filter existing data; reapply it to the map.
   useEffect(() => {
@@ -1179,28 +1163,6 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     const map = mapRef.current;
     if (map && map.isStyleLoaded()) applyImagery(map, imagery);
   }, [imagery, applyImagery]);
-  useEffect(() => {
-    let cancelled = false;
-    const load = async () => {
-      try {
-        const response = await fetch("/api/weather/rain", { cache: "no-store" });
-        if (!response.ok) return;
-        const data = await response.json() as { host?: string; path?: string };
-        if (!cancelled && data.host && data.path) setRainFrame({ host: data.host, path: data.path });
-      } catch {
-        // Radar is optional; the rest of the globe is unaffected.
-      }
-    };
-    void load();
-    const timer = window.setInterval(load, 10 * 60_000);
-    return () => { cancelled = true; window.clearInterval(timer); };
-  }, []);
-
-  useEffect(() => {
-    const map = mapRef.current;
-    if (map && map.isStyleLoaded()) applyWeatherOverlays(map, rainOverlay, cloudOverlay, rainFrame);
-  }, [rainOverlay, cloudOverlay, rainFrame, applyWeatherOverlays]);
-
   useEffect(() => {
     terrainRef.current = terrain3d;
     const map = mapRef.current;
@@ -1473,10 +1435,8 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     setSearchSelection(null);
   }
 
-  // Very slow idle rotation. Every user interaction pauses it for 20s, then it
-  // resumes. `rotatestart` is deliberately not listened to: the camera step
-  // itself emits it and must not count as user input. rotateTo uses duration 0
-  // so navigation, picking and feed polling are unaffected.
+  // Very slow idle tilt on the X axis only. Every user interaction pauses it
+  // for 20s. setPitch uses duration 0 so navigation and picking are unaffected.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
@@ -1496,7 +1456,13 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     const timer = window.setInterval(() => {
       if (reduce || !mapRef.current || Date.now() - lastInteractionRef.current < 20_000) return;
       autoRotatingRef.current = true;
-      mapRef.current.rotateTo((mapRef.current.getBearing() + 0.12) % 360, { duration: 0 });
+      const current = mapRef.current.getPitch();
+      let next = current + 0.06 * pitchDirRef.current;
+      if (next > 22 || next < 0) {
+        pitchDirRef.current *= -1;
+        next = Math.max(0, Math.min(22, current + 0.06 * pitchDirRef.current));
+      }
+      mapRef.current.setPitch(next);
       autoRotatingRef.current = false;
     }, 400);
     return () => {
@@ -1527,21 +1493,11 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     setActiveSubLayers((previous) => ({ ...previous, [id]: !previous[id] }));
   }
 
-  function chooseViewMode(mode: "globe" | "map" | "3d") {
-    setViewMode(mode);
-    setProjection(mode === "globe" ? "globe" : "mercator");
-    setTerrain3d(mode === "3d");
-    setImagery(mode !== "map");
+  function chooseProjection(mode: "globe" | "mercator") {
+    setProjection(mode);
+    setTerrain3d(false);
     const map = mapRef.current;
-    if (map) {
-      map.easeTo({
-        zoom: mode === "globe" ? 2.0 : mode === "3d" ? Math.max(map.getZoom(), 4) : Math.max(map.getZoom(), 3),
-        pitch: 0,
-        bearing: mode === "globe" ? 0 : map.getBearing(),
-        duration: 700,
-      });
-    }
-    pushFeed(`View · ${mode.toUpperCase()}`);
+    if (map) map.easeTo({ pitch: 0, bearing: mode === "globe" ? 0 : map.getBearing(), duration: 600 });
   }
 
   function focusView(preset: ViewPreset) {
@@ -1660,25 +1616,6 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         </ul>
       </div>
         ))}
-        <div className="mb-3 border-t border-white/10 pt-2">
-          <p className="hud-mono mb-1 text-[9px] uppercase tracking-[0.18em] text-slate-500">Weather overlays</p>
-          <div className="flex gap-1">
-            <button
-              type="button"
-              data-testid="osint-cloud-overlay"
-              aria-pressed={cloudOverlay}
-              onClick={() => setCloudOverlay((value) => !value)}
-              className={`hud-mono flex-1 rounded border px-1 py-1 text-[8px] uppercase tracking-wider ${cloudOverlay ? "border-cyan-400/40 text-cyan-300" : "border-white/10 text-slate-500"}`}
-            >Live clouds</button>
-            <button
-              type="button"
-              data-testid="osint-rain-overlay"
-              aria-pressed={rainOverlay}
-              onClick={() => setRainOverlay((value) => !value)}
-              className={`hud-mono flex-1 rounded border px-1 py-1 text-[8px] uppercase tracking-wider ${rainOverlay ? "border-cyan-400/40 text-cyan-300" : "border-white/10 text-slate-500"}`}
-            >Rain radar</button>
-          </div>
-        </div>
         {hiddenDegraded.length > 0 ? (
           <button
             type="button"
@@ -1939,31 +1876,35 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         </div>
       ) : null}
 
-      {/* One bottom-right bar: view modes, information links and live scale. */}
+      {/* Floating bottom-left controls: two layers (MAP/SAT) and two views (2D/3D). */}
       <div
-        className="glass-panel hud-mono pointer-events-auto absolute bottom-10 right-3 z-20 flex items-center gap-2 px-2 py-1 text-[9px] text-slate-400 sm:right-6"
-        data-testid="osint-bottom-bar"
+        className="glass-panel hud-mono pointer-events-auto absolute bottom-14 left-3 z-20 flex items-center gap-1 p-1 text-[9px] sm:left-6"
+        data-testid="osint-view-modes"
+        role="group"
+        aria-label="Map view controls"
       >
-        <span className="flex items-center gap-1" data-testid="osint-view-modes" role="group" aria-label="Map view mode">
-          {(["globe", "map", "3d"] as const).map((mode) => (
-            <button
-              key={mode}
-              type="button"
-              data-testid={`osint-mode-${mode}`}
-              aria-pressed={viewMode === mode}
-              onClick={() => chooseViewMode(mode)}
-              className={`rounded px-1.5 py-0.5 uppercase tracking-wider ${viewMode === mode ? "bg-cyan-400/15 text-cyan-200" : "hover:text-white"}`}
-            >{mode}</button>
-          ))}
-        </span>
-        <span className="h-3 w-px bg-white/15" aria-hidden="true" />
-        <span className="flex items-center gap-1" data-testid="osint-info-links">
-          <Link href={localePath(locale, "docs")} className="hover:text-cyan-300">Docs</Link>
+        <button type="button" data-testid="osint-mode-3d" aria-pressed={projection === "globe"} onClick={() => chooseProjection("globe")}
+          className={`rounded px-1.5 py-1 uppercase tracking-wider ${projection === "globe" ? "bg-cyan-400/15 text-cyan-200" : "text-slate-400 hover:text-white"}`}>3D</button>
+        <button type="button" data-testid="osint-mode-2d" aria-pressed={projection === "mercator"} onClick={() => chooseProjection("mercator")}
+          className={`rounded px-1.5 py-1 uppercase tracking-wider ${projection === "mercator" ? "bg-cyan-400/15 text-cyan-200" : "text-slate-400 hover:text-white"}`}>2D</button>
+        <span className="mx-0.5 h-3 w-px bg-white/15" aria-hidden="true" />
+        <button type="button" data-testid="osint-mode-map" aria-pressed={!imagery} onClick={() => setImagery(false)}
+          className={`rounded px-1.5 py-1 uppercase tracking-wider ${!imagery ? "bg-cyan-400/15 text-cyan-200" : "text-slate-400 hover:text-white"}`}>MAP</button>
+        <button type="button" data-testid="osint-mode-sat" aria-pressed={imagery} onClick={() => setImagery(true)}
+          className={`rounded px-1.5 py-1 uppercase tracking-wider ${imagery ? "bg-cyan-400/15 text-cyan-200" : "text-slate-400 hover:text-white"}`}>SAT</button>
+        <span className="hidden items-center gap-1 sm:flex">
+          <span className="mx-0.5 h-3 w-px bg-white/15" aria-hidden="true" />
+          <Link href={localePath(locale, "docs")} className="px-1 hover:text-cyan-300">Docs</Link>
           <span aria-hidden="true" className="text-slate-600">·</span>
-          <Link href={localePath(locale, "privacy")} className="hover:text-cyan-300">Privacy</Link>
+          <Link href={localePath(locale, "privacy")} className="px-1 hover:text-cyan-300">Privacy</Link>
         </span>
-        <span className="h-3 w-px bg-white/15" aria-hidden="true" />
-        <span className="text-cyan-300" aria-label="Map scale">Z {mapScale.zoom.toFixed(1)}</span>
+      </div>
+      <div
+        className="glass-panel hud-mono pointer-events-none absolute bottom-10 left-3 z-20 flex items-center gap-2 px-2 py-1 text-[9px] text-slate-400 sm:left-6"
+        data-testid="osint-scale"
+        aria-label="Map scale"
+      >
+        <span className="text-cyan-300">Z {mapScale.zoom.toFixed(1)}</span>
         <span className="relative block h-2 border-b border-l border-r border-slate-400" style={{ width: mapScale.width }} aria-hidden="true" />
         <span>{mapScale.label}</span>
       </div>
