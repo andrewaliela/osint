@@ -183,8 +183,14 @@ export const FEED_TIMEOUT_MS = 25_000;
 /** Sources that cannot be licensed or redistributed. Never rendered as live data. */
 export const LICENSING_EXCLUDED: ReadonlySet<LayerId> = new Set<LayerId>(["cables"]);
 
-/** Layers counted by the aggregate status chip (licensing exclusions are expected). */
-export const AGGREGATE_LAYER_IDS: readonly LayerId[] = LAYER_IDS.filter((id) => !LICENSING_EXCLUDED.has(id));
+/**
+ * Layers counted by the aggregate status chip. Licensing-excluded cables and
+ * the non-geospatial CISA KEV catalogue are structurally unavailable, not a
+ * feed failure, so they must not turn the whole HUD red.
+ */
+export const AGGREGATE_LAYER_IDS: readonly LayerId[] = LAYER_IDS.filter(
+  (id) => !LICENSING_EXCLUDED.has(id) && id !== "cyber",
+);
 
 /** Fresh, independent collection. Used for every source and for last-good fallbacks. */
 export function emptyCollection(): FeatureCollection<Point | LineString, OsintProperties> {

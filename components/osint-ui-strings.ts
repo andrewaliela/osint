@@ -8,8 +8,14 @@ import type { Locale } from "@/lib/i18n";
  */
 export type GlobeUiStrings = {
   viewTitle: string;
-  view: { africa: string; middleEast: string; europe: string; global: string };
-  viewFull: { africa: string; middleEast: string; europe: string; global: string };
+  view: {
+    africa: string; asia: string; europe: string; northAmerica: string; southAmerica: string;
+    oceania: string; antarctica: string; middleEast: string; global: string;
+  };
+  viewFull: {
+    africa: string; asia: string; europe: string; northAmerica: string; southAmerica: string;
+    oceania: string; antarctica: string; middleEast: string; global: string;
+  };
   grid: string;
   altitudeNote: string;
   camera: {
@@ -27,8 +33,8 @@ export type GlobeUiStrings = {
 
 const en: GlobeUiStrings = {
   viewTitle: "Map view",
-  view: { africa: "Africa", middleEast: "M. East", europe: "Europe", global: "World" },
-  viewFull: { africa: "Focus Africa", middleEast: "Focus Middle East", europe: "Focus Europe", global: "Whole world" },
+  view: { africa: "Africa", asia: "Asia", europe: "Europe", northAmerica: "N. America", southAmerica: "S. America", oceania: "Oceania", antarctica: "Antarctica", middleEast: "M. East", global: "World" },
+  viewFull: { africa: "Focus Africa", asia: "Focus Asia", europe: "Focus Europe", northAmerica: "Focus North America", southAmerica: "Focus South America", oceania: "Focus Oceania", antarctica: "Focus Antarctica", middleEast: "Focus Middle East", global: "Whole world" },
   grid: "Toggle coordinate grid",
   altitudeNote: "Height is a labelled display scale; the sub-satellite point is real SGP4 data.",
   camera: {
@@ -48,8 +54,8 @@ export const globeUi: Record<Locale, GlobeUiStrings> = {
   en,
   sw: {
     viewTitle: "Mtazamo wa ramani",
-    view: { africa: "Afrika", middleEast: "Mashariki", europe: "Ulaya", global: "Dunia" },
-    viewFull: { africa: "Zingatia Afrika", middleEast: "Zingatia Mashariki ya Kati", europe: "Zingatia Ulaya", global: "Dunia yote" },
+    view: { africa: "Africa", asia: "Asia", europe: "Europe", northAmerica: "N. America", southAmerica: "S. America", oceania: "Oceania", antarctica: "Antarctica", middleEast: "M. East", global: "World" },
+    viewFull: { africa: "Focus Africa", asia: "Focus Asia", europe: "Focus Europe", northAmerica: "Focus North America", southAmerica: "Focus South America", oceania: "Focus Oceania", antarctica: "Focus Antarctica", middleEast: "Focus Middle East", global: "Whole world" },
     grid: "Washa au zima gridi ya viwianishi",
     altitudeNote: "Urefu ni kipimo cha kuonyesha kilichoelezwa; hatua ya chini ya satelaiti ni data halisi ya SGP4.",
     camera: {
@@ -66,8 +72,8 @@ export const globeUi: Record<Locale, GlobeUiStrings> = {
   },
   fr: {
     viewTitle: "Vue de la carte",
-    view: { africa: "Afrique", middleEast: "M.-Orient", europe: "Europe", global: "Monde" },
-    viewFull: { africa: "Centrer sur l’Afrique", middleEast: "Centrer sur le Moyen-Orient", europe: "Centrer sur l’Europe", global: "Monde entier" },
+    view: { africa: "Africa", asia: "Asia", europe: "Europe", northAmerica: "N. America", southAmerica: "S. America", oceania: "Oceania", antarctica: "Antarctica", middleEast: "M. East", global: "World" },
+    viewFull: { africa: "Focus Africa", asia: "Focus Asia", europe: "Focus Europe", northAmerica: "Focus North America", southAmerica: "Focus South America", oceania: "Focus Oceania", antarctica: "Focus Antarctica", middleEast: "Focus Middle East", global: "Whole world" },
     grid: "Afficher / masquer la grille de coordonnées",
     altitudeNote: "La hauteur est une échelle d’affichage indiquée ; le point au sol est une donnée SGP4 réelle.",
     camera: {
@@ -84,8 +90,8 @@ export const globeUi: Record<Locale, GlobeUiStrings> = {
   },
   es: {
     viewTitle: "Vista del mapa",
-    view: { africa: "África", middleEast: "Oriente", europe: "Europa", global: "Mundo" },
-    viewFull: { africa: "Centrar en África", middleEast: "Centrar en Oriente Medio", europe: "Centrar en Europa", global: "Mundo completo" },
+    view: { africa: "Africa", asia: "Asia", europe: "Europe", northAmerica: "N. America", southAmerica: "S. America", oceania: "Oceania", antarctica: "Antarctica", middleEast: "M. East", global: "World" },
+    viewFull: { africa: "Focus Africa", asia: "Focus Asia", europe: "Focus Europe", northAmerica: "Focus North America", southAmerica: "Focus South America", oceania: "Focus Oceania", antarctica: "Focus Antarctica", middleEast: "Focus Middle East", global: "Whole world" },
     grid: "Mostrar u ocultar la cuadrícula de coordenadas",
     altitudeNote: "La altura es una escala de visualización indicada; el punto sub-satélite es un dato SGP4 real.",
     camera: {
@@ -102,8 +108,8 @@ export const globeUi: Record<Locale, GlobeUiStrings> = {
   },
   de: {
     viewTitle: "Kartenansicht",
-    view: { africa: "Afrika", middleEast: "Nahost", europe: "Europa", global: "Welt" },
-    viewFull: { africa: "Afrika zentrieren", middleEast: "Nahost zentrieren", europe: "Europa zentrieren", global: "Ganze Welt" },
+    view: { africa: "Africa", asia: "Asia", europe: "Europe", northAmerica: "N. America", southAmerica: "S. America", oceania: "Oceania", antarctica: "Antarctica", middleEast: "M. East", global: "World" },
+    viewFull: { africa: "Focus Africa", asia: "Focus Asia", europe: "Focus Europe", northAmerica: "Focus North America", southAmerica: "Focus South America", oceania: "Focus Oceania", antarctica: "Focus Antarctica", middleEast: "Focus Middle East", global: "Whole world" },
     grid: "Koordinatengitter ein-/ausblenden",
     altitudeNote: "Die Höhe ist eine gekennzeichnete Darstellungs-Skala; der Subsatellitenpunkt stammt aus echten SGP4-Daten.",
     camera: {
@@ -120,8 +126,8 @@ export const globeUi: Record<Locale, GlobeUiStrings> = {
   },
   ja: {
     viewTitle: "地図の表示",
-    view: { africa: "アフリカ", middleEast: "中東", europe: "ヨーロッパ", global: "全世界" },
-    viewFull: { africa: "アフリカに移動", middleEast: "中東に移動", europe: "ヨーロッパに移動", global: "全世界を表示" },
+    view: { africa: "Africa", asia: "Asia", europe: "Europe", northAmerica: "N. America", southAmerica: "S. America", oceania: "Oceania", antarctica: "Antarctica", middleEast: "M. East", global: "World" },
+    viewFull: { africa: "Focus Africa", asia: "Focus Asia", europe: "Focus Europe", northAmerica: "Focus North America", southAmerica: "Focus South America", oceania: "Focus Oceania", antarctica: "Focus Antarctica", middleEast: "Focus Middle East", global: "Whole world" },
     grid: "座標グリッドの表示切替",
     altitudeNote: "高さは明示された表示スケールです。直下点は実際の SGP4 データです。",
     camera: {
@@ -138,8 +144,8 @@ export const globeUi: Record<Locale, GlobeUiStrings> = {
   },
   pt: {
     viewTitle: "Vista do mapa",
-    view: { africa: "África", middleEast: "Médio Oriente", europe: "Europa", global: "Mundo" },
-    viewFull: { africa: "Centrar em África", middleEast: "Centrar no Médio Oriente", europe: "Centrar na Europa", global: "Mundo inteiro" },
+    view: { africa: "Africa", asia: "Asia", europe: "Europe", northAmerica: "N. America", southAmerica: "S. America", oceania: "Oceania", antarctica: "Antarctica", middleEast: "M. East", global: "World" },
+    viewFull: { africa: "Focus Africa", asia: "Focus Asia", europe: "Focus Europe", northAmerica: "Focus North America", southAmerica: "Focus South America", oceania: "Focus Oceania", antarctica: "Focus Antarctica", middleEast: "Focus Middle East", global: "Whole world" },
     grid: "Mostrar/ocultar a grelha de coordenadas",
     altitudeNote: "A altitude é uma escala de visualização identificada; o ponto sub-satélite é um dado SGP4 real.",
     camera: {

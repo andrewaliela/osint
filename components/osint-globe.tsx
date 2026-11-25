@@ -15,12 +15,14 @@
  * see components/satellite-layer.ts.
  */
 
+import Link from "next/link";
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Feature, FeatureCollection, LineString, Point, Polygon } from "geojson";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { GlobeDictionary } from "@/lib/dictionaries";
 import type { Locale } from "@/lib/i18n";
+import { localePath } from "@/lib/site";
 import {
   Activity, Building2, Cable, Camera as CameraIcon, CloudLightning, Crosshair, Flame, Globe2, Grid3X3,
   Landmark, MapPin, MapPinned, Newspaper, Plane, Radio, Route,
@@ -141,14 +143,21 @@ function searchCategory(value: string): SearchCategory {
   return value in SEARCH_CATEGORY_ICONS ? (value as SearchCategory) : "place";
 }
 
-type ViewPreset = "africa" | "middleEast" | "europe" | "global";
+type ViewPreset =
+  | "africa" | "asia" | "europe" | "northAmerica" | "southAmerica"
+  | "oceania" | "antarctica" | "middleEast" | "global";
 
 /** View presets only move the camera; they are not data sources. */
 const VIEW_PRESETS: Record<ViewPreset, { center: [number, number]; zoom: number }> = {
   africa: { center: [18, 2], zoom: 2.6 },
-  middleEast: { center: [45, 28], zoom: 3.1 },
+  asia: { center: [90, 35], zoom: 2.2 },
   europe: { center: [15, 50], zoom: 3.0 },
-  global: { center: [18, 2], zoom: 1.7 },
+  northAmerica: { center: [-100, 40], zoom: 2.2 },
+  southAmerica: { center: [-60, -15], zoom: 2.3 },
+  oceania: { center: [135, -25], zoom: 2.3 },
+  antarctica: { center: [0, -80], zoom: 2.0 },
+  middleEast: { center: [45, 28], zoom: 3.1 },
+  global: { center: [18, 2], zoom: 2.0 },
 };
 
 /** Layered category palette for the lifted satellite shell. */
@@ -296,10 +305,13 @@ function chipKind(state: FeedState): string {
 /** Aggregate chip ignores licensing exclusions, which are an expected state. */
 function aggregateState(feeds: Record<LayerId, LayerFeed>): FeedState {
   const states = AGGREGATE_LAYER_IDS.map((id) => feeds[id].state);
-  for (const state of ["key_missing", "unavailable", "degraded", "stale", "loading"] as FeedState[]) {
-    if (states.includes(state)) return state;
-  }
-  return "live";
+  // OSIRIS-style: the HUD chip reports whether the platform has any live feed,
+  // not the worst failure among dozens of independent sources. Per-feed states
+  // and the "n/m feeds live" chip carry the detail.
+  if (states.includes("live")) return "live";
+  if (states.includes("loading")) return "loading";
+  if (states.includes("degraded") || states.includes("stale")) return "degraded";
+  return "unavailable";
 }
 
 function displaySource(d: GlobeDictionary, layerId: LayerId, feed: LayerFeed): string {
@@ -339,8 +351,9 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   const [mapFrameReady, setMapFrameReady] = useState(false);
   const [loaderState, setLoaderState] = useState<LoaderState>("loading");
   const [panelOpen, setPanelOpen] = useState(false);
-  const [railCollapsed, setRailCollapsed] = useState(false);
+  const [railCollapsed, setRailCollapsed] = useState(true);
   const [showUnavailable, setShowUnavailable] = useState(false);
+  const [showDegraded, setShowDegraded] = useState(false);
   const [mapUnavailable, setMapUnavailable] = useState(false);
   const [offlineStyle, setOfflineStyle] = useState(false);
   const [projection, setProjection] = useState<"globe" | "mercator">("globe");
@@ -361,7 +374,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   const [satellitePoints, setSatellitePoints] = useState(0);
   const [imagery, setImagery] = useState(true);
   const [terrain3d, setTerrain3d] = useState(false);
-  const [mapScale, setMapScale] = useState({ zoom: 1.7, label: "1000 km", width: 80 });
+  const [mapScale, setMapScale] = useState({ zoom: 2.0, label: "1000 km", width: 80 });
   const terrainRef = useRef(false);
   const imageryRef = useRef(true);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -491,8 +504,12 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     [feeds],
   );
 
-  const hiddenLayerIds = useMemo(
+  const hiddenUnavailable = useMemo(
     () => LAYER_IDS.filter((id) => ["unavailable", "key_missing", "loading"].includes(feeds[id].state)),
+    [feeds],
+  );
+  const hiddenDegraded = useMemo(
+    () => LAYER_IDS.filter((id) => feeds[id].state === "degraded"),
     [feeds],
   );
 
@@ -698,7 +715,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         container,
         style: ONLINE_STYLE_URL,
         center: [18, 2],
-        zoom: 1.7,
+        zoom: 2.0,
         minZoom: 0.6,
         maxZoom: 12,
         attributionControl: { compact: false },
@@ -1375,7 +1392,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
 
   function resetView() {
     setViewPreset("global");
-    mapRef.current?.flyTo({ center: [18, 2], zoom: 1.7, bearing: 0, pitch: 0, duration: 900, essential: true });
+    mapRef.current?.flyTo({ center: [18, 2], zoom: 2.0, bearing: 0, pitch: 0, duration: 900, essential: true });
     setSelected(null);
   }
 
@@ -1404,6 +1421,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   // small-screen sheet so toggles behave identically in both.
   function layerList() {
     const unavailable = (id: LayerId) => ["unavailable", "key_missing", "loading"].includes(feeds[id].state);
+    const degraded = (id: LayerId) => feeds[id].state === "degraded";
     return (
       <>
         {LAYER_GROUPS.map((group) => (
@@ -1420,7 +1438,8 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
           </button>
         </div>
         <ul className="space-y-1">
-          {LAYERS.filter((layer) => layer.group === group && (showUnavailable || !unavailable(layer.id))).map((layer) => {
+          {LAYERS.filter((layer) => layer.group === group && (showUnavailable || !unavailable(layer.id))
+          && (showDegraded || !degraded(layer.id))).map((layer) => {
             const feed = feeds[layer.id];
             const detail = feedDetail(d, layer.id, feed);
             const Icon = LAYER_ICONS[layer.id];
@@ -1477,14 +1496,24 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         </ul>
       </div>
         ))}
-        {hiddenLayerIds.length > 0 ? (
+        {hiddenDegraded.length > 0 ? (
+          <button
+            type="button"
+            data-testid="osint-degraded-toggle"
+            onClick={() => setShowDegraded((value) => !value)}
+            className="hud-mono mt-3 w-full rounded border border-amber-400/20 px-2 py-1 text-left text-[9px] uppercase tracking-wider text-amber-300/70 hover:border-amber-400/40 hover:text-amber-200"
+          >
+            {showDegraded ? "Hide degraded" : `Show ${hiddenDegraded.length} degraded`}
+          </button>
+        ) : null}
+        {hiddenUnavailable.length > 0 ? (
           <button
             type="button"
             data-testid="osint-unavailable-toggle"
             onClick={() => setShowUnavailable((value) => !value)}
-            className="hud-mono mt-3 w-full rounded border border-white/10 px-2 py-1 text-left text-[9px] uppercase tracking-wider text-slate-500 hover:border-white/20 hover:text-slate-300"
+            className="hud-mono mt-1.5 w-full rounded border border-white/10 px-2 py-1 text-left text-[9px] uppercase tracking-wider text-slate-500 hover:border-white/20 hover:text-slate-300"
           >
-            {showUnavailable ? "Hide unavailable" : `Show ${hiddenLayerIds.length} unavailable`}
+            {showUnavailable ? "Hide unavailable" : `Show ${hiddenUnavailable.length} unavailable`}
           </button>
         ) : null}
       </>
@@ -1554,17 +1583,19 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         <span className="flex shrink-0 items-center gap-2 sm:gap-4">
           <span>{d.zulu} {zulu || "--:--:--"}</span>
           <span className="hidden sm:inline">{visibleTotal} {d.entities}</span>
-          <StatusChip
-            kind={offlineStyle ? "degraded" : chipKind(overallState)}
-            text={offlineStyle ? d.status.degraded : d.status[overallState]}
-          />
+          <span title={`${liveCount}/${AGGREGATE_LAYER_IDS.length} feeds live; per-layer states are listed on the intelligence panel`}>
+            <StatusChip
+              kind={offlineStyle ? "degraded" : chipKind(overallState)}
+              text={offlineStyle ? d.status.degraded : d.status[overallState]}
+            />
+          </span>
         </span>
       </div>
 
       {/* Compact view control: camera presets and an optional coordinate grid.
           These move the camera only — no layer or feed is added or removed. */}
       <div
-        className="osint-view-control glass-panel pointer-events-auto absolute left-1/2 top-14 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-0.5 p-1 sm:top-16"
+        className="osint-view-control glass-panel pointer-events-auto absolute left-1/2 top-14 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-0.5 p-1 sm:top-16"
         role="group"
         aria-label={ui.viewTitle}
         data-testid="osint-view-control"
@@ -1699,7 +1730,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
 
       {/* Desktop left rail: collapsible, padded at the foot now that the feed is gone. */}
       <div
-        className={`pointer-events-none absolute bottom-6 left-6 top-16 z-10 hidden flex-col gap-2 sm:flex ${railCollapsed ? "w-12" : "w-64"}`}
+        className={`pointer-events-none absolute bottom-10 left-6 top-16 z-10 hidden flex-col gap-2 sm:flex ${railCollapsed ? "w-12" : "w-64"}`}
         data-testid="osint-layer-rail"
       >
         {railCollapsed ? (
@@ -1709,7 +1740,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
             aria-label={d.layerPanelTitle}
             title={d.layerPanelTitle}
             onClick={() => setRailCollapsed(false)}
-            className="glass-panel pointer-events-auto flex h-10 w-12 shrink-0 items-center justify-center text-cyan-200 hover:text-white"
+            className="osint-rail-cta glass-panel pointer-events-auto flex h-12 w-12 shrink-0 items-center justify-center text-lg hover:text-white"
           >
             ☰
           </button>
@@ -1731,6 +1762,16 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
             <div className="osint-layer-scroll -mr-1 min-h-0 flex-1 overflow-y-auto pb-2 pr-1">{layerList()}</div>
           </aside>
         )}
+      </div>
+
+      {/* Public information pages, always reachable from the globe. */}
+      <div
+        className="glass-panel hud-mono pointer-events-auto absolute bottom-10 left-3 z-20 flex gap-2 px-2 py-1 text-[9px] uppercase tracking-[0.14em] text-slate-400 sm:left-6"
+        data-testid="osint-info-links"
+      >
+        <Link href={localePath(locale, "docs")} className="hover:text-cyan-300">Docs</Link>
+        <span aria-hidden="true" className="text-slate-600">·</span>
+        <Link href={localePath(locale, "privacy")} className="hover:text-cyan-300">Privacy</Link>
       </div>
 
       {/* Small screens: the layers and feed collapse behind one toggle so the
