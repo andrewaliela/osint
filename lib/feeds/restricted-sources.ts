@@ -52,11 +52,23 @@ export async function openskyFeed(): Promise<FeedPayload> {
         lastError = error instanceof Error ? error.message : String(error);
       }
     }
-    if (!token) throw new Error(`OpenSky authentication failed: ${lastError ?? "unknown"}`);
-    const data = await fetchJson<{ time?: number; states?: OpenSkyState[] | null }>(
-      "https://opensky-network.org/api/states/all?extended=1",
-      { timeoutMs: 45_000, maxBytes: 32 * 1024 * 1024, headers: { Authorization: `Bearer ${token.access_token}` } },
-    );
+    // If OAuth egress is blocked, fall through to the keyless anonymous tier.
+    const authenticated = Boolean(token);
+    let data: { time?: number; states?: OpenSkyState[] | null };
+    try {
+      data = await fetchJson<{ time?: number; states?: OpenSkyState[] | null }>(
+        "https://opensky-network.org/api/states/all?extended=1",
+        { timeoutMs: 45_000, maxBytes: 32 * 1024 * 1024,
+          ...(authenticated ? { headers: { Authorization: `Bearer ${token!.access_token}` } } : {}) },
+      );
+    } catch {
+      // Keycloak egress can be blocked on serverless platforms; the keyless
+      // anonymous OpenSky tier still serves real state vectors.
+      data = await fetchJson<{ time?: number; states?: OpenSkyState[] | null }>(
+        "https://opensky-network.org/api/states/all?extended=1",
+        { timeoutMs: 45_000, maxBytes: 32 * 1024 * 1024 },
+      );
+    }
     const features: FeedFeature[] = [];
     for (const state of data.states ?? []) {
       const lng = Number(state[5]);
@@ -172,12 +184,22 @@ export async function malwareFeed(): Promise<FeedPayload> {
     const geo = new Map<string, { lat: number; lng: number; country?: string }>();
     for (const ip of ips) {
       try {
-        const response = await fetchJson<{ latitude?: number; longitude?: number; country_name?: string; error?: boolean }>(
-          `https://ipapi.co/${ip}/json/`, { timeoutMs: 12_000, maxBytes: 64 * 1024 },
-        );
-        if (!response.error && typeof response.latitude === "number" && typeof response.longitude === "number") {
-          geo.set(ip, { lat: response.latitude, lng: response.longitude, country: response.country_name });
+        let lat: number | undefined;
+        let lng: number | undefined;
+        let country: string | undefined;
+        try {
+          const response = await fetchJson<{ latitude?: number; longitude?: number; country_name?: string; error?: boolean }>(
+            `https://ipapi.co/${ip}/json/`, { timeoutMs: 12_000, maxBytes: 64 * 1024 },
+          );
+          if (!response.error) { lat = response.latitude; lng = response.longitude; country = response.country_name; }
+        } catch { /* try the next resolver */ }
+        if (typeof lat !== "number" || typeof lng !== "number") {
+          const response = await fetchJson<{ success?: boolean; latitude?: number; longitude?: number; country?: string }>(
+            `https://ipwho.is/${ip}`, { timeoutMs: 12_000, maxBytes: 64 * 1024 },
+          );
+          if (response.success) { lat = response.latitude; lng = response.longitude; country = response.country; }
         }
+        if (typeof lat === "number" && typeof lng === "number") geo.set(ip, { lat, lng, country });
       } catch { /* one failed geolocation never blocks the rest */ }
       await new Promise((resolve) => setTimeout(resolve, 1100));
     }
