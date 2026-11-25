@@ -1862,9 +1862,9 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         role="group"
         aria-label="Map view controls"
       >
-        <button type="button" data-testid="osint-mode-3d" aria-pressed={projection === "mercator"} onClick={() => chooseProjection("2d")}
+        <button type="button" data-testid="osint-mode-2d" aria-pressed={projection === "mercator"} onClick={() => chooseProjection("2d")}
           className={`rounded px-1.5 py-1 uppercase tracking-wider ${projection === "mercator" ? "bg-cyan-400/15 text-cyan-200" : "text-slate-400 hover:text-white"}`}>2D</button>
-        <button type="button" data-testid="osint-mode-2d" aria-pressed={projection === "globe"} onClick={() => chooseProjection("3d")}
+        <button type="button" data-testid="osint-mode-3d" aria-pressed={projection === "globe"} onClick={() => chooseProjection("3d")}
           className={`rounded px-1.5 py-1 uppercase tracking-wider ${projection === "globe" ? "bg-cyan-400/15 text-cyan-200" : "text-slate-400 hover:text-white"}`}>3D</button>
         <span className="mx-0.5 h-3 w-px bg-white/15" aria-hidden="true" />
         <button type="button" data-testid="osint-mode-map" aria-pressed={!imagery} onClick={() => setImagery(false)}
