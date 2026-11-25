@@ -108,6 +108,17 @@ const VIEW_PRESETS: Record<ViewPreset, { center: [number, number]; zoom: number 
   global: { center: [18, 2], zoom: 1.7 },
 };
 
+/** OSIRIS-style category palette for the lifted satellite shell. */
+const SAT_CATEGORY_COLORS: Record<string, number> = {
+  starlink: 0x00e676,
+  military: 0xff5252,
+  navigation: 0xffc93c,
+  earth_obs: 0x29b6f6,
+  science: 0xb388ff,
+  other: 0x78909c,
+};
+const SAT_OTHER_COLOR = 0xb388ff;
+
 const LAYER_ICONS: Record<LayerId, LucideIcon> = {
   aviation: Plane,
   maritime: Ship,
@@ -476,7 +487,9 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
           lng: coords[0],
           altKm,
         };
-        out.push({ lng: coords[0], lat: coords[1], altKm, color: 0xb388ff, size: 1, entity });
+        const category = typeof props?.category === "string" ? props.category : "other";
+        const color = SAT_CATEGORY_COLORS[category] ?? SAT_OTHER_COLOR;
+        out.push({ lng: coords[0], lat: coords[1], altKm, color, size: 1, entity });
         const history = satTracksRef.current.get(id) ?? [];
         history.push({ lng: coords[0], lat: coords[1], altKm, at });
         satTracksRef.current.set(id, history.slice(-16));
