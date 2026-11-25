@@ -384,7 +384,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         const publishedAlt = extra.altitude ?? extra.altKm;
         index.set(`${layerId}:${p.id}`, {
           id: p.id,
-          layerId: p.category ?? layerId,
+          layerId,
           name: p.name || p.id,
           detail: p.detail || "",
           lat: coords[1],

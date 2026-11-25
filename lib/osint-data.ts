@@ -51,7 +51,8 @@ export type OsintProperties = {
   id: string;
   name: string;
   detail: string;
-  category?: LayerId;
+  /** Layer id for most feeds; satellite sources publish their own categories. */
+  category?: string;
 };
 
 export type GeoFeature = Feature<Point | LineString, OsintProperties>;
@@ -169,7 +170,7 @@ export function normalizeFeed(layerId: LayerId, data: unknown): LayerFeed {
     ? (collection as { features: unknown[] }).features
     : [];
 
-  for (const row of rows.slice(0, 1_000)) {
+  for (const row of rows.slice(0, 20_000)) {
     if (!row || typeof row !== "object") continue;
     const candidate = row as {
       geometry?: { type?: unknown; coordinates?: unknown };
@@ -183,9 +184,12 @@ export function normalizeFeed(layerId: LayerId, data: unknown): LayerFeed {
     if (!id) continue;
     const name = typeof props.name === "string" ? props.name : id;
     const detail = typeof props.detail === "string" ? props.detail : "";
+    // Satellite feeds publish their own real categories (starlink, military,
+    // navigation, earth_obs, science, other). Keep them so the lifted shell
+    // can be coloured by category; other layers keep their layer id.
     const category =
-      typeof props.category === "string" && (LAYER_IDS as readonly string[]).includes(props.category)
-        ? (props.category as LayerId)
+      typeof props.category === "string" && props.category.length > 0
+        ? props.category.slice(0, 40)
         : layerId;
 
     features.push({
