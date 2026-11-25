@@ -115,6 +115,43 @@ body {
   transition: opacity 700ms ease, visibility 700ms ease;
 }
 .osint-loader--leaving { opacity: 0; visibility: hidden; pointer-events: none; }
+.osint-loader__infographic {
+  position: relative;
+  width: min(62vmin, 440px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+}
+.osint-loader__halo {
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgba(0, 229, 255, 0.18);
+  border-radius: 50%;
+  box-shadow: 0 0 60px rgba(0, 229, 255, 0.07), inset 0 0 60px rgba(0, 229, 255, 0.05);
+  animation: osint-halo 3.4s ease-in-out infinite;
+}
+.osint-loader__halo::after {
+  content: "";
+  position: absolute;
+  inset: 14%;
+  border: 1px dashed rgba(212, 175, 55, 0.22);
+  border-radius: 50%;
+}
+.osint-loader__scan {
+  position: absolute;
+  left: 12%; right: 12%;
+  top: -18%; height: 18%;
+  background: linear-gradient(180deg, transparent, rgba(0, 229, 255, 0.2), transparent);
+  animation: osint-scan 2.4s ease-in-out infinite;
+}
+@keyframes osint-halo {
+  0%, 100% { transform: scale(0.96); opacity: 0.55; }
+  50% { transform: scale(1.04); opacity: 1; }
+}
+@keyframes osint-scan {
+  0% { top: -18%; }
+  100% { top: 100%; }
+}
 .osint-loader__brand { margin-top: 0.6rem; font-size: 11px; letter-spacing: 0.28em; color: #d4af37; text-align: center; }
 .osint-loader__track { width: min(64vw, 260px); height: 2px; overflow: hidden; background: rgba(255, 255, 255, 0.12); }
 .osint-loader__bar {
@@ -131,7 +168,8 @@ body {
   100% { transform: translateX(300%); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .osint-loader__bar { animation: none; width: 100%; }
+  .osint-loader__halo, .osint-loader__scan, .osint-loader__bar { animation: none; }
+  .osint-loader__bar { width: 100%; }
 }
 
 /* ---------------------------------------------------------------------------
@@ -275,7 +313,6 @@ body {
   position: absolute;
   left: 50%;
   top: 48%;
-  border: 1px solid rgba(130, 170, 240, 0.028);
   border-radius: 50%;
 }
 .osint-solar-orbit--a {
@@ -310,11 +347,6 @@ body {
   left: 22%; top: 48%; width: 36px; height: 36px;
   background: linear-gradient(#d9c79e, #8f7954);
 }
-.osint-planet--saturn::after {
-  content: ""; position: absolute; left: -42%; top: 37%;
-  width: 184%; height: 26%; border: 2px solid rgba(220, 200, 160, 0.5);
-  border-radius: 50%; transform: rotate(-18deg);
-}
 .osint-planet--mars {
   left: 49%; top: 4%; width: 19px; height: 19px;
   background: radial-gradient(circle at 35% 30%, #e08b62, #8c3b2a);
@@ -338,20 +370,23 @@ body {
 .osint-atmosphere::after {
   content: "";
   position: absolute;
-  left: 50%; top: 48%;
-  width: 56vmin; height: 56vmin;
+  left: 50%; top: 50%;
+  width: calc(var(--globe-radius, 240px) * 2);
+  height: calc(var(--globe-radius, 240px) * 2);
   transform: translate(-50%, -50%);
   border-radius: 50%;
   pointer-events: none;
 }
-/* A soft sunward highlight sells the lit limb without touching the basemap. */
+/* A soft sunward highlight and a tight cyan limb, both tracking globe zoom. */
 .osint-atmosphere::before {
-  background: radial-gradient(circle at 32% 28%, rgba(170, 220, 255, 0.12), transparent 52%);
+  background: radial-gradient(circle at 34% 30%, rgba(175, 225, 255, 0.16), transparent 48%);
   mix-blend-mode: screen;
 }
 .osint-atmosphere::after {
-  border: 1px solid rgba(140, 205, 255, 0.13);
-  box-shadow: 0 0 82px 22px rgba(70, 165, 255, 0.11), inset 0 0 40px rgba(70, 165, 255, 0.07);
+  box-shadow:
+    0 0 26px 5px rgba(96, 196, 255, 0.3),
+    0 0 68px 18px rgba(70, 165, 255, 0.16),
+    inset 0 0 30px rgba(120, 210, 255, 0.14);
 }
 .osint-limb {
   position: absolute;
@@ -364,4 +399,27 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .osint-solar-orbit { animation: none; }
+}
+
+/* A distinct but soft milky-way texture. It sits behind the map, moves very
+   slowly, and never receives pointer events or carries observations. */
+.osint-nebula {
+  position: absolute;
+  inset: -12%;
+  z-index: 0;
+  pointer-events: none;
+  background-image: url("/nebula.jpg");
+  background-size: cover;
+  background-position: center;
+  opacity: 0.52;
+  filter: blur(2px) saturate(1.15);
+  mix-blend-mode: screen;
+  animation: osint-nebula-drift 120s ease-in-out infinite alternate;
+}
+@keyframes osint-nebula-drift {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to { transform: translate3d(-2.5%, 1.5%, 0) scale(1.06); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .osint-nebula { animation: none; }
 }

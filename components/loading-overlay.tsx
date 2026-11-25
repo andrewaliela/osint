@@ -35,6 +35,10 @@ export function LoadingOverlay({
       aria-live="polite"
       aria-busy={!leaving}
     >
+      <div className="osint-loader__infographic" aria-hidden="true">
+        <span className="osint-loader__halo" />
+        <span className="osint-loader__scan" />
+      </div>
       <p className="osint-loader__brand hud-mono">OPEN SOURCE INTELLIGENCE FRAMEWORK</p>
       <div className="osint-loader__track" aria-hidden="true">
         <span className="osint-loader__bar" />

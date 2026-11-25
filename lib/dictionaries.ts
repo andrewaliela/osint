@@ -70,12 +70,12 @@ const en: Dictionary = {
     title: "OSINT globe",
     feedSummary: "feeds live",
     layerPanelTitle: "Intelligence layers",
-    layerGroups: { aviation: "Aviation", maritime: "Maritime", space: "Space", surveillance: "Surveillance", hazard: "Hazards", threat: "Threats", network: "Network", netintel: "Network intel" },
+    layerGroups: { aviation: "Aviation", maritime: "Maritime", space: "Space", surveillance: "Surveillance", hazard: "Hazards", threat: "Threats", network: "Network", netintel: "Network intel" , mobility: "Mobility", streams: "Streams" },
     layerNames: {
       aviation: "Aviation", maritime: "Maritime", satellites: "Satellites", cctv: "Public cameras",
       seismic: "Earthquakes", seismicLive: "USGS earthquakes", fires: "Fires",
       cyber: "Cyber signals", news: "News events", conflict: "Conflict zones", cables: "Submarine cables",
-    weather: "Severe weather", netOutages: "Internet outages", attackOrigins: "Attack origins",
+    weather: "Severe weather", netOutages: "Internet outages", attackOrigins: "Attack origins", radio: "Radio stations", traffic: "Road traffic",
     },
     sourceLabels: {
       aviation: "Flight transponders", maritime: "Vessel transponders",
@@ -84,7 +84,7 @@ const en: Dictionary = {
       fires: "Thermal anomaly satellites", cyber: "Threat-intelligence sources",
       news: "Public news feeds", conflict: "Conflict event reports",
       cables: "Licensed dataset — not published",
-    weather: "NASA EONET events", netOutages: "Cloudflare Radar annotations", attackOrigins: "Cloudflare Radar L3 origins",
+    weather: "NASA EONET events", netOutages: "Cloudflare Radar annotations", attackOrigins: "Cloudflare Radar L3 origins", radio: "Radio Browser directory", traffic: "TomTom traffic flow",
     },
     subLayerNames: {
       "sat-comms": "Starlink / comms", "sat-military": "Military / intel",
@@ -143,12 +143,12 @@ export const dictionaries: Record<Locale, Dictionary> = {
       title: "Globe ya OSINT",
       feedSummary: "vyanzo hai",
       layerPanelTitle: "Safu za ujasusi",
-      layerGroups: { aviation: "Anga", maritime: "Baharini", space: "Anga za juu", surveillance: "Ufuatiliaji", hazard: "Majanga", threat: "Vitisho", network: "Mtandao", netintel: "Ujasusi wa mtandao" },
+      layerGroups: { aviation: "Anga", maritime: "Baharini", space: "Anga za juu", surveillance: "Ufuatiliaji", hazard: "Majanga", threat: "Vitisho", network: "Mtandao", netintel: "Ujasusi wa mtandao" , mobility: "Uhamaji", streams: "Mitiriko" },
       layerNames: {
         aviation: "Anga", maritime: "Bahari", satellites: "Satelaiti", cctv: "Kamera za umma",
         seismic: "Matetemeko", seismicLive: "Matetemeko ya USGS", fires: "Moto",
         cyber: "Ishara za mtandao", news: "Habari", conflict: "Maeneo ya mgogoro", cables: "Cable za chini ya bahari",
-      weather: "Hali ya hewa kali", netOutages: "Kukatika kwa mtandao", attackOrigins: "Asili ya mashambulizi",
+      weather: "Hali ya hewa kali", netOutages: "Kukatika kwa mtandao", attackOrigins: "Asili ya mashambulizi", radio: "Vituo vya redio", traffic: "Trafiki barabarani",
       },
       sourceLabels: {
         aviation: "Vipeo vya ndege", maritime: "Vipeo vya melini",
@@ -157,7 +157,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         fires: "Satelaiti za joto", cyber: "Vyanzo vya ujasusi wa vitisho",
         news: "Mipango ya habari za umma", conflict: "Ripoti za matukio ya migogoro",
         cables: "Data yenye leseni — haijachapishwa",
-      weather: "Matukio ya NASA EONET", netOutages: "Maoni ya Cloudflare Radar", attackOrigins: "Asili ya L3 ya Cloudflare Radar",
+      weather: "Matukio ya NASA EONET", netOutages: "Maoni ya Cloudflare Radar", attackOrigins: "Asili ya L3 ya Cloudflare Radar", radio: "Radio Browser directory", traffic: "TomTom traffic flow",
       },
       subLayerNames: {
         "sat-comms": "Starlink / mawasiliano", "sat-military": "Jeshi / ujasusi",
@@ -213,12 +213,12 @@ export const dictionaries: Record<Locale, Dictionary> = {
       title: "Globe OSINT",
       feedSummary: "flux en direct",
       layerPanelTitle: "Couches de renseignement",
-      layerGroups: { aviation: "Aviation", maritime: "Maritime", space: "Espace", surveillance: "Surveillance", hazard: "Aléas", threat: "Menaces", network: "Réseau", netintel: "Renseignement réseau" },
+      layerGroups: { aviation: "Aviation", maritime: "Maritime", space: "Espace", surveillance: "Surveillance", hazard: "Aléas", threat: "Menaces", network: "Réseau", netintel: "Renseignement réseau" , mobility: "Mobilité", streams: "Flux" },
       layerNames: {
         aviation: "Aviation", maritime: "Maritime", satellites: "Satellites", cctv: "Caméras publiques",
         seismic: "Séismes", seismicLive: "Séismes USGS", fires: "Incendies",
         cyber: "Signaux cyber", news: "Événements d'actualité", conflict: "Zones de conflit", cables: "Câbles sous-marins",
-      weather: "Météo sévère", netOutages: "Coupures Internet", attackOrigins: "Origines des attaques",
+      weather: "Météo sévère", netOutages: "Coupures Internet", attackOrigins: "Origines des attaques", radio: "Stations radio", traffic: "Trafic routier",
       },
       sourceLabels: {
         aviation: "Transpondeurs d'aéronefs", maritime: "Transpondeurs de navires",
@@ -227,7 +227,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         fires: "Satellites d'anomalies thermiques", cyber: "Sources de renseignement sur les menaces",
         news: "Flux d'actualité publics", conflict: "Rapports d'événements de conflit",
         cables: "Jeu de données sous licence — non publié",
-      weather: "Événements NASA EONET", netOutages: "Annotations Cloudflare Radar", attackOrigins: "Origines L3 Cloudflare Radar",
+      weather: "Événements NASA EONET", netOutages: "Annotations Cloudflare Radar", attackOrigins: "Origines L3 Cloudflare Radar", radio: "Radio Browser directory", traffic: "TomTom traffic flow",
       },
       subLayerNames: {
         "sat-comms": "Starlink / communications", "sat-military": "Militaire / renseignement",
@@ -283,12 +283,12 @@ export const dictionaries: Record<Locale, Dictionary> = {
       title: "Globo OSINT",
       feedSummary: "fuentes en vivo",
       layerPanelTitle: "Capas de inteligencia",
-      layerGroups: { aviation: "Aviación", maritime: "Marítimo", space: "Espacio", surveillance: "Vigilancia", hazard: "Riesgos", threat: "Amenazas", network: "Red", netintel: "Inteligencia de red" },
+      layerGroups: { aviation: "Aviación", maritime: "Marítimo", space: "Espacio", surveillance: "Vigilancia", hazard: "Riesgos", threat: "Amenazas", network: "Red", netintel: "Inteligencia de red" , mobility: "Movilidad", streams: "Flujos" },
       layerNames: {
         aviation: "Aviación", maritime: "Marítimo", satellites: "Satélites", cctv: "Cámaras públicas",
         seismic: "Terremotos", seismicLive: "Terremotos de USGS", fires: "Incendios",
         cyber: "Señales cibernéticas", news: "Eventos noticiosos", conflict: "Zonas de conflicto", cables: "Cables submarinos",
-      weather: "Tiempo severo", netOutages: "Cortes de internet", attackOrigins: "Orígenes de ataques",
+      weather: "Tiempo severo", netOutages: "Cortes de internet", attackOrigins: "Orígenes de ataques", radio: "Estaciones de radio", traffic: "Tráfico rodado",
       },
       sourceLabels: {
         aviation: "Transpondedores de aeronaves", maritime: "Transpondedores de buques",
@@ -297,7 +297,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         fires: "Satélites de anomalías térmicas", cyber: "Fuentes de inteligencia de amenazas",
         news: "Fuentes públicas de noticias", conflict: "Informes de eventos de conflicto",
         cables: "Conjunto de datos con licencia — no publicado",
-      weather: "Eventos NASA EONET", netOutages: "Anotaciones de Cloudflare Radar", attackOrigins: "Orígenes L3 de Cloudflare Radar",
+      weather: "Eventos NASA EONET", netOutages: "Anotaciones de Cloudflare Radar", attackOrigins: "Orígenes L3 de Cloudflare Radar", radio: "Radio Browser directory", traffic: "TomTom traffic flow",
       },
       subLayerNames: {
         "sat-comms": "Starlink / comunicaciones", "sat-military": "Militar / inteligencia",
@@ -353,12 +353,12 @@ export const dictionaries: Record<Locale, Dictionary> = {
       title: "OSINT-Globus",
       feedSummary: "Feeds live",
       layerPanelTitle: "Intelligenz-Ebenen",
-      layerGroups: { aviation: "Luftfahrt", maritime: "Schifffahrt", space: "Weltraum", surveillance: "Überwachung", hazard: "Gefahren", threat: "Bedrohungen", network: "Netzwerk", netintel: "Netzwerk-Intel" },
+      layerGroups: { aviation: "Luftfahrt", maritime: "Schifffahrt", space: "Weltraum", surveillance: "Überwachung", hazard: "Gefahren", threat: "Bedrohungen", network: "Netzwerk", netintel: "Netzwerk-Intel" , mobility: "Mobilität", streams: "Ströme" },
       layerNames: {
         aviation: "Luftfahrt", maritime: "Schifffahrt", satellites: "Satelliten", cctv: "Öffentliche Kameras",
         seismic: "Erdbeben", seismicLive: "USGS-Erdbeben", fires: "Brände",
         cyber: "Cyber-Signale", news: "Nachrichtenereignisse", conflict: "Konfliktzonen", cables: "Unterseekabel",
-      weather: "Unwetter", netOutages: "Internet-Ausfälle", attackOrigins: "Angriffsursprung",
+      weather: "Unwetter", netOutages: "Internet-Ausfälle", attackOrigins: "Angriffsursprung", radio: "Radiostationen", traffic: "Straßenverkehr",
       },
       sourceLabels: {
         aviation: "Flugzeug-Transponder", maritime: "Schiffs-Transponder",
@@ -367,7 +367,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         fires: "Satelliten für thermische Anomalien", cyber: "Quellen für Bedrohungsnachrichten",
         news: "Öffentliche Nachrichtenfeeds", conflict: "Berichte über Konfliktereignisse",
         cables: "Lizenzierter Datensatz — nicht veröffentlicht",
-      weather: "NASA EONET Ereignisse", netOutages: "Cloudflare Radar Anmerkungen", attackOrigins: "Cloudflare Radar L3 Ursprünge",
+      weather: "NASA EONET Ereignisse", netOutages: "Cloudflare Radar Anmerkungen", attackOrigins: "Cloudflare Radar L3 Ursprünge", radio: "Radio Browser directory", traffic: "TomTom traffic flow",
       },
       subLayerNames: {
         "sat-comms": "Starlink / Kommunikation", "sat-military": "Militär / Aufklärung",
@@ -423,12 +423,12 @@ export const dictionaries: Record<Locale, Dictionary> = {
       title: "OSINT グローブ",
       feedSummary: "稼働中のフィード",
       layerPanelTitle: "インテリジェンスレイヤー",
-      layerGroups: { aviation: "航空", maritime: "海事", space: "宇宙", surveillance: "監視", hazard: "災害", threat: "脅威", network: "ネットワーク", netintel: "ネットワーク情報" },
+      layerGroups: { aviation: "航空", maritime: "海事", space: "宇宙", surveillance: "監視", hazard: "災害", threat: "脅威", network: "ネットワーク", netintel: "ネットワーク情報" , mobility: "移動", streams: "ストリーム" },
       layerNames: {
         aviation: "航空", maritime: "船舶", satellites: "衛星", cctv: "公共カメラ",
         seismic: "地震", seismicLive: "USGS の地震", fires: "火災",
         cyber: "サイバーシグナル", news: "ニュース出来事", conflict: "紛争地域", cables: "海底ケーブル",
-      weather: "重大気象", netOutages: "インターネット障害", attackOrigins: "攻撃元",
+      weather: "重大気象", netOutages: "インターネット障害", attackOrigins: "攻撃元", radio: "ラジオ局", traffic: "道路交通",
       },
       sourceLabels: {
         aviation: "航空機トランスポンダ", maritime: "船舶トランスポンダ",
@@ -437,7 +437,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         fires: "熱異常観測衛星", cyber: "脅威インテリジェンス情報源",
         news: "公共ニュースフィード", conflict: "紛争事件レポート",
         cables: "ライセンス対象データ — 未公開",
-      weather: "NASA EONET イベント", netOutages: "Cloudflare Radar 注記", attackOrigins: "Cloudflare Radar L3 起源",
+      weather: "NASA EONET イベント", netOutages: "Cloudflare Radar 注記", attackOrigins: "Cloudflare Radar L3 起源", radio: "Radio Browser directory", traffic: "TomTom traffic flow",
       },
       subLayerNames: {
         "sat-comms": "Starlink／通信", "sat-military": "軍事・情報",
@@ -493,12 +493,12 @@ export const dictionaries: Record<Locale, Dictionary> = {
       title: "Globo OSINT",
       feedSummary: "feeds em direto",
       layerPanelTitle: "Camadas de inteligência",
-      layerGroups: { aviation: "Aviação", maritime: "Marítimo", space: "Espaço", surveillance: "Vigilância", hazard: "Riscos", threat: "Ameaças", network: "Rede", netintel: "Inteligência de rede" },
+      layerGroups: { aviation: "Aviação", maritime: "Marítimo", space: "Espaço", surveillance: "Vigilância", hazard: "Riscos", threat: "Ameaças", network: "Rede", netintel: "Inteligência de rede" , mobility: "Mobilidade", streams: "Fluxos" },
       layerNames: {
         aviation: "Aviação", maritime: "Marítimo", satellites: "Satélites", cctv: "Câmaras públicas",
         seismic: "Sismos", seismicLive: "Sismos da USGS", fires: "Incêndios",
         cyber: "Sinais cibernéticos", news: "Eventos noticiosos", conflict: "Zonas de conflito", cables: "Cabos submarinos",
-      weather: "Tempo severo", netOutages: "Interrupções da Internet", attackOrigins: "Origens de ataques",
+      weather: "Tempo severo", netOutages: "Interrupções da Internet", attackOrigins: "Origens de ataques", radio: "Estações de rádio", traffic: "Trânsito rodoviário",
       },
       sourceLabels: {
         aviation: "Transponders de aeronaves", maritime: "Transponders de embarcações",
@@ -507,7 +507,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         fires: "Satélites de anomalias térmicas", cyber: "Fontes de inteligência de ameaças",
         news: "Fontes públicas de notícias", conflict: "Relatórios de eventos de conflito",
         cables: "Conjunto de dados licenciado — não publicado",
-      weather: "Eventos NASA EONET", netOutages: "Anotações do Cloudflare Radar", attackOrigins: "Origens L3 do Cloudflare Radar",
+      weather: "Eventos NASA EONET", netOutages: "Anotações do Cloudflare Radar", attackOrigins: "Origens L3 do Cloudflare Radar", radio: "Radio Browser directory", traffic: "TomTom traffic flow",
       },
       subLayerNames: {
         "sat-comms": "Starlink / comunicações", "sat-military": "Militar / inteligência",

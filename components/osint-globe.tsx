@@ -23,11 +23,10 @@ import type { GlobeDictionary } from "@/lib/dictionaries";
 import type { Locale } from "@/lib/i18n";
 import {
   Activity, Building2, Cable, Camera as CameraIcon, CloudLightning, Crosshair, Flame, Globe2, Grid3X3,
-  Landmark, MapPin, MapPinned, Newspaper, Plane, Route,
+  Landmark, MapPin, MapPinned, Newspaper, Plane, Radio, Route,
   Satellite as SatelliteIcon, Search as SearchIcon, ShieldAlert, Ship, WifiOff, Zap,
   type LucideIcon,
 } from "lucide-react";
-import { site } from "@/lib/site";
 import { searchStrings, type SearchStrings } from "./osint-search-strings";
 import { LoadingOverlay, type LoaderState } from "./loading-overlay";
 import { CameraViewer, type CameraTarget, type MediaType } from "./camera-viewer";
@@ -178,6 +177,8 @@ const LAYER_ICONS: Record<LayerId, LucideIcon> = {
   weather: CloudLightning,
   netOutages: WifiOff,
   attackOrigins: Zap,
+  radio: Radio,
+  traffic: Route,
 };
 
 /** Apply the user's sub-layer choices to one feed without changing source data. */
@@ -356,6 +357,11 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   const [viewPreset, setViewPreset] = useState<ViewPreset>("global");
   const [graticule, setGraticule] = useState(false);
   const [satellitePoints, setSatellitePoints] = useState(0);
+  const [imagery, setImagery] = useState(true);
+  const [terrain3d, setTerrain3d] = useState(false);
+  const terrainRef = useRef(false);
+  const imageryRef = useRef(true);
+  const rootRef = useRef<HTMLDivElement>(null);
   const [sat3dInstalled, setSat3dInstalled] = useState(false);
   const ui = globeUi[locale] ?? globeUi.en;
   // Deterministic on the server: the real clock starts only after hydration,
@@ -515,6 +521,59 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     },
     [],
   );
+
+  /** Esri World Imagery raster beneath the data layers, as in the reference. */
+  const applyImagery = useCallback((map: maplibregl.Map, enabled: boolean) => {
+    if (enabled) {
+      if (map.getSource("satellite-imagery")) return;
+      try {
+        map.addSource("satellite-imagery", {
+          type: "raster",
+          tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+          tileSize: 256,
+          attribution: "Imagery © Esri, Maxar, Earthstar Geographics and the GIS User Community",
+        });
+        const firstDataLayer = LAYERS[0]?.id;
+        map.addLayer({
+          id: "satellite-imagery",
+          type: "raster",
+          source: "satellite-imagery",
+          paint: { "raster-opacity": 0.92, "raster-fade-duration": 250 },
+        }, firstDataLayer);
+      } catch {
+        // A style swap may be in progress; the next pass will try again.
+      }
+    } else if (map.getLayer("satellite-imagery")) {
+      try {
+        map.removeLayer("satellite-imagery");
+        map.removeSource("satellite-imagery");
+      } catch {
+        // Nothing to do if the style has already been replaced.
+      }
+    }
+  }, []);
+
+  /** Optional 3D terrain from the keyless AWS terrarium DEM tiles. */
+  const applyTerrain = useCallback((map: maplibregl.Map, enabled: boolean) => {
+    try {
+      if (enabled) {
+        if (!map.getSource("terrain-dem")) {
+          map.addSource("terrain-dem", {
+            type: "raster-dem",
+            tiles: ["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"],
+            tileSize: 256,
+            encoding: "terrarium",
+            attribution: "Terrain © Mapzen / AWS Open Data",
+          });
+        }
+        map.setTerrain({ source: "terrain-dem", exaggeration: 1.2 });
+      } else {
+        map.setTerrain(null);
+      }
+    } catch {
+      // Terrain is a view aid; the map and every data layer stay usable.
+    }
+  }, []);
 
   /**
    * Register every layer's legend glyph with the current style. A style swap
@@ -898,6 +957,8 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         try {
           map.resize();
           installLayers(map);
+          applyImagery(map, imageryRef.current);
+          applyTerrain(map, terrainRef.current);
           applyVisibility(map, activeRef.current);
           for (const id of LAYER_IDS) applyLayerData(map, id, feedsRef.current[id].collection);
           // The style is ready now, so projection changes are safe here. The
@@ -954,7 +1015,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       setMapFrameReady(false);
       map.remove();
     };
-  }, [applyLayerData, applyVisibility, installIconImages, pushFeed, selectSatellite, syncSatelliteLayer]);
+  }, [applyImagery, applyLayerData, applyTerrain, applyVisibility, installIconImages, pushFeed, selectSatellite, syncSatelliteLayer]);
 
   // Sub-layer toggles only filter existing data; reapply it to the map.
   useEffect(() => {
@@ -966,6 +1027,40 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       if (id === "satellites") syncSatelliteLayer(buildSatVisuals(visible), activeRef.current.satellites);
     }
   }, [activeSubLayers, applyLayerData, buildSatVisuals, syncSatelliteLayer]);
+
+  useEffect(() => {
+    imageryRef.current = imagery;
+    const map = mapRef.current;
+    if (map && map.isStyleLoaded()) applyImagery(map, imagery);
+  }, [imagery, applyImagery]);
+  useEffect(() => {
+    terrainRef.current = terrain3d;
+    const map = mapRef.current;
+    if (!map || !map.isStyleLoaded()) return;
+    if (terrain3d && map.getProjection()?.type !== "mercator") {
+      map.setProjection({ type: "mercator" });
+      setProjection("mercator");
+    }
+    applyTerrain(map, terrain3d);
+  }, [terrain3d, applyTerrain]);
+
+  // MapLibre's globe radius is derivable from zoom; keep the CSS limb glow
+  // locked to the planet even as the user zooms or resizes.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const update = () => {
+      const radius = Math.max(120, Math.min(420, 73 * Math.pow(2, map.getZoom())));
+      rootRef.current?.style.setProperty("--globe-radius", `${radius.toFixed(1)}px`);
+    };
+    map.on("zoom", update);
+    map.on("resize", update);
+    update();
+    return () => {
+      map.off("zoom", update);
+      map.off("resize", update);
+    };
+  }, [ready]);
 
   // Feed client -----------------------------------------------------------
   // One generic fetch per layer. Every request has its own AbortController
@@ -1342,34 +1437,18 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     ));
   }
 
-  function intelFeed() {
-    return (
-      <>
-        <p className="hud-mono text-[9px] uppercase tracking-[0.2em] text-cyan-300">{d.feedTitle}</p>
-        <ul className="mt-1 space-y-1 text-[11px] text-slate-300">
-          {feed.length === 0 ? (
-            <li>{d.feedHint}</li>
-          ) : (
-            feed.map((entry, index) => (
-              <li key={`${entry.time}-${index}`} className="hud-mono truncate">
-                <span className="mr-2 text-slate-500">{entry.time}</span>{entry.text}
-              </li>
-            ))
-          )}
-        </ul>
-      </>
-    );
-  }
-
   return (
     <div
+      ref={rootRef}
       className="osint-globe fixed inset-0 z-0 overflow-hidden bg-[#04040A]"
-      style={{ position: "fixed", inset: 0, width: "100vw", height: "100dvh" }}
+      style={{ position: "fixed", inset: 0, width: "100vw", height: "100dvh", "--globe-radius": "240px" } as React.CSSProperties}
       data-testid="osint-globe"
       data-satellites-3d={sat3dInstalled ? "installed" : "pending"}
       data-satellite-points={satellitePoints}
       data-view={viewPreset}
     >
+      {/* A real, blurred nebula/milky-way texture behind everything; slow drift only. */}
+      <div className="osint-nebula" aria-hidden="true" />
       {/* Deep-space context: distant planets on slow orbits, visible but never
           interactive. Everything here sits behind the map and carries no data. */}
       <div className="osint-solar-system" aria-hidden="true">
@@ -1414,7 +1493,6 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       >
         <span className="flex shrink-0 items-center gap-2 sm:gap-3">
           <span className="font-semibold text-cyan-300">OPEN SOURCE<span className="hidden sm:inline"> INTELLIGENCE FRAMEWORK</span></span>
-          <span className="hidden text-slate-500 lg:inline">{site.byline}</span>
           <span className="hidden sm:inline-flex">
             <StatusChip kind="summary" text={`${liveCount}/${AGGREGATE_LAYER_IDS.length} ${d.feedSummary}`} />
           </span>
@@ -1452,6 +1530,28 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
           </button>
         ))}
         <span className="mx-0.5 h-3 w-px shrink-0 bg-white/15" aria-hidden="true" />
+        <button
+          type="button"
+          data-testid="osint-terrain-toggle"
+          title={terrain3d ? "Disable 3D terrain" : "Enable 3D terrain (Mercator view)"}
+          aria-label={terrain3d ? "Disable 3D terrain" : "Enable 3D terrain"}
+          aria-pressed={terrain3d}
+          onClick={() => setTerrain3d((value) => !value)}
+          className={`osint-view-chip hud-mono ${terrain3d ? "osint-view-chip--active" : ""}`}
+        >
+          3D
+        </button>
+        <button
+          type="button"
+          data-testid="osint-imagery-toggle"
+          title={imagery ? "Switch to vector map" : "Switch to satellite imagery"}
+          aria-label={imagery ? "Switch to vector map" : "Switch to satellite imagery"}
+          aria-pressed={imagery}
+          onClick={() => setImagery((value) => !value)}
+          className={`osint-view-chip hud-mono ${imagery ? "osint-view-chip--active" : ""}`}
+        >
+          {imagery ? "SAT" : "MAP"}
+        </button>
         <button
           type="button"
           data-testid="osint-view-grid"
@@ -1549,7 +1649,6 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
           <p className="hud-mono mb-2 shrink-0 text-[10px] uppercase tracking-[0.2em] text-cyan-300">{d.layerPanelTitle}</p>
           <div className="osint-layer-scroll -mr-1 min-h-0 flex-1 overflow-y-auto pr-1">{layerList()}</div>
         </aside>
-        <div className="glass-panel pointer-events-auto shrink-0 p-3">{intelFeed()}</div>
       </div>
 
       {/* Small screens: the layers and feed collapse behind one toggle so the
@@ -1575,7 +1674,6 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
             <button type="button" onClick={() => setPanelOpen(false)} aria-label={d.close} className="px-2 text-sm text-slate-400 hover:text-white">✕</button>
           </div>
           <div className="osint-layer-scroll min-h-0 flex-1 overflow-y-auto">{layerList()}</div>
-          <div className="shrink-0 border-t border-white/10 pt-2">{intelFeed()}</div>
         </div>
       ) : null}
 

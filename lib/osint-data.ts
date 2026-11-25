@@ -30,6 +30,8 @@ export const LAYER_IDS = [
   "weather",
   "netOutages",
   "attackOrigins",
+  "radio",
+  "traffic",
 ] as const;
 
 export type LayerId = (typeof LAYER_IDS)[number];
@@ -41,7 +43,9 @@ export type LayerGroup =
   | "hazard"
   | "threat"
   | "network"
-  | "netintel";
+  | "netintel"
+  | "mobility"
+  | "streams";
 export type LayerKind = "point" | "line";
 
 /** Wire states returned by `GET /api/feeds/{id}`. `loading` is client-only. */
@@ -86,9 +90,11 @@ export type LayerFeed = {
 export const LAYERS: LayerDefinition[] = [
   { id: "aviation", group: "aviation", kind: "point", color: "#00E5FF", radius: 4.5 },
   { id: "maritime", group: "maritime", kind: "point", color: "#448AFF", radius: 4.5 },
+  { id: "traffic", group: "mobility", kind: "point", color: "#FFB74D", radius: 4.5 },
   { id: "satellites", group: "space", kind: "point", color: "#B388FF", radius: 4.5 },
   { id: "cctv", group: "surveillance", kind: "point", color: "#00E676", radius: 4 },
   { id: "news", group: "surveillance", kind: "point", color: "#D4AF37", radius: 4 },
+  { id: "radio", group: "streams", kind: "point", color: "#7E57C2", radius: 4 },
   { id: "seismic", group: "hazard", kind: "point", color: "#FF9500", radius: 5 },
   { id: "seismicLive", group: "hazard", kind: "point", color: "#FFB300", radius: 5 },
   { id: "fires", group: "hazard", kind: "point", color: "#FF6D00", radius: 5 },
@@ -101,7 +107,7 @@ export const LAYERS: LayerDefinition[] = [
 ];
 
 export const LAYER_GROUPS: LayerGroup[] = [
-  "aviation", "maritime", "space", "surveillance", "hazard", "threat", "network", "netintel",
+  "aviation", "maritime", "mobility", "space", "surveillance", "streams", "hazard", "threat", "network", "netintel",
 ];
 
 /**
@@ -134,6 +140,7 @@ export const SUB_LAYERS: Record<LayerId, SubLayer[]> = {
   ],
   aviation: [], maritime: [], news: [], seismic: [], seismicLive: [], fires: [],
   weather: [], conflict: [], cables: [], cyber: [], netOutages: [], attackOrigins: [],
+  radio: [], traffic: [],
 };
 
 export function subLayerMatches(sub: SubLayer, feature: { properties?: { category?: string; mediaUrl?: string } }): boolean {
@@ -165,6 +172,8 @@ export const FEED_INTERVAL_MS: Record<LayerId, number> = {
   weather: 600_000,
   netOutages: 300_000,
   attackOrigins: 300_000,
+  radio: 900_000,
+  traffic: 120_000,
 };
 
 /** Per-request deadline. An aborted request keeps the last good response. */
