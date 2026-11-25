@@ -76,14 +76,28 @@ function asText(value: unknown, fallback: string): string {
   return fallback;
 }
 
+/** RFC-4180-ish CSV parser: quoted commas and escaped quotes stay in one cell. */
 function parseCsv(text: string): Row[] {
-  const lines = text.replace(/\r/g, "").split("\n").filter(Boolean);
-  if (lines.length < 2) return [];
-  const headers = lines[0].split(",").map((h) => h.trim());
-  return lines.slice(1).map((line) => {
-    const cells = line.split(",");
-    return Object.fromEntries(headers.map((h, i) => [h, cells[i]?.trim()]));
-  });
+  const rows: string[][] = [];
+  let cell = "";
+  let row: string[] = [];
+  let quoted = false;
+  const source = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+  for (let i = 0; i < source.length; i++) {
+    const ch = source[i];
+    if (quoted) {
+      if (ch === '"' && source[i + 1] === '"') { cell += '"'; i++; }
+      else if (ch === '"') quoted = false;
+      else cell += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ",") { row.push(cell.trim()); cell = ""; }
+    else if (ch === "\n") { row.push(cell.trim()); rows.push(row); row = []; cell = ""; }
+    else cell += ch;
+  }
+  if (cell || row.length) { row.push(cell.trim()); rows.push(row); }
+  if (rows.length < 2) return [];
+  const headers = rows[0];
+  return rows.slice(1).map((cells) => Object.fromEntries(headers.map((h, i) => [h, cells[i]])));
 }
 
 /** Real coordinate centroid for Polygon/LineString geometry, never invented. */
@@ -133,7 +147,7 @@ async function rowsFor(spec: SourceSpec): Promise<Row[]> {
     return parseRss(text).slice(0, limit);
   }
   if (spec.format === "csv") {
-    const text = await fetchText(spec.url, { timeoutMs: 30_000, maxBytes: 32 * 1024 * 1024, headers: spec.headers });
+    const text = await fetchText(spec.url, { timeoutMs: 30_000, maxBytes: 32 * 1024 * 1024, accept: "text/csv", headers: spec.headers });
     return parseCsv(text).slice(0, limit);
   }
   const data = await fetchJson<unknown>(spec.url, { timeoutMs: 30_000, maxBytes: 48 * 1024 * 1024, headers: spec.headers });

@@ -199,6 +199,7 @@ const LAYER_ICONS: Record<LayerId, LucideIcon> = {
   opensky: Plane,
   feodo: ShieldAlert,
   openMeteo: CloudLightning,
+  nuclear: Building2,
 };
 
 /** Apply the user's sub-layer choices to one feed without changing source data. */
@@ -365,6 +366,9 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   const [railCollapsed, setRailCollapsed] = useState(true);
   const [showUnavailable, setShowUnavailable] = useState(false);
   const [showDegraded, setShowDegraded] = useState(false);
+  const [rainOverlay, setRainOverlay] = useState(true);
+  const [cloudOverlay, setCloudOverlay] = useState(true);
+  const [rainFrame, setRainFrame] = useState<{ host: string; path: string } | null>(null);
   const [mapUnavailable, setMapUnavailable] = useState(false);
   const [offlineStyle, setOfflineStyle] = useState(false);
   const [projection, setProjection] = useState<"globe" | "mercator">("globe");
@@ -608,6 +612,43 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       }
     } catch {
       // Terrain is a view aid; the map and every data layer stay usable.
+    }
+  }, []);
+
+  /** Live weather overlays: RainViewer radar + NOAA GOES full-disc clouds. */
+  const applyWeatherOverlays = useCallback((
+    map: maplibregl.Map,
+    rain: boolean,
+    clouds: boolean,
+    frame: { host: string; path: string } | null,
+  ) => {
+    try {
+      const before = LAYERS[0]?.id;
+      if (clouds) {
+        if (!map.getSource("cloud-overlay")) {
+          map.addSource("cloud-overlay", {
+            type: "image",
+            url: "https://cdn.star.nesdis.noaa.gov/GOES16/ABI/FD/GEOCOLOR/1808x1808.jpg",
+            coordinates: [[-150, -60], [-10, -60], [-10, 75], [-150, 75]],
+          });
+          map.addLayer({ id: "cloud-overlay", type: "raster", source: "cloud-overlay", paint: { "raster-opacity": 0.35 } }, before);
+        }
+      } else if (map.getLayer("cloud-overlay")) {
+        map.removeLayer("cloud-overlay"); map.removeSource("cloud-overlay");
+      }
+      if (rain && frame) {
+        const tiles = [`${frame.host}${frame.path}/256/{z}/{x}/{y}/2/1_1.png`];
+        const existing = map.getSource("rain-radar") as maplibregl.RasterTileSource | undefined;
+        if (existing) existing.setTiles(tiles);
+        else {
+          map.addSource("rain-radar", { type: "raster", tiles, tileSize: 256, attribution: "RainViewer radar" });
+          map.addLayer({ id: "rain-radar", type: "raster", source: "rain-radar", paint: { "raster-opacity": 0.55 } }, before);
+        }
+      } else if (map.getLayer("rain-radar")) {
+        map.removeLayer("rain-radar"); map.removeSource("rain-radar");
+      }
+    } catch {
+      // A style swap may be in progress; the next pass retries.
     }
   }, []);
 
@@ -995,6 +1036,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
           installLayers(map);
           applyImagery(map, imageryRef.current);
           applyTerrain(map, terrainRef.current);
+          applyWeatherOverlays(map, rainOverlay, cloudOverlay, rainFrame);
           applyVisibility(map, activeRef.current);
           for (const id of LAYER_IDS) applyLayerData(map, id, feedsRef.current[id].collection);
           // The style is ready now, so projection changes are safe here. The
@@ -1051,7 +1093,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       setMapFrameReady(false);
       map.remove();
     };
-  }, [applyImagery, applyLayerData, applyTerrain, applyVisibility, installIconImages, pushFeed, selectSatellite, syncSatelliteLayer]);
+  }, [applyImagery, applyLayerData, applyTerrain, applyVisibility, applyWeatherOverlays, cloudOverlay, installIconImages, pushFeed, rainFrame, rainOverlay, selectSatellite, syncSatelliteLayer]);
 
   // Sub-layer toggles only filter existing data; reapply it to the map.
   useEffect(() => {
@@ -1069,6 +1111,28 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     const map = mapRef.current;
     if (map && map.isStyleLoaded()) applyImagery(map, imagery);
   }, [imagery, applyImagery]);
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const response = await fetch("/api/weather/rain", { cache: "no-store" });
+        if (!response.ok) return;
+        const data = await response.json() as { host?: string; path?: string };
+        if (!cancelled && data.host && data.path) setRainFrame({ host: data.host, path: data.path });
+      } catch {
+        // Radar is optional; the rest of the globe is unaffected.
+      }
+    };
+    void load();
+    const timer = window.setInterval(load, 10 * 60_000);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (map && map.isStyleLoaded()) applyWeatherOverlays(map, rainOverlay, cloudOverlay, rainFrame);
+  }, [rainOverlay, cloudOverlay, rainFrame, applyWeatherOverlays]);
+
   useEffect(() => {
     terrainRef.current = terrain3d;
     const map = mapRef.current;
@@ -1507,6 +1571,25 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         </ul>
       </div>
         ))}
+        <div className="mb-3 border-t border-white/10 pt-2">
+          <p className="hud-mono mb-1 text-[9px] uppercase tracking-[0.18em] text-slate-500">Weather overlays</p>
+          <div className="flex gap-1">
+            <button
+              type="button"
+              data-testid="osint-cloud-overlay"
+              aria-pressed={cloudOverlay}
+              onClick={() => setCloudOverlay((value) => !value)}
+              className={`hud-mono flex-1 rounded border px-1 py-1 text-[8px] uppercase tracking-wider ${cloudOverlay ? "border-cyan-400/40 text-cyan-300" : "border-white/10 text-slate-500"}`}
+            >Live clouds</button>
+            <button
+              type="button"
+              data-testid="osint-rain-overlay"
+              aria-pressed={rainOverlay}
+              onClick={() => setRainOverlay((value) => !value)}
+              className={`hud-mono flex-1 rounded border px-1 py-1 text-[8px] uppercase tracking-wider ${rainOverlay ? "border-cyan-400/40 text-cyan-300" : "border-white/10 text-slate-500"}`}
+            >Rain radar</button>
+          </div>
+        </div>
         {hiddenDegraded.length > 0 ? (
           <button
             type="button"

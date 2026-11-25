@@ -38,6 +38,7 @@ export const LAYER_IDS = [
   "opensky",
   "feodo",
   "openMeteo",
+  "nuclear",
 ] as const;
 
 export type LayerId = (typeof LAYER_IDS)[number];
@@ -108,6 +109,7 @@ export const LAYERS: LayerDefinition[] = [
   { id: "opensky", group: "aviation", kind: "point", color: "#4FC3F7", radius: 4 },
   { id: "feodo", group: "network", kind: "point", color: "#EF5350", radius: 4 },
   { id: "openMeteo", group: "hazard", kind: "point", color: "#29C6A5", radius: 4 },
+  { id: "nuclear", group: "threat", kind: "point", color: "#FF7043", radius: 4 },
   { id: "seismic", group: "hazard", kind: "point", color: "#FF9500", radius: 5 },
   { id: "seismicLive", group: "hazard", kind: "point", color: "#FFB300", radius: 5 },
   { id: "fires", group: "hazard", kind: "point", color: "#FF6D00", radius: 5 },
@@ -176,6 +178,7 @@ export const SUB_LAYERS: Record<LayerId, SubLayer[]> = {
   regions: [
     { id: "reg-land", parent: "regions", categories: ["region"] },
     { id: "reg-marine", parent: "regions", categories: ["marine"] },
+    { id: "reg-city", parent: "regions", categories: ["city"] },
   ],
   traffic: [
     { id: "tr-road", parent: "traffic", categories: ["traffic"] },
@@ -184,7 +187,7 @@ export const SUB_LAYERS: Record<LayerId, SubLayer[]> = {
   cables: [
     { id: "cab-lines", parent: "cables", categories: ["submarine-cable"] },
   ],
-  opensky: [], feodo: [], openMeteo: [],
+  opensky: [], feodo: [], openMeteo: [], nuclear: [],
 };
 
 export function subLayerMatches(sub: SubLayer, feature: { properties?: { category?: string; mediaUrl?: string } }): boolean {
@@ -224,6 +227,7 @@ export const FEED_INTERVAL_MS: Record<LayerId, number> = {
   opensky: 300_000,
   feodo: 1_800_000,
   openMeteo: 900_000,
+  nuclear: 3_600_000,
 };
 
 /** Per-request deadline. An aborted request keeps the last good response. */

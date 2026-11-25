@@ -26,15 +26,26 @@ export async function openskyFeed(): Promise<FeedPayload> {
     };
   }
   const value = await getCached("opensky:states", 5 * 60_000, async () => {
-    const tokenResponse = await fetch("https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token", {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ grant_type: "client_credentials", client_id: clientId, client_secret: clientSecret }).toString(),
-      signal: AbortSignal.timeout(45_000),
-    });
-    if (!tokenResponse.ok) throw new Error("OpenSky authentication failed");
-    const token = (await tokenResponse.json()) as { access_token?: string };
-    if (!token.access_token) throw new Error("OpenSky token response invalid");
+    let token: { access_token?: string } | undefined;
+    let lastError: string | undefined;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const tokenResponse = await fetch("https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token", {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({ grant_type: "client_credentials", client_id: clientId, client_secret: clientSecret }).toString(),
+          signal: AbortSignal.timeout(25_000),
+        });
+        if (!tokenResponse.ok) throw new Error(`auth status ${tokenResponse.status}`);
+        const parsed = (await tokenResponse.json()) as { access_token?: string };
+        if (!parsed.access_token) throw new Error("token response invalid");
+        token = parsed;
+        break;
+      } catch (error) {
+        lastError = error instanceof Error ? error.message : String(error);
+      }
+    }
+    if (!token) throw new Error(`OpenSky authentication failed: ${lastError ?? "unknown"}`);
     const data = await fetchJson<{ time?: number; states?: OpenSkyState[] | null }>(
       "https://opensky-network.org/api/states/all?extended=1",
       { timeoutMs: 45_000, maxBytes: 32 * 1024 * 1024, headers: { Authorization: `Bearer ${token.access_token}` } },

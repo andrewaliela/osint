@@ -91,6 +91,25 @@ export async function infrastructureFeed(): Promise<FeedPayload> {
   return payloadFrom("infrastructure", { ...value, state: "live" });
 }
 
+export async function nuclearFeed(): Promise<FeedPayload> {
+  const value = await getCached("static:nuclear", TTL_MS, async () => {
+    const rows = await readJson<Array<{ id?: string; name?: string; city?: string; country?: string; lat?: number; lng?: number; status?: string; reactors?: number; capacityMW?: number; owner?: string }>>("nuclear-facilities.json");
+    const features = rows
+      .filter((row) => typeof row.lat === "number" && typeof row.lng === "number")
+      .map((row, index) => pointFeature(
+        `nuclear-${row.id ?? index}`,
+        row.name ?? "Nuclear facility",
+        `Mapped nuclear facility · ${row.city ?? "city n/a"}, ${row.country ?? "country n/a"} · ${row.status ?? "status n/a"} · ${row.reactors ?? 0} reactors · ${row.capacityMW ?? 0} MW · ${row.owner ?? "owner n/a"} · reference dataset from OSIRIS`,
+        row.lng as number,
+        row.lat as number,
+        "nuclear",
+      ));
+    if (!features.length) throw new Error("nuclear facility dataset empty");
+    return { features: collection(features), source: "Global nuclear facility reference dataset (OSIRIS)", fetchedAt: new Date().toISOString() };
+  });
+  return payloadFrom("nuclear", { ...value, state: "live" });
+}
+
 export async function cablesFeed(): Promise<FeedPayload> {
   const value = await getCached("static:cables", TTL_MS, async () => {
     const data = await readJson<{ features?: Feature[] }>("cables/cable-geo.json");
@@ -161,10 +180,22 @@ export async function regionsFeed(): Promise<FeedPayload> {
         "Natural Earth (public domain); made with Natural Earth",
         (p) => `Named sea / gulf / strait${p.featurecla ? ` · ${String(p.featurecla)}` : ""}`),
     ];
+    const cities = await readJson<Array<{ name?: string; country?: string; population?: string; lat?: number; lng?: number }>>("geonames-cities.json");
+    for (const city of cities) {
+      if (typeof city.lat !== "number" || typeof city.lng !== "number") continue;
+      features.push(pointFeature(
+        `geonames-${city.country ?? "xx"}-${city.name ?? features.length}`,
+        city.name ?? "City",
+        `GeoNames city · country ${city.country ?? "n/a"} · population ${city.population ?? "n/a"} · CC BY 4.0`,
+        city.lng,
+        city.lat,
+        "city",
+      ));
+    }
     if (!features.length) throw new Error("Natural Earth datasets were empty");
     return {
       features: collection(features),
-      source: "Natural Earth 10m physical vectors (public domain)",
+      source: "Natural Earth (public domain) + GeoNames cities (CC BY 4.0)",
       fetchedAt: new Date().toISOString(),
     };
   });

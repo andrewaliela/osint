@@ -13,7 +13,7 @@ import { seismicFeed } from "./seismic";
 import { satellitesFeed } from "./satellites";
 import { trafficFeed } from "./traffic";
 import { weatherFeed } from "./weather";
-import { cableLandingsFeed, cablesFeed as teleGeographyCablesFeed, infrastructureFeed, regionsFeed } from "./static-data";
+import { cableLandingsFeed, cablesFeed as teleGeographyCablesFeed, infrastructureFeed, nuclearFeed, regionsFeed } from "./static-data";
 import { EXTRA_SOURCES } from "./catalog";
 import { feedFromSources } from "./generic";
 import { feodoFeed, openMeteoFeed, openskyFeed } from "./restricted-sources";
@@ -45,6 +45,7 @@ export const FEED_IDS = [
   "opensky",
   "feodo",
   "openMeteo",
+  "nuclear",
 ] as const;
 
 export type FeedId = (typeof FEED_IDS)[number];
@@ -71,6 +72,7 @@ const PROVIDERS: Record<FeedId, () => Promise<FeedPayload>> = {
   opensky: openskyFeed,
   feodo: feodoFeed,
   openMeteo: openMeteoFeed,
+  nuclear: nuclearFeed,
 };
 
 export function isFeedId(id: string): id is FeedId {

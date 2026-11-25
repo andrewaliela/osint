@@ -4,14 +4,28 @@ import { fetchJson } from "../feed-http";
 
 /** Nearest-centre queries to the keyless adsb.lol API; data is ODbL. */
 const CENTRES = [
-  { name: "Nairobi", lat: -1.3, lng: 36.8 },
-  { name: "Lagos", lat: 6.5, lng: 3.4 },
-  { name: "Johannesburg", lat: -26, lng: 28 },
-  { name: "London", lat: 51.5, lng: -0.1 },
+  { name: "Nairobi", lat: -1.3, lng: 36.8 }, { name: "Lagos", lat: 6.5, lng: 3.4 },
+  { name: "Johannesburg", lat: -26, lng: 28 }, { name: "Cairo", lat: 30, lng: 31 },
+  { name: "Kinshasa", lat: -4.3, lng: 15.3 }, { name: "Addis Ababa", lat: 9, lng: 38.7 },
+  { name: "London", lat: 51.5, lng: -0.1 }, { name: "Paris", lat: 48.9, lng: 2.4 },
+  { name: "Frankfurt", lat: 50, lng: 8.6 }, { name: "Madrid", lat: 40.4, lng: -3.7 },
+  { name: "Rome", lat: 41.9, lng: 12.5 }, { name: "Istanbul", lat: 41, lng: 29 },
+  { name: "Moscow", lat: 55.8, lng: 37.6 }, { name: "Warsaw", lat: 52.2, lng: 21 },
+  { name: "New York", lat: 40.7, lng: -74 }, { name: "Chicago", lat: 41.9, lng: -87.6 },
+  { name: "Los Angeles", lat: 34, lng: -118.2 }, { name: "Dallas", lat: 32.8, lng: -96.8 },
+  { name: "Atlanta", lat: 33.6, lng: -84.4 }, { name: "Toronto", lat: 43.7, lng: -79.4 },
+  { name: "Mexico City", lat: 19.4, lng: -99.1 }, { name: "São Paulo", lat: -23.5, lng: -46.6 },
+  { name: "Buenos Aires", lat: -34.6, lng: -58.4 }, { name: "Bogotá", lat: 4.7, lng: -74.1 },
+  { name: "Dubai", lat: 25.2, lng: 55.3 }, { name: "Mumbai", lat: 19.1, lng: 72.9 },
+  { name: "Delhi", lat: 28.6, lng: 77.2 }, { name: "Singapore", lat: 1.35, lng: 103.8 },
+  { name: "Bangkok", lat: 13.8, lng: 100.5 }, { name: "Hong Kong", lat: 22.3, lng: 114.2 },
+  { name: "Tokyo", lat: 35.7, lng: 139.7 }, { name: "Seoul", lat: 37.6, lng: 127 },
+  { name: "Jakarta", lat: -6.2, lng: 106.8 }, { name: "Sydney", lat: -33.9, lng: 151.2 },
+  { name: "Auckland", lat: -36.8, lng: 174.8 }, { name: "Reykjavik", lat: 64.1, lng: -21.9 },
 ] as const;
-const DISTANCE_NM = 120;
+const DISTANCE_NM = 250;
 const TTL_MS = 2 * 60_000;
-const MAX_AIRCRAFT = 1000;
+const MAX_AIRCRAFT = 50_000;
 const SOURCE = "adsb.lol — live ADS-B (ODbL, data © ADS-B contributors)";
 
 type Aircraft = {
@@ -43,8 +57,10 @@ export async function aviationFeed(): Promise<FeedPayload> {
     const features: FeedFeature[] = [];
     const seen = new Set<string>();
     const failed: string[] = [];
-    // Sequential requests deliberately pace the public endpoint.
-    for (const centre of CENTRES) {
+    // Batches of five keep the public endpoint usable without a long cold start.
+    for (let batch = 0; batch < CENTRES.length; batch += 5) {
+      const slice = CENTRES.slice(batch, batch + 5);
+      await Promise.all(slice.map(async (centre) => {
       const url = `https://api.adsb.lol/v2/lat/${centre.lat}/lon/${centre.lng}/dist/${DISTANCE_NM}`;
       try {
         const data = await fetchJson<AdsbResponse>(url, { timeoutMs: 20_000, maxBytes: 3 * 1024 * 1024 });
@@ -86,7 +102,9 @@ export async function aviationFeed(): Promise<FeedPayload> {
       } catch (error) {
         failed.push(`${centre.name}: ${safeError(error)}`);
       }
+      }));
       if (features.length >= MAX_AIRCRAFT) break;
+      if (batch + 5 < CENTRES.length) await new Promise((resolve) => setTimeout(resolve, 200));
     }
     if (features.length === 0) throw new Error(`No ADS-B positions available (${failed.join("; ")})`);
     const state: "live" | "degraded" = failed.length === 0 ? "live" : "degraded";
