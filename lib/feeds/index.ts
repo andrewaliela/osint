@@ -68,7 +68,7 @@ export async function getFeed(rawId: string): Promise<FeedPayload> {
   if (!isFeedId(id)) {
     return emptyPayload(
       rawId.slice(0, 64),
-      "Raven OSINT API",
+      "Open Source Intelligence Framework API",
       "unavailable",
       `Unknown feed id. Known ids: ${FEED_IDS.join(", ")}.`,
     );
@@ -76,6 +76,6 @@ export async function getFeed(rawId: string): Promise<FeedPayload> {
   try {
     return await PROVIDERS[id]();
   } catch (error) {
-    return emptyPayload(id, "Raven OSINT API", "unavailable", `Feed could not be loaded: ${safeError(error)}`);
+    return emptyPayload(id, "Open Source Intelligence Framework API", "unavailable", `Feed could not be loaded: ${safeError(error)}`);
   }
 }

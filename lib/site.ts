@@ -2,16 +2,18 @@ import { locales, type Locale } from "./i18n";
 
 /** Canonical origin — used for canonical URLs, hreflang, sitemap and JSON-LD. */
 export const site = {
-  name: "Raven OSINT",
+  name: "Open Source Intelligence Framework",
   origin: process.env.NEXT_PUBLIC_SITE_ORIGIN ?? "https://osint.andrewaliela.com",
   locales,
   defaultLocale: "en" as Locale,
-  contactEmail: "hello@raven-innovations-ltd.com",
+  byline: "A hobby project by Andrew Aliela",
   author: { name: "Andrew Aliela", url: "https://andrewaliela.com" },
   assets: {
     favicon: "/favicon.ico",
     appleTouchIcon: "/apple-touch-icon.png",
     socialImage: "/og-image.png",
+    icon192: "/icon-192.png",
+    icon512: "/icon-512.png",
   },
 } as const;
 

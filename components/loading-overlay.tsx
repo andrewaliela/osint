@@ -1,11 +1,10 @@
 "use client";
 
 /**
- * Full-screen boot screen. The mark is the Eye of Horus from OSIRIS (MIT),
- * recoloured for the Raven HUD at public/eye-of-horus.svg. The overlay stays
- * up until MapLibre has loaded a style and painted a frame; a hard deadline in
- * OsintGlobe guarantees it can never trap the user when WebGL or the network
- * fails.
+ * Full-screen boot screen. The orbit mark is drawn locally at
+ * public/orbit-mark.svg. The overlay stays up until MapLibre has loaded a
+ * style and painted a frame; a hard deadline in OsintGlobe guarantees it can
+ * never trap the user when WebGL or the network fails.
  */
 
 export type LoaderState = "loading" | "ready" | "degraded" | "done";
@@ -43,10 +42,11 @@ export function LoadingOverlay({
       <div className="osint-loader__mark" aria-hidden="true">
         {/* Local SVG: CSP img-src 'self' allows it and there is no runtime fetch. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/eye-of-horus.svg" alt="" width={650} height={500} />
+        <img src="/orbit-mark.svg" alt="" width={520} height={520} />
         <span className="osint-loader__scan" />
       </div>
-      <p className="osint-loader__brand hud-mono">RAVEN / OSINT</p>
+      <p className="osint-loader__brand hud-mono">OPEN SOURCE INTELLIGENCE FRAMEWORK</p>
+      <p className="osint-loader__byline hud-mono">A hobby project by Andrew Aliela</p>
       <p className="osint-loader__title">{title}</p>
       <div className="osint-loader__track" aria-hidden="true">
         <span className="osint-loader__bar" />

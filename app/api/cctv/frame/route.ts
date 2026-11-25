@@ -13,7 +13,7 @@ const STREAM_TIMEOUT_MS = 60_000;
 const MAX_URL_LENGTH = 2048;
 
 const USER_AGENT =
-  "Raven-OSINT-Website/1.0 (+https://raven-innovations-ltd.com; public camera frame proxy; contact: ops@raven-innovations-ltd.com)";
+  "OpenSourceIntelFramework/1.0 (+https://andrewaliela.com/osint; hobby project by Andrew Aliela)";
 
 const BASE_HEADERS: Record<string, string> = {
   "X-Content-Type-Options": "nosniff",

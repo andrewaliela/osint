@@ -1,5 +1,6 @@
 import { dictionary } from "@/lib/dictionaries";
 import type { Locale } from "@/lib/i18n";
+import { site } from "@/lib/site";
 import { OsintGlobe } from "./osint-globe";
 import { SiteShell } from "./site-shell";
 
@@ -19,6 +20,7 @@ export function SiteHome({ locale }: { locale: Locale }) {
           <p>{d.heroEyebrow}</p>
           <h1>{d.heroTitle}</h1>
           <p>{d.summary}</p>
+          <p>{site.byline}</p>
           <h2>{d.featureTitle}</h2>
           <p>{d.featureIntro}</p>
           <ul>

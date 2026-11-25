@@ -3,7 +3,7 @@ export type Locale = (typeof locales)[number];
 export const defaultLocale: Locale = "en";
 
 /** A manual language choice is stored here and always takes precedence over detection. */
-export const LOCALE_STORAGE_KEY = "raven-osint-locale";
+export const LOCALE_STORAGE_KEY = "osint-framework-locale";
 
 export const localeNames: Record<Locale, string> = {
   en: "English",

@@ -9,9 +9,9 @@
  *
  * MapLibre GL JS is BSD-3-Clause. The dark basemap is CARTO Dark Matter
  * (CARTO basemap + OpenStreetMap contributors); its attribution control stays
- * enabled. The day/night terminator is adapted from OSIRIS (MIT) — see
- * lib/osint-data.ts. Worker self-hosting follows the same OSIRIS pattern. The
- * altitude-lifted satellite custom layer is also adapted from OSIRIS (MIT) —
+ * enabled. The day/night terminator and the altitude-lifted satellite
+ * custom layer are adapted from MIT-licensed reference code — see
+ * docs/third-party-libraries.md for attribution.
  * see components/satellite-layer.ts.
  */
 
@@ -22,11 +22,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { GlobeDictionary } from "@/lib/dictionaries";
 import type { Locale } from "@/lib/i18n";
 import {
-  Activity, Building2, Cable, Camera as CameraIcon, Crosshair, Flame, Globe2, Grid3X3,
+  Activity, Building2, Cable, Camera as CameraIcon, CloudLightning, Crosshair, Flame, Globe2, Grid3X3,
   Landmark, MapPin, MapPinned, Newspaper, Plane, Route,
-  Satellite as SatelliteIcon, Search as SearchIcon, ShieldAlert, Ship,
+  Satellite as SatelliteIcon, Search as SearchIcon, ShieldAlert, Ship, WifiOff, Zap,
   type LucideIcon,
 } from "lucide-react";
+import { site } from "@/lib/site";
 import { searchStrings, type SearchStrings } from "./osint-search-strings";
 import { LoadingOverlay, type LoaderState } from "./loading-overlay";
 import { CameraViewer, type CameraTarget, type MediaType } from "./camera-viewer";
@@ -45,11 +46,14 @@ import {
   LAYER_GROUPS,
   LAYER_IDS,
   LICENSING_EXCLUDED,
+  SUB_LAYERS,
+  subLayerMatches,
   emptyCollection,
   normalizeFeed,
   solarTerminator,
   type FeedState,
   type LayerFeed,
+  type LayerGroup,
   type LayerId,
   type OsintProperties,
 } from "@/lib/osint-data";
@@ -97,6 +101,17 @@ type Entity = {
 };
 
 type FeedEntry = { time: string; text: string };
+
+/** Stable enough to avoid redundant MapLibre setData calls for static layers. */
+function collectionSignature(collection: { features: Array<{ geometry: { type: string; coordinates?: unknown }; properties?: { id?: string } }> }): string {
+  const rows = collection.features;
+  if (!rows.length) return "0";
+  const point = (row: (typeof rows)[number]) =>
+    row.geometry.type === "Point" && Array.isArray(row.geometry.coordinates)
+      ? `${row.geometry.coordinates[0]?.toFixed?.(4) ?? ""},${row.geometry.coordinates[1]?.toFixed?.(4) ?? ""}`
+      : String(row.properties?.id ?? "");
+  return `${rows.length}:${point(rows[0])}:${point(rows[rows.length - 1])}`;
+}
 type SearchResult = {
   id: string;
   name: string;
@@ -137,7 +152,7 @@ const VIEW_PRESETS: Record<ViewPreset, { center: [number, number]; zoom: number 
   global: { center: [18, 2], zoom: 1.7 },
 };
 
-/** OSIRIS-style category palette for the lifted satellite shell. */
+/** Layered category palette for the lifted satellite shell. */
 const SAT_CATEGORY_COLORS: Record<string, number> = {
   starlink: 0x00e676,
   military: 0xff5252,
@@ -160,7 +175,26 @@ const LAYER_ICONS: Record<LayerId, LucideIcon> = {
   news: Newspaper,
   conflict: Crosshair,
   cables: Cable,
+  weather: CloudLightning,
+  netOutages: WifiOff,
+  attackOrigins: Zap,
 };
+
+/** Apply the user's sub-layer choices to one feed without changing source data. */
+function filterBySubLayers(
+  layerId: LayerId,
+  collection: FeatureCollection<Point | LineString, OsintProperties>,
+  active: Record<string, boolean>,
+): FeatureCollection<Point | LineString, OsintProperties> {
+  const subs = SUB_LAYERS[layerId];
+  if (!subs.length || subs.every((sub) => active[sub.id] !== false)) return collection;
+  return {
+    type: "FeatureCollection",
+    features: collection.features.filter((feature) =>
+      subs.some((sub) => active[sub.id] && subLayerMatches(sub, feature)),
+    ),
+  };
+}
 
 /** Stable per NORAD id so a satellite's visual height does not jump between polls. */
 function hashUnit(seed: string): number {
@@ -308,9 +342,16 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   const [offlineStyle, setOfflineStyle] = useState(false);
   const [projection, setProjection] = useState<"globe" | "mercator">("globe");
   const [activeLayers, setActiveLayers] = useState<Record<LayerId, boolean>>(DEFAULT_ACTIVE);
+  const [activeSubLayers, setActiveSubLayers] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(Object.values(SUB_LAYERS).flat().map((sub) => [sub.id, true])),
+  );
+  const activeSubLayersRef = useRef(activeSubLayers);
   const [selected, setSelected] = useState<Entity | null>(null);
   const [feeds, setFeeds] = useState<Record<LayerId, LayerFeed>>(initialFeeds);
   const feedsRef = useRef(feeds);
+  // MapLibre re-layouts symbol markers on every setData call, which makes
+  // icons blink even when a poll returns exactly the same points.
+  const dataSignaturesRef = useRef<Record<string, string>>({});
   const [cameraTarget, setCameraTarget] = useState<CameraTarget | null>(null);
   const [viewPreset, setViewPreset] = useState<ViewPreset>("global");
   const [graticule, setGraticule] = useState(false);
@@ -349,6 +390,9 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   useEffect(() => {
     activeRef.current = activeLayers;
   }, [activeLayers]);
+  useEffect(() => {
+    activeSubLayersRef.current = activeSubLayers;
+  }, [activeSubLayers]);
   useEffect(() => {
     selectedRef.current = selected;
   }, [selected]);
@@ -912,6 +956,17 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     };
   }, [applyLayerData, applyVisibility, installIconImages, pushFeed, selectSatellite, syncSatelliteLayer]);
 
+  // Sub-layer toggles only filter existing data; reapply it to the map.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    for (const id of LAYER_IDS) {
+      const visible = filterBySubLayers(id, feedsRef.current[id].collection, activeSubLayers);
+      applyLayerData(map, id, visible);
+      if (id === "satellites") syncSatelliteLayer(buildSatVisuals(visible), activeRef.current.satellites);
+    }
+  }, [activeSubLayers, applyLayerData, buildSatVisuals, syncSatelliteLayer]);
+
   // Feed client -----------------------------------------------------------
   // One generic fetch per layer. Every request has its own AbortController
   // deadline, an in-flight guard against duplicate polls, and a last-good
@@ -923,13 +978,35 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     const timeouts: number[] = [];
     const intervals: number[] = [];
 
-    function commit(id: LayerId, next: LayerFeed) {
+    function commit(id: LayerId, incoming: LayerFeed) {
       const previous = feedsRef.current[id];
+      let next = incoming;
+      // A successful response that briefly reports no features (cold starts,
+      // empty upstream windows) must not wipe real markers from the globe.
+      // Keep last-good positions but downgrade the state and say so honestly.
+      if (
+        incoming.collection.features.length === 0 &&
+        previous.collection.features.length > 0 &&
+        !LICENSING_EXCLUDED.has(id) &&
+        (incoming.state === "unavailable" || incoming.state === "degraded" || incoming.state === "stale")
+      ) {
+        next = {
+          ...incoming,
+          state: "degraded",
+          collection: previous.collection,
+          reason: `${incoming.reason ?? "Upstream returned no features."} Showing last-good positions from ${previous.fetchedAt ?? "the previous poll"}; not a live reading.`,
+        };
+      }
       feedsRef.current = { ...feedsRef.current, [id]: next };
       setFeeds(feedsRef.current);
-      const map = mapRef.current;
-      if (map) applyLayerData(map, id, next.collection);
-      if (id === "satellites") syncSatelliteLayer(buildSatVisuals(next.collection), activeRef.current.satellites);
+      const visible = filterBySubLayers(id, next.collection, activeSubLayersRef.current);
+      const signature = collectionSignature(visible);
+      if (dataSignaturesRef.current[id] !== signature) {
+        dataSignaturesRef.current[id] = signature;
+        const map = mapRef.current;
+        if (map) applyLayerData(map, id, visible);
+      }
+      if (id === "satellites") syncSatelliteLayer(buildSatVisuals(visible), activeRef.current.satellites);
       if (previous.state !== next.state) {
         pushFeed(`${dictionaryRef.current.layerNames[id]} · ${dictionaryRef.current.status[next.state]}`);
       }
@@ -1039,7 +1116,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     } as never);
   }, [ready, searchSelection, selected]);
 
-  // OSIRIS-style search: coordinate pairs parse locally; place names use the
+  // Layered search: coordinate pairs parse locally; place names use the
   // keyless /api/geocode proxy. Never fabricate a result.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -1142,6 +1219,20 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     pushFeed(`${dictionaryRef.current.layerNames[id]} · #${counts[id]}`);
   }
 
+  function toggleGroup(group: LayerGroup) {
+    const rows = LAYERS.filter((layer) => layer.group === group);
+    const anyOn = rows.some((layer) => activeLayers[layer.id]);
+    setActiveLayers((previous) => {
+      const next = { ...previous };
+      for (const layer of rows) next[layer.id] = !anyOn;
+      return next;
+    });
+  }
+
+  function toggleSubLayer(id: string) {
+    setActiveSubLayers((previous) => ({ ...previous, [id]: !previous[id] }));
+  }
+
   function focusView(preset: ViewPreset) {
     const target = VIEW_PRESETS[preset];
     setViewPreset(preset);
@@ -1180,7 +1271,17 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   function layerList() {
     return LAYER_GROUPS.map((group) => (
       <div key={group} className="mb-3">
-        <p className="hud-mono mb-1 text-[9px] uppercase tracking-[0.18em] text-slate-500">{d.layerGroups[group]}</p>
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <p className="hud-mono text-[9px] uppercase tracking-[0.18em] text-slate-500">{d.layerGroups[group]}</p>
+          <button
+            type="button"
+            onClick={() => toggleGroup(group)}
+            data-testid={`osint-group-${group}`}
+            className="hud-mono rounded px-1 text-[8px] uppercase tracking-wider text-slate-500 hover:bg-white/5 hover:text-cyan-300"
+          >
+            {LAYERS.filter((layer) => layer.group === group).some((layer) => activeLayers[layer.id]) ? "none" : "all"}
+          </button>
+        </div>
         <ul className="space-y-1">
           {LAYERS.filter((layer) => layer.group === group).map((layer) => {
             const feed = feeds[layer.id];
@@ -1208,6 +1309,31 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
                     ) : null}
                   </span>
                 </label>
+                {SUB_LAYERS[layer.id].length > 0 ? (
+                  <ul className="ml-3 mt-0.5 space-y-0.5 border-l border-white/10 pl-2" data-testid={`osint-sublayers-${layer.id}`}>
+                    {SUB_LAYERS[layer.id].map((sub) => {
+                      const subCount = feed.collection.features.filter((feature) => subLayerMatches(sub, feature)).length;
+                      return (
+                        <li key={sub.id}>
+                          <label
+                            className={`flex cursor-pointer items-center gap-1.5 rounded px-1 py-0.5 text-[10px] ${activeLayers[layer.id] ? "text-slate-400" : "text-slate-600"}`}
+                            title={d.subLayerNames[sub.id] ?? sub.id}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={activeSubLayers[sub.id] !== false}
+                              onChange={() => toggleSubLayer(sub.id)}
+                              data-testid={`osint-sublayer-${sub.id}`}
+                              className="h-2.5 w-2.5 shrink-0 accent-cyan-400"
+                            />
+                            <span className="min-w-0 flex-1 truncate">{d.subLayerNames[sub.id] ?? sub.id}</span>
+                            <span className="hud-mono shrink-0 text-[8px] text-slate-600">{subCount.toLocaleString()}</span>
+                          </label>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : null}
               </li>
             );
           })}
@@ -1276,7 +1402,8 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         data-testid="osint-status-bar"
       >
         <span className="flex shrink-0 items-center gap-2 sm:gap-3">
-          <span className="font-semibold text-cyan-300">RAVEN<span className="hidden sm:inline"> / OSINT</span></span>
+          <span className="font-semibold text-cyan-300">OPEN SOURCE<span className="hidden sm:inline"> INTELLIGENCE FRAMEWORK</span></span>
+          <span className="hidden text-slate-500 lg:inline">{site.byline}</span>
           <span className="hidden sm:inline-flex">
             <StatusChip kind="summary" text={`${liveCount}/${AGGREGATE_LAYER_IDS.length} ${d.feedSummary}`} />
           </span>
@@ -1327,7 +1454,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         </button>
       </div>
 
-      {/* OSIRIS-style place search. Results are real geocoder/coordinate data. */}
+      {/* Layered place search. Results are real geocoder/coordinate data. */}
       <div className="osint-search glass-panel pointer-events-auto absolute left-1/2 top-[6.5rem] z-30 w-[min(90vw,32rem)] -translate-x-1/2 sm:top-[7.5rem]" data-testid="osint-search">
         <div className="flex items-center gap-2 px-3 py-2">
           <SearchIcon size={14} className="shrink-0 text-cyan-300" aria-hidden="true" />

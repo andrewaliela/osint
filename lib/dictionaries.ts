@@ -9,6 +9,7 @@ export type GlobeDictionary = {
   layerPanelTitle: string;
   layerGroups: Record<LayerGroup, string>;
   layerNames: Record<LayerId, string>;
+  subLayerNames: Record<string, string>;
   /** Localized, honest description of each source; used when the feed omits its provider label. */
   sourceLabels: Record<LayerId, string>;
   status: Record<FeedState, string>;
@@ -55,11 +56,11 @@ export type Dictionary = {
 };
 
 const en: Dictionary = {
-  siteName: "Raven OSINT",
-  siteDescription: "Explore Raven's open-source intelligence workflows: passive reconnaissance, entity resolution and source verification for African markets.",
+  siteName: "Open Source Intelligence Framework",
+  siteDescription: "Explore live, openly sourced observations of aircraft, vessels, satellites, cameras, hazards and signals. An open source intelligence framework built as a hobby project by Andrew Aliela.",
   heroEyebrow: "Capability showcase",
   heroTitle: "Open-source intelligence, built for the field",
-  summary: "Raven brings passive collection, entity resolution and source verification together into one defensible OSINT workflow. This site explains how the pieces fit together; it does not collect data or run investigations.",
+  summary: "This framework brings live, openly sourced observations together on one map. Every layer names its source and reports its state; degraded, stale and unavailable readings are never shown as live.",
   featureTitle: "What this surface covers",
   featureIntro: "Six connected capabilities that turn public evidence into clear, reviewable findings.",
   noteTitle: "Use only where you are authorised",
@@ -69,11 +70,12 @@ const en: Dictionary = {
     title: "OSINT globe",
     feedSummary: "feeds live",
     layerPanelTitle: "Intelligence layers",
-    layerGroups: { mobility: "Mobility", infrastructure: "Infrastructure", events: "Events", signals: "Signals" },
+    layerGroups: { aviation: "Aviation", maritime: "Maritime", space: "Space", surveillance: "Surveillance", hazard: "Hazards", threat: "Threats", network: "Network", netintel: "Network intel" },
     layerNames: {
       aviation: "Aviation", maritime: "Maritime", satellites: "Satellites", cctv: "Public cameras",
       seismic: "Earthquakes", seismicLive: "USGS earthquakes", fires: "Fires",
       cyber: "Cyber signals", news: "News events", conflict: "Conflict zones", cables: "Submarine cables",
+    weather: "Severe weather", netOutages: "Internet outages", attackOrigins: "Attack origins",
     },
     sourceLabels: {
       aviation: "Flight transponders", maritime: "Vessel transponders",
@@ -82,6 +84,13 @@ const en: Dictionary = {
       fires: "Thermal anomaly satellites", cyber: "Threat-intelligence sources",
       news: "Public news feeds", conflict: "Conflict event reports",
       cables: "Licensed dataset — not published",
+    weather: "NASA EONET events", netOutages: "Cloudflare Radar annotations", attackOrigins: "Cloudflare Radar L3 origins",
+    },
+    subLayerNames: {
+      "sat-comms": "Starlink / comms", "sat-military": "Military / intel",
+      "sat-navigation": "Navigation", "sat-earth": "Earth observation",
+      "sat-science": "Science & stations", "sat-other": "Other objects",
+      "cctv-feeds": "Published feeds", "cctv-locations": "Catalogue locations",
     },
     status: {
       live: "LIVE", degraded: "DEGRADED", stale: "STALE", unavailable: "UNAVAILABLE",
@@ -101,7 +110,7 @@ const en: Dictionary = {
     noSelection: "No entity selected",
     scanHint: "The animated sweep is a visual effect; observations come from the sources listed on each layer.",
     feedNoteTitle: "About the live feeds",
-    feedNoteBody: "The globe displays observations fetched from Raven's own feed endpoints at the cadence shown for each layer. Every layer reports its source and state. Data reported as degraded, stale, unavailable or requiring a key is never presented as live. Submarine cable routes are licensing-excluded and are not published; satellite positions are derived from propagated orbital elements.",
+    feedNoteBody: "The globe displays observations fetched from this site's feed endpoints at the cadence shown for each layer. Every layer reports its source and state. Data reported as degraded, stale, unavailable or requiring a key is never presented as live. Submarine cable routes are licensing-excluded and are not published; satellite positions are derived from propagated orbital elements.",
     attribution: "Live feed data © its respective providers · Map © CARTO / OpenStreetMap contributors · MapLibre GL JS (BSD-3)",
     mapUnavailable: "3D map unavailable: WebGL could not start. The HUD stays visible in limited mode; configured layers remain listed on the left.",
     loading: { status: "Acquiring basemap · connecting feeds", ready: "Globe ready", failed: "3D view unavailable — limited mode" },
@@ -120,11 +129,11 @@ const en: Dictionary = {
 export const dictionaries: Record<Locale, Dictionary> = {
   en,
   sw: {
-    siteName: "Raven OSINT",
-    siteDescription: "Gundua mtiririko wa kazi wa ujasusi wa chanzo wazi wa Raven: upelelezi usioingilia, utambuzi wa vyombo na uthibitishaji wa vyanzo kwa masoko ya Afrika.",
+    siteName: "Open Source Intelligence Framework",
+    siteDescription: "Chunguza taarifa za moja kwa moja za ndege, vyombo vya baharini, satelaiti, kamera, majanga na ishara. Mfumo wa ujasusi wa chanzo wazi uliojengwa kama mradi wa burudani na Andrew Aliela.",
     heroEyebrow: "Onyesho la uwezo",
     heroTitle: "Ujasusi wa chanzo wazi, uliojengwa kwa uwanja",
-    summary: "Raven inakusanya ukusanyaji usioingilia, utambuzi wa vyombo na uthibitishaji wa vyanzo katika mtiririko mmoja wa kazi wa OSINT unaoweza kuteteleka. Tovuti hii inaeleza jinsi sehemu zinavyoungana; haikusanyi data wala kufanya uchunguzi.",
+    summary: "Mfumo huu unakusanya taarifa za chanzo wazi za moja kwa moja katika ramani moja. Kila safu inataja chanzo chake na hali yake; taarifa zilizoharibika, za kale au zisizopatikana hazionyeshwi kama za moja kwa moja.",
     featureTitle: "Ukurasa huu unazingatia nini",
     featureIntro: "Uwezo sita unaoungana ili kubadilisha ushahidi wa umma kuwa matokeo wazi na yanayoweza kukaguliwa.",
     noteTitle: "Tumia tu ambapo umeidhinishwa",
@@ -134,11 +143,12 @@ export const dictionaries: Record<Locale, Dictionary> = {
       title: "Globe ya OSINT",
       feedSummary: "vyanzo hai",
       layerPanelTitle: "Safu za ujasusi",
-      layerGroups: { mobility: "Usafiri", infrastructure: "Miundombinu", events: "Matukio", signals: "Ishara" },
+      layerGroups: { aviation: "Anga", maritime: "Baharini", space: "Anga za juu", surveillance: "Ufuatiliaji", hazard: "Majanga", threat: "Vitisho", network: "Mtandao", netintel: "Ujasusi wa mtandao" },
       layerNames: {
         aviation: "Anga", maritime: "Bahari", satellites: "Satelaiti", cctv: "Kamera za umma",
         seismic: "Matetemeko", seismicLive: "Matetemeko ya USGS", fires: "Moto",
         cyber: "Ishara za mtandao", news: "Habari", conflict: "Maeneo ya mgogoro", cables: "Cable za chini ya bahari",
+      weather: "Hali ya hewa kali", netOutages: "Kukatika kwa mtandao", attackOrigins: "Asili ya mashambulizi",
       },
       sourceLabels: {
         aviation: "Vipeo vya ndege", maritime: "Vipeo vya melini",
@@ -147,6 +157,13 @@ export const dictionaries: Record<Locale, Dictionary> = {
         fires: "Satelaiti za joto", cyber: "Vyanzo vya ujasusi wa vitisho",
         news: "Mipango ya habari za umma", conflict: "Ripoti za matukio ya migogoro",
         cables: "Data yenye leseni — haijachapishwa",
+      weather: "Matukio ya NASA EONET", netOutages: "Maoni ya Cloudflare Radar", attackOrigins: "Asili ya L3 ya Cloudflare Radar",
+      },
+      subLayerNames: {
+        "sat-comms": "Starlink / mawasiliano", "sat-military": "Jeshi / ujasusi",
+        "sat-navigation": "Urambazaji", "sat-earth": "Uchunguzi wa Dunia",
+        "sat-science": "Sayansi na vituo", "sat-other": "Vitu vingine",
+        "cctv-feeds": "Vituo vilivyochapisha", "cctv-locations": "Maeneo ya katalogi",
       },
       status: {
         live: "WAWASI", degraded: "HAIJAKAMILIKA", stale: "YALIYOPITWA", unavailable: "HAIPATIKANI",
@@ -166,7 +183,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       noSelection: "Hakuna kitu kilichochaguliwa",
       scanHint: "Uhuishaji wa skan ni taswira tu — taarifa hutoka kwa vyanzo vilivyoorodheshwa kwenye kila safu.",
       feedNoteTitle: "Kuhusu vyanzo vya wakati halisi",
-      feedNoteBody: "Globe hii inaonyesha taarifa zinazochukuliwa kutoka kwa vituo vya Raven kwa muda uliowekwa kwa kila safu. Kila safu inaripoti chanzo chake na hali yake. Taarifa iliyoripotiwa kuwa haijakamilika, ya kale, isiyopatikana au inayohitaji ufunguo haionyeshwi kama ya wakati halisi. Njia za cable za chini ya bahari zimezuiliwa na leseni na hazichapishwi; nafasi za satelaiti zinatokana na vipengele vya obiti vilivyokokotwa.",
+      feedNoteBody: "Globe hii inaonyesha taarifa zinazochukuliwa kutoka kwa vituo vya tovuti hii kwa muda uliowekwa kwa kila safu. Kila safu inaripoti chanzo chake na hali yake. Taarifa iliyoripotiwa kuwa haijakamilika, ya kale, isiyopatikana au inayohitaji ufunguo haionyeshwi kama ya wakati halisi. Njia za cable za chini ya bahari zimezuiliwa na leseni na hazichapishwi; nafasi za satelaiti zinatokana na vipengele vya obiti vilivyokokotwa.",
       attribution: "Taarifa za wakati halisi © watoa huduma husika · Ramani © CARTO / washiriki wa OpenStreetMap · MapLibre GL JS (BSD-3)",
       mapUnavailable: "Ramani ya 3D haipatikani: WebGL haikuweza kuanza. HUD inabaki katika hali ndogo; safu zilizosanidiwa zimeorodheshwa kushoto.",
       loading: { status: "Inapata ramani · inaunganisha vyanzo", ready: "Globe iko tayari", failed: "Mtazamo wa 3D haupatikani — hali ndogo" },
@@ -182,11 +199,11 @@ export const dictionaries: Record<Locale, Dictionary> = {
     ],
   },
   fr: {
-    siteName: "Raven OSINT",
-    siteDescription: "Découvrez les flux de renseignement de sources ouvertes de Raven : reconnaissance passive, résolution d’entités et vérification des sources pour les marchés africains.",
+    siteName: "Open Source Intelligence Framework",
+    siteDescription: "Explorez des observations en direct et ouvertes sur les avions, les navires, les satellites, les caméras, les aléas et les signaux. Un framework de renseignement de sources ouvertes réalisé comme projet personnel par Andrew Aliela.",
     heroEyebrow: "Démonstration de capacités",
     heroTitle: "Le renseignement de sources ouvertes, pensé pour le terrain",
-    summary: "Raven réunit la collecte passive, la résolution d’entités et la vérification des sources dans un même flux OSINT défendable. Ce site explique comment les éléments s’articulent ; il ne collecte aucune donnée et ne mène aucune enquête.",
+    summary: "Ce framework réunit des observations ouvertes et en direct sur une seule carte. Chaque couche indique sa source et son état ; les données dégradées, périmées ou indisponibles ne sont jamais présentées comme en direct.",
     featureTitle: "Ce que couvre cette surface",
     featureIntro: "Six capacités complémentaires qui transforment des preuves publiques en conclusions claires et vérifiables.",
     noteTitle: "N’utilisez que dans un cadre autorisé",
@@ -196,11 +213,12 @@ export const dictionaries: Record<Locale, Dictionary> = {
       title: "Globe OSINT",
       feedSummary: "flux en direct",
       layerPanelTitle: "Couches de renseignement",
-      layerGroups: { mobility: "Mobilité", infrastructure: "Infrastructures", events: "Événements", signals: "Signaux" },
+      layerGroups: { aviation: "Aviation", maritime: "Maritime", space: "Espace", surveillance: "Surveillance", hazard: "Aléas", threat: "Menaces", network: "Réseau", netintel: "Renseignement réseau" },
       layerNames: {
         aviation: "Aviation", maritime: "Maritime", satellites: "Satellites", cctv: "Caméras publiques",
         seismic: "Séismes", seismicLive: "Séismes USGS", fires: "Incendies",
         cyber: "Signaux cyber", news: "Événements d'actualité", conflict: "Zones de conflit", cables: "Câbles sous-marins",
+      weather: "Météo sévère", netOutages: "Coupures Internet", attackOrigins: "Origines des attaques",
       },
       sourceLabels: {
         aviation: "Transpondeurs d'aéronefs", maritime: "Transpondeurs de navires",
@@ -209,6 +227,13 @@ export const dictionaries: Record<Locale, Dictionary> = {
         fires: "Satellites d'anomalies thermiques", cyber: "Sources de renseignement sur les menaces",
         news: "Flux d'actualité publics", conflict: "Rapports d'événements de conflit",
         cables: "Jeu de données sous licence — non publié",
+      weather: "Événements NASA EONET", netOutages: "Annotations Cloudflare Radar", attackOrigins: "Origines L3 Cloudflare Radar",
+      },
+      subLayerNames: {
+        "sat-comms": "Starlink / communications", "sat-military": "Militaire / renseignement",
+        "sat-navigation": "Navigation", "sat-earth": "Observation de la Terre",
+        "sat-science": "Science et stations", "sat-other": "Autres objets",
+        "cctv-feeds": "Flux publiés", "cctv-locations": "Emplacements du catalogue",
       },
       status: {
         live: "EN DIRECT", degraded: "DÉGRADÉ", stale: "PÉRIMÉ", unavailable: "INDISPONIBLE",
@@ -228,7 +253,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       noSelection: "Aucune entité sélectionnée",
       scanHint: "L'animation de balayage est un effet visuel — les observations proviennent des sources indiquées sur chaque couche.",
       feedNoteTitle: "À propos des flux en direct",
-      feedNoteBody: "Le globe affiche des observations récupérées depuis les points d'accès de Raven à la cadence indiquée pour chaque couche. Chaque couche indique sa source et son état. Les données signalées comme dégradées, périmées, indisponibles ou nécessitant une clé ne sont jamais présentées comme en direct. Les routes de câbles sous-marins sont exclues pour raison de licence et ne sont pas publiées ; les positions des satellites sont dérivées d'éléments orbitaux propagés.",
+      feedNoteBody: "Le globe affiche des observations récupérées depuis les points d'accès de ce site à la cadence indiquée pour chaque couche. Chaque couche indique sa source et son état. Les données signalées comme dégradées, périmées, indisponibles ou nécessitant une clé ne sont jamais présentées comme en direct. Les routes de câbles sous-marins sont exclues pour raison de licence et ne sont pas publiées ; les positions des satellites sont dérivées d'éléments orbitaux propagés.",
       attribution: "Données des flux © leurs fournisseurs respectifs · Carte © CARTO / contributeurs OpenStreetMap · MapLibre GL JS (BSD-3)",
       mapUnavailable: "Carte 3D indisponible : WebGL n'a pas pu démarrer. Le HUD reste affiché en mode limité ; les couches configurées restent listées à gauche.",
       loading: { status: "Chargement du fond de carte · connexion aux flux", ready: "Globe prêt", failed: "Vue 3D indisponible — mode limité" },
@@ -244,11 +269,11 @@ export const dictionaries: Record<Locale, Dictionary> = {
     ],
   },
   es: {
-    siteName: "Raven OSINT",
-    siteDescription: "Descubre los flujos de inteligencia de fuentes abiertas de Raven: reconocimiento pasivo, resolución de entidades y verificación de fuentes para los mercados africanos.",
+    siteName: "Open Source Intelligence Framework",
+    siteDescription: "Explora observaciones abiertas y en directo de aeronaves, buques, satélites, cámaras, riesgos y señales. Un framework de inteligencia de fuentes abiertas creado como proyecto personal por Andrew Aliela.",
     heroEyebrow: "Muestra de capacidades",
     heroTitle: "Inteligencia de fuentes abiertas, creada para el campo",
-    summary: "Raven reúne la recopilación pasiva, la resolución de entidades y la verificación de fuentes en un único flujo de trabajo OSINT defendible. Este sitio explica cómo encajan las piezas; no recopila datos ni realiza investigaciones.",
+    summary: "Este framework reúne observaciones abiertas y en directo en un único mapa. Cada capa indica su fuente y su estado; los datos degradados, obsoletos o no disponibles nunca se presentan como en vivo.",
     featureTitle: "Qué cubre esta sección",
     featureIntro: "Seis capacidades conectadas que convierten la evidencia pública en hallazgos claros y revisables.",
     noteTitle: "Úsalo solo donde tengas autorización",
@@ -258,11 +283,12 @@ export const dictionaries: Record<Locale, Dictionary> = {
       title: "Globo OSINT",
       feedSummary: "fuentes en vivo",
       layerPanelTitle: "Capas de inteligencia",
-      layerGroups: { mobility: "Movilidad", infrastructure: "Infraestructura", events: "Eventos", signals: "Señales" },
+      layerGroups: { aviation: "Aviación", maritime: "Marítimo", space: "Espacio", surveillance: "Vigilancia", hazard: "Riesgos", threat: "Amenazas", network: "Red", netintel: "Inteligencia de red" },
       layerNames: {
         aviation: "Aviación", maritime: "Marítimo", satellites: "Satélites", cctv: "Cámaras públicas",
         seismic: "Terremotos", seismicLive: "Terremotos de USGS", fires: "Incendios",
         cyber: "Señales cibernéticas", news: "Eventos noticiosos", conflict: "Zonas de conflicto", cables: "Cables submarinos",
+      weather: "Tiempo severo", netOutages: "Cortes de internet", attackOrigins: "Orígenes de ataques",
       },
       sourceLabels: {
         aviation: "Transpondedores de aeronaves", maritime: "Transpondedores de buques",
@@ -271,6 +297,13 @@ export const dictionaries: Record<Locale, Dictionary> = {
         fires: "Satélites de anomalías térmicas", cyber: "Fuentes de inteligencia de amenazas",
         news: "Fuentes públicas de noticias", conflict: "Informes de eventos de conflicto",
         cables: "Conjunto de datos con licencia — no publicado",
+      weather: "Eventos NASA EONET", netOutages: "Anotaciones de Cloudflare Radar", attackOrigins: "Orígenes L3 de Cloudflare Radar",
+      },
+      subLayerNames: {
+        "sat-comms": "Starlink / comunicaciones", "sat-military": "Militar / inteligencia",
+        "sat-navigation": "Navegación", "sat-earth": "Observación de la Tierra",
+        "sat-science": "Ciencia y estaciones", "sat-other": "Otros objetos",
+        "cctv-feeds": "Fuentes publicadas", "cctv-locations": "Ubicaciones del catálogo",
       },
       status: {
         live: "EN VIVO", degraded: "DEGRADADO", stale: "OBSOLETO", unavailable: "NO DISPONIBLE",
@@ -290,7 +323,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       noSelection: "Ninguna entidad seleccionada",
       scanHint: "El barrido animado es solo un efecto visual: las observaciones proceden de las fuentes indicadas en cada capa.",
       feedNoteTitle: "Sobre los flujos en vivo",
-      feedNoteBody: "El globo muestra observaciones obtenidas de los endpoints de Raven a la frecuencia indicada para cada capa. Cada capa informa de su fuente y su estado. Los datos indicados como degradados, obsoletos, no disponibles o que requieren clave nunca se presentan como en vivo. Las rutas de cables submarinos están excluidas por licencia y no se publican; las posiciones de los satélites se derivan de elementos orbitales propagados.",
+      feedNoteBody: "El globo muestra observaciones obtenidas de los endpoints de este sitio a la frecuencia indicada para cada capa. Cada capa informa de su fuente y su estado. Los datos indicados como degradados, obsoletos, no disponibles o que requieren clave nunca se presentan como en vivo. Las rutas de cables submarinos están excluidas por licencia y no se publican; las posiciones de los satélites se derivan de elementos orbitales propagados.",
       attribution: "Datos de los flujos © sus respectivos proveedores · Mapa © CARTO / colaboradores de OpenStreetMap · MapLibre GL JS (BSD-3)",
       mapUnavailable: "Mapa 3D no disponible: WebGL no pudo iniciarse. El HUD permanece en modo limitado; las capas configuradas siguen a la izquierda.",
       loading: { status: "Cargando el mapa base · conectando con los flujos", ready: "Globo listo", failed: "Vista 3D no disponible — modo limitado" },
@@ -306,11 +339,11 @@ export const dictionaries: Record<Locale, Dictionary> = {
     ],
   },
   de: {
-    siteName: "Raven OSINT",
-    siteDescription: "Entdecken Sie Ravens Workflows für Open-Source-Intelligence: passive Aufklärung, Entitätsauflösung und Quellenverifikation für afrikanische Märkte.",
+    siteName: "Open Source Intelligence Framework",
+    siteDescription: "Erkunden Sie Live-Beobachtungen aus offenen Quellen zu Flugzeugen, Schiffen, Satelliten, Kameras, Gefahren und Signalen. Ein Framework für Open-Source-Intelligence, als Hobbyprojekt von Andrew Aliela erstellt.",
     heroEyebrow: "Fähigkeiten im Überblick",
     heroTitle: "Open-Source-Intelligence, gemacht für den Einsatz",
-    summary: "Raven führt passive Sammlung, Entitätsauflösung und Quellenverifikation zu einem belastbaren OSINT-Workflow zusammen. Diese Seite erklärt, wie die Bausteine zusammenspielen; sie sammelt keine Daten und führt keine Ermittlungen durch.",
+    summary: "Dieses Framework bündelt offene Live-Beobachtungen auf einer Karte. Jede Ebene nennt ihre Quelle und ihren Status; beeinträchtigte, veraltete oder nicht verfügbare Daten werden nie als live ausgegeben.",
     featureTitle: "Was diese Seite abdeckt",
     featureIntro: "Sechs miteinander verbundene Fähigkeiten, die öffentliche Belege in klare, nachprüfbare Ergebnisse übersetzen.",
     noteTitle: "Nur dort nutzen, wo Sie dazu berechtigt sind",
@@ -320,11 +353,12 @@ export const dictionaries: Record<Locale, Dictionary> = {
       title: "OSINT-Globus",
       feedSummary: "Feeds live",
       layerPanelTitle: "Intelligenz-Ebenen",
-      layerGroups: { mobility: "Mobilität", infrastructure: "Infrastruktur", events: "Ereignisse", signals: "Signale" },
+      layerGroups: { aviation: "Luftfahrt", maritime: "Schifffahrt", space: "Weltraum", surveillance: "Überwachung", hazard: "Gefahren", threat: "Bedrohungen", network: "Netzwerk", netintel: "Netzwerk-Intel" },
       layerNames: {
         aviation: "Luftfahrt", maritime: "Schifffahrt", satellites: "Satelliten", cctv: "Öffentliche Kameras",
         seismic: "Erdbeben", seismicLive: "USGS-Erdbeben", fires: "Brände",
         cyber: "Cyber-Signale", news: "Nachrichtenereignisse", conflict: "Konfliktzonen", cables: "Unterseekabel",
+      weather: "Unwetter", netOutages: "Internet-Ausfälle", attackOrigins: "Angriffsursprung",
       },
       sourceLabels: {
         aviation: "Flugzeug-Transponder", maritime: "Schiffs-Transponder",
@@ -333,6 +367,13 @@ export const dictionaries: Record<Locale, Dictionary> = {
         fires: "Satelliten für thermische Anomalien", cyber: "Quellen für Bedrohungsnachrichten",
         news: "Öffentliche Nachrichtenfeeds", conflict: "Berichte über Konfliktereignisse",
         cables: "Lizenzierter Datensatz — nicht veröffentlicht",
+      weather: "NASA EONET Ereignisse", netOutages: "Cloudflare Radar Anmerkungen", attackOrigins: "Cloudflare Radar L3 Ursprünge",
+      },
+      subLayerNames: {
+        "sat-comms": "Starlink / Kommunikation", "sat-military": "Militär / Aufklärung",
+        "sat-navigation": "Navigation", "sat-earth": "Erdbeobachtung",
+        "sat-science": "Wissenschaft & Stationen", "sat-other": "Sonstige Objekte",
+        "cctv-feeds": "Veröffentlichte Feeds", "cctv-locations": "Katalogstandorte",
       },
       status: {
         live: "LIVE", degraded: "BEEINTRÄCHTIGT", stale: "VERALTET", unavailable: "NICHT VERFÜGBAR",
@@ -352,7 +393,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       noSelection: "Keine Entität ausgewählt",
       scanHint: "Die animierte Suche ist ein reiner Visuelleffekt – die Beobachtungen stammen aus den auf jeder Ebene genannten Quellen.",
       feedNoteTitle: "Über die Live-Feeds",
-      feedNoteBody: "Der Globus zeigt Beobachtungen, die aus Ravens eigenen Feed-Endpunkten in der für jede Ebene angegebenen Frequenz abgerufen werden. Jede Ebene nennt ihre Quelle und ihren Status. Als beeinträchtigt, veraltet, nicht verfügbar oder schlüsselpflichtig gemeldete Daten werden nie als live ausgegeben. Unterseekabelrouten sind lizenzbedingt ausgeschlossen und werden nicht veröffentlicht; Satellitenpositionen werden aus fortgepflanzten Bahnelementen abgeleitet.",
+      feedNoteBody: "Der Globus zeigt Beobachtungen, die aus den Feed-Endpunkten dieser Website in der für jede Ebene angegebenen Frequenz abgerufen werden. Jede Ebene nennt ihre Quelle und ihren Status. Als beeinträchtigt, veraltet, nicht verfügbar oder schlüsselpflichtig gemeldete Daten werden nie als live ausgegeben. Unterseekabelrouten sind lizenzbedingt ausgeschlossen und werden nicht veröffentlicht; Satellitenpositionen werden aus fortgepflanzten Bahnelementen abgeleitet.",
       attribution: "Live-Feed-Daten © der jeweiligen Anbieter · Karte © CARTO / OpenStreetMap-Mitwirkende · MapLibre GL JS (BSD-3)",
       mapUnavailable: "3D-Karte nicht verfügbar: WebGL konnte nicht starten. Das HUD bleibt im eingeschränkten Modus sichtbar; konfigurierte Ebenen stehen links.",
       loading: { status: "Basiskarte wird geladen · Feeds werden verbunden", ready: "Globus bereit", failed: "3D-Ansicht nicht verfügbar — eingeschränkter Modus" },
@@ -368,11 +409,11 @@ export const dictionaries: Record<Locale, Dictionary> = {
     ],
   },
   ja: {
-    siteName: "Raven OSINT",
-    siteDescription: "Raven のオープンソースインテリジェンスのワークフローを紹介します。アフリカ市場向けのパッシブ偵察、エンティティ解決、情報源の検証。",
+    siteName: "Open Source Intelligence Framework",
+    siteDescription: "航空機、船舶、衛星、カメラ、災害、信号に関するオープンなリアルタイム観測を探索できます。Andrew Aliela が趣味で制作したオープンソースインテリジェンスフレームワークです。",
     heroEyebrow: "能力紹介",
     heroTitle: "現場のために作られた、オープンソースインテリジェンス",
-    summary: "Raven は、受動的な収集、エンティティ解決、情報源の検証を、説明責任を果たせる一つの OSINT ワークフローにまとめます。このサイトは各要素のつながりを説明するもので、データ収集や調査は行いません。",
+    summary: "このフレームワークはオープンなリアルタイム観測を一つの地図にまとめます。各レイヤーは情報源と状態を表示し、劣化・古い・利用不可のデータがライブとして示されることはありません。",
     featureTitle: "このページで扱う範囲",
     featureIntro: "公開情報を、明確で検証可能な結果につなげる 6 つの連携した能力です。",
     noteTitle: "許可されている範囲でのみ使用してください",
@@ -382,11 +423,12 @@ export const dictionaries: Record<Locale, Dictionary> = {
       title: "OSINT グローブ",
       feedSummary: "稼働中のフィード",
       layerPanelTitle: "インテリジェンスレイヤー",
-      layerGroups: { mobility: "移動", infrastructure: "インフラ", events: "出来事", signals: "シグナル" },
+      layerGroups: { aviation: "航空", maritime: "海事", space: "宇宙", surveillance: "監視", hazard: "災害", threat: "脅威", network: "ネットワーク", netintel: "ネットワーク情報" },
       layerNames: {
         aviation: "航空", maritime: "船舶", satellites: "衛星", cctv: "公共カメラ",
         seismic: "地震", seismicLive: "USGS の地震", fires: "火災",
         cyber: "サイバーシグナル", news: "ニュース出来事", conflict: "紛争地域", cables: "海底ケーブル",
+      weather: "重大気象", netOutages: "インターネット障害", attackOrigins: "攻撃元",
       },
       sourceLabels: {
         aviation: "航空機トランスポンダ", maritime: "船舶トランスポンダ",
@@ -395,6 +437,13 @@ export const dictionaries: Record<Locale, Dictionary> = {
         fires: "熱異常観測衛星", cyber: "脅威インテリジェンス情報源",
         news: "公共ニュースフィード", conflict: "紛争事件レポート",
         cables: "ライセンス対象データ — 未公開",
+      weather: "NASA EONET イベント", netOutages: "Cloudflare Radar 注記", attackOrigins: "Cloudflare Radar L3 起源",
+      },
+      subLayerNames: {
+        "sat-comms": "Starlink／通信", "sat-military": "軍事・情報",
+        "sat-navigation": "航法", "sat-earth": "地球観測",
+        "sat-science": "科学・観測所", "sat-other": "その他",
+        "cctv-feeds": "公開フィード", "cctv-locations": "カタログ位置",
       },
       status: {
         live: "ライブ", degraded: "劣化", stale: "古いデータ", unavailable: "利用不可",
@@ -414,7 +463,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       noSelection: "エンティティは未選択",
       scanHint: "アニメーションは演出のみです。観測は各レイヤーに表示された情報源から取得されます。",
       feedNoteTitle: "ライブフィードについて",
-      feedNoteBody: "このグローブは、各レイヤーに示された間隔で Raven 自身のフィード用エンドポイントから取得した観測を表示します。各レイヤーは情報源と状態を報告します。劣化、古いデータ、利用不可、キーが必要と報告されたデータがライブとして示されることはありません。海底ケーブルの経路はライセンス上の理由で除外され、公開されていません。衛星の位置は伝播された軌道要素から算出されています。",
+      feedNoteBody: "このグローブは、各レイヤーに示された間隔でこのサイトのフィード用エンドポイントから取得した観測を表示します。各レイヤーは情報源と状態を報告します。劣化、古いデータ、利用不可、キーが必要と報告されたデータがライブとして示されることはありません。海底ケーブルの経路はライセンス上の理由で除外され、公開されていません。衛星の位置は伝播された軌道要素から算出されています。",
       attribution: "ライブフィードデータ © 各提供者 · 地図 © CARTO / OpenStreetMap 貢献者 · MapLibre GL JS (BSD-3)",
       mapUnavailable: "3D 地図を表示できません: WebGL が起動しませんでした。HUD は制限モードで表示され、設定済みレイヤーは左に残ります。",
       loading: { status: "地図を読み込み中 · フィードに接続中", ready: "グローブの準備ができました", failed: "3D 表示を利用できません — 制限モード" },
@@ -430,11 +479,11 @@ export const dictionaries: Record<Locale, Dictionary> = {
     ],
   },
   pt: {
-    siteName: "Raven OSINT",
-    siteDescription: "Conheça os fluxos de inteligência de fontes abertas da Raven: reconhecimento passivo, resolução de entidades e verificação de fontes para os mercados africanos.",
+    siteName: "Open Source Intelligence Framework",
+    siteDescription: "Explore observações abertas e em direto sobre aeronaves, navios, satélites, câmaras, riscos e sinais. Um framework de inteligência de fontes abertas criado como projeto pessoal por Andrew Aliela.",
     heroEyebrow: "Vitrine de capacidades",
     heroTitle: "Inteligência de fontes abertas, feita para o campo",
-    summary: "A Raven reúne a coleta passiva, a resolução de entidades e a verificação de fontes num único fluxo de trabalho OSINT defensável. Este site explica como as peças se encaixam; não coleta dados nem realiza investigações.",
+    summary: "Este framework reúne observações abertas e em direto num único mapa. Cada camada indica a sua fonte e o seu estado; os dados degradados, desatualizados ou indisponíveis nunca são apresentados como em direto.",
     featureTitle: "O que esta página cobre",
     featureIntro: "Seis capacidades ligadas que transformam evidências públicas em conclusões claras e passíveis de revisão.",
     noteTitle: "Use apenas onde tiver autorização",
@@ -444,11 +493,12 @@ export const dictionaries: Record<Locale, Dictionary> = {
       title: "Globo OSINT",
       feedSummary: "feeds em direto",
       layerPanelTitle: "Camadas de inteligência",
-      layerGroups: { mobility: "Mobilidade", infrastructure: "Infraestrutura", events: "Eventos", signals: "Sinais" },
+      layerGroups: { aviation: "Aviação", maritime: "Marítimo", space: "Espaço", surveillance: "Vigilância", hazard: "Riscos", threat: "Ameaças", network: "Rede", netintel: "Inteligência de rede" },
       layerNames: {
         aviation: "Aviação", maritime: "Marítimo", satellites: "Satélites", cctv: "Câmaras públicas",
         seismic: "Sismos", seismicLive: "Sismos da USGS", fires: "Incêndios",
         cyber: "Sinais cibernéticos", news: "Eventos noticiosos", conflict: "Zonas de conflito", cables: "Cabos submarinos",
+      weather: "Tempo severo", netOutages: "Interrupções da Internet", attackOrigins: "Origens de ataques",
       },
       sourceLabels: {
         aviation: "Transponders de aeronaves", maritime: "Transponders de embarcações",
@@ -457,6 +507,13 @@ export const dictionaries: Record<Locale, Dictionary> = {
         fires: "Satélites de anomalias térmicas", cyber: "Fontes de inteligência de ameaças",
         news: "Fontes públicas de notícias", conflict: "Relatórios de eventos de conflito",
         cables: "Conjunto de dados licenciado — não publicado",
+      weather: "Eventos NASA EONET", netOutages: "Anotações do Cloudflare Radar", attackOrigins: "Origens L3 do Cloudflare Radar",
+      },
+      subLayerNames: {
+        "sat-comms": "Starlink / comunicações", "sat-military": "Militar / inteligência",
+        "sat-navigation": "Navegação", "sat-earth": "Observação da Terra",
+        "sat-science": "Ciência e estações", "sat-other": "Outros objetos",
+        "cctv-feeds": "Feeds publicados", "cctv-locations": "Localizações do catálogo",
       },
       status: {
         live: "EM DIRETO", degraded: "DEGRADADO", stale: "DESATUALIZADO", unavailable: "INDISPONÍVEL",
@@ -476,7 +533,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       noSelection: "Nenhuma entidade selecionada",
       scanHint: "A varredura animada é apenas um efeito visual — as observações provêm das fontes indicadas em cada camada.",
       feedNoteTitle: "Sobre os feeds em direto",
-      feedNoteBody: "O globo apresenta observações obtidas dos endpoints da Raven à frequência indicada para cada camada. Cada camada informa a sua fonte e o seu estado. Os dados assinalados como degradados, desatualizados, indisponíveis ou que exigem chave nunca são apresentados como em direto. As rotas de cabos submarinos estão excluídas por licença e não são publicadas; as posições dos satélites são derivadas de elementos orbitais propagados.",
+      feedNoteBody: "O globo apresenta observações obtidas dos endpoints deste site à frequência indicada para cada camada. Cada camada informa a sua fonte e o seu estado. Os dados assinalados como degradados, desatualizados, indisponíveis ou que exigem chave nunca são apresentados como em direto. As rotas de cabos submarinos estão excluídas por licença e não são publicadas; as posições dos satélites são derivadas de elementos orbitais propagados.",
       attribution: "Dados dos feeds © os respetivos fornecedores · Mapa © CARTO / colaboradores do OpenStreetMap · MapLibre GL JS (BSD-3)",
       mapUnavailable: "Mapa 3D indisponível: o WebGL não pôde iniciar. O HUD permanece em modo limitado; as camadas configuradas continuam à esquerda.",
       loading: { status: "A carregar o mapa base · a ligar aos feeds", ready: "Globo pronto", failed: "Vista 3D indisponível — modo limitado" },

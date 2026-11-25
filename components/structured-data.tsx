@@ -10,10 +10,10 @@ export function StructuredData({ locale, path }: { locale: Locale; path: string 
     "@context": "https://schema.org",
     "@graph": [
       {
-        "@type": "Organization",
-        "@id": `${site.origin}#organization`,
-        name: "Raven Innovations",
-        url: site.origin,
+        "@type": "Person",
+        "@id": `${site.origin}#author`,
+        name: site.author.name,
+        url: site.author.url,
       },
       {
         "@type": "WebSite",
@@ -22,7 +22,7 @@ export function StructuredData({ locale, path }: { locale: Locale; path: string 
         name: d.siteName,
         description: d.siteDescription,
         inLanguage: locale,
-        publisher: { "@id": `${site.origin}#organization` },
+        publisher: { "@id": `${site.origin}#author` },
       },
       {
         "@type": "WebPage",

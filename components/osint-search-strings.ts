@@ -1,6 +1,6 @@
 import type { Locale } from "@/lib/i18n";
 
-/** Copy for the OSIRIS-style search surface, translated in all seven locales. */
+/** Copy for the place search surface, translated in all seven locales. */
 export type SearchStrings = {
   placeholder: string;
   empty: string;

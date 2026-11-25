@@ -22,7 +22,11 @@ export function seoMetadata(locale: Locale, path = "/"): Metadata {
     authors: [{ name: site.author.name, url: site.author.url }],
     alternates: { canonical: url, languages: alternateLanguages(path) },
     icons: {
-      icon: site.assets.favicon,
+      icon: [
+        site.assets.favicon,
+        { url: site.assets.icon192, sizes: "192x192", type: "image/png" },
+        { url: site.assets.icon512, sizes: "512x512", type: "image/png" },
+      ],
       apple: site.assets.appleTouchIcon,
     },
     openGraph: {

@@ -17,7 +17,7 @@ export const maxDuration = 20;
 const ENDPOINT = "https://nominatim.openstreetmap.org/search";
 const ATTRIBUTION = "© OpenStreetMap contributors";
 const USER_AGENT =
-  "Raven-OSINT-Website/1.0 (OSINT globe location search; +https://raven-innovations-ltd.com; contact: ops@raven-innovations-ltd.com)";
+  "OpenSourceIntelFramework/1.0 (+https://andrewaliela.com/osint; hobby project by Andrew Aliela)";
 const MAX_QUERY_LENGTH = 200;
 const RESULT_LIMIT = 6;
 const UPSTREAM_TIMEOUT_MS = 8_000;

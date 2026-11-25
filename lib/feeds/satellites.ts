@@ -29,7 +29,7 @@ const SOURCE = "CelesTrak / Dr T.S. Kelso (active TLE, SGP4) — optional LL2 la
  * High-level satellite categories. These are the exact `properties.category`
  * values the renderer expects; `noradId` stays in the feature id/detail so the
  * feed contract's allowed property keys are unchanged.
- * Keyword rules follow OSIRIS (MIT), src/app/api/satellites/route.ts:14-55, 293-318.
+ * Keyword rules follow an MIT reference, src/app/api/satellites/route.ts:14-55, 293-318.
  */
 export type SatelliteCategory = "starlink" | "military" | "navigation" | "earth_obs" | "science" | "other";
 export type CategoryCounts = Record<SatelliteCategory, number>;
@@ -42,7 +42,7 @@ const STATION_KEYWORDS = ["ISS", "TIANGONG", "HUBBLE", "JAMES WEBB"] as const;
 /** Classify from the real TLE name only; never from a guessed orbit or position. */
 export function classifySatellite(name: string): SatelliteCategory {
   const upper = name.toUpperCase();
-  // Debris is explicitly "other", matching OSIRIS's ordering.
+  // Debris is explicitly "other", matching the reference's ordering.
   if (upper.includes(" DEB") || upper.includes("DEBRIS") || upper.includes(" R/B")) return "other";
   if (MILITARY_KEYWORDS.some((keyword) => upper.includes(keyword))) return "military";
   if (upper.includes("STARLINK")) return "starlink";
@@ -89,7 +89,7 @@ async function tleFeatures(): Promise<{ features: FeedFeature[]; total: number; 
       timeoutMs: 30_000,
       maxBytes: 8 * 1024 * 1024,
       accept: "text/plain",
-      headers: { "User-Agent": "Raven-OSINT-Website/1.0 satellite-TLE-proxy (CelesTrak; Dr T.S. Kelso)" },
+      headers: { "User-Agent": "OpenSourceIntelFramework/1.0 TLE proxy (CelesTrak; Dr T.S. Kelso)" },
     });
     sets = parseTles(text);
     if (sets.length === 0) throw new Error("CelesTrak returned no parseable TLE sets");

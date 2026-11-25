@@ -27,10 +27,21 @@ export const LAYER_IDS = [
   "news",
   "conflict",
   "cables",
+  "weather",
+  "netOutages",
+  "attackOrigins",
 ] as const;
 
 export type LayerId = (typeof LAYER_IDS)[number];
-export type LayerGroup = "mobility" | "infrastructure" | "events" | "signals";
+export type LayerGroup =
+  | "aviation"
+  | "maritime"
+  | "space"
+  | "surveillance"
+  | "hazard"
+  | "threat"
+  | "network"
+  | "netintel";
 export type LayerKind = "point" | "line";
 
 /** Wire states returned by `GET /api/feeds/{id}`. `loading` is client-only. */
@@ -53,6 +64,9 @@ export type OsintProperties = {
   detail: string;
   /** Layer id for most feeds; satellite sources publish their own categories. */
   category?: string;
+  /** Published camera media, preserved only when the source supplies it. */
+  mediaUrl?: string;
+  mediaType?: string;
 };
 
 export type GeoFeature = Feature<Point | LineString, OsintProperties>;
@@ -70,20 +84,65 @@ export type LayerFeed = {
 
 /** Palette follows the dark operations HUD: cyan/gold on near-black. */
 export const LAYERS: LayerDefinition[] = [
-  { id: "aviation", group: "mobility", kind: "point", color: "#00E5FF", radius: 4.5 },
-  { id: "maritime", group: "mobility", kind: "point", color: "#448AFF", radius: 4.5 },
-  { id: "satellites", group: "mobility", kind: "point", color: "#B388FF", radius: 4.5 },
-  { id: "cables", group: "infrastructure", kind: "line", color: "#4DD0E1", radius: 2 },
-  { id: "cctv", group: "infrastructure", kind: "point", color: "#00E676", radius: 4 },
-  { id: "seismic", group: "events", kind: "point", color: "#FF9500", radius: 5 },
-  { id: "seismicLive", group: "events", kind: "point", color: "#FFB300", radius: 5 },
-  { id: "fires", group: "events", kind: "point", color: "#FF6D00", radius: 5 },
-  { id: "conflict", group: "events", kind: "point", color: "#FF3D3D", radius: 6 },
-  { id: "cyber", group: "signals", kind: "point", color: "#E040FB", radius: 4.5 },
-  { id: "news", group: "signals", kind: "point", color: "#D4AF37", radius: 4 },
+  { id: "aviation", group: "aviation", kind: "point", color: "#00E5FF", radius: 4.5 },
+  { id: "maritime", group: "maritime", kind: "point", color: "#448AFF", radius: 4.5 },
+  { id: "satellites", group: "space", kind: "point", color: "#B388FF", radius: 4.5 },
+  { id: "cctv", group: "surveillance", kind: "point", color: "#00E676", radius: 4 },
+  { id: "news", group: "surveillance", kind: "point", color: "#D4AF37", radius: 4 },
+  { id: "seismic", group: "hazard", kind: "point", color: "#FF9500", radius: 5 },
+  { id: "seismicLive", group: "hazard", kind: "point", color: "#FFB300", radius: 5 },
+  { id: "fires", group: "hazard", kind: "point", color: "#FF6D00", radius: 5 },
+  { id: "weather", group: "hazard", kind: "point", color: "#26C6DA", radius: 5 },
+  { id: "conflict", group: "threat", kind: "point", color: "#FF3D3D", radius: 6 },
+  { id: "cables", group: "threat", kind: "line", color: "#4DD0E1", radius: 2 },
+  { id: "cyber", group: "network", kind: "point", color: "#E040FB", radius: 4.5 },
+  { id: "netOutages", group: "netintel", kind: "point", color: "#FF8A65", radius: 4.5 },
+  { id: "attackOrigins", group: "netintel", kind: "point", color: "#F06292", radius: 4.5 },
 ];
 
-export const LAYER_GROUPS: LayerGroup[] = ["mobility", "infrastructure", "events", "signals"];
+export const LAYER_GROUPS: LayerGroup[] = [
+  "aviation", "maritime", "space", "surveillance", "hazard", "threat", "network", "netintel",
+];
+
+/**
+ * Sub-layers narrow a parent feed to real data the source actually publishes.
+ * Satellite categories come from the TLE name; camera sub-layers separate a
+ * catalogue location from a camera with a published media URL. Nothing here
+ * invents a new data source or a new observation.
+ */
+export type SubLayer = {
+  id: string;
+  parent: LayerId;
+  /** Features whose `category` is one of these are shown. */
+  categories?: string[];
+  /** For CCTV: `feed` needs a published media URL, `location` does not. */
+  media?: "feed" | "location";
+};
+
+export const SUB_LAYERS: Record<LayerId, SubLayer[]> = {
+  satellites: [
+    { id: "sat-comms", parent: "satellites", categories: ["starlink"] },
+    { id: "sat-military", parent: "satellites", categories: ["military"] },
+    { id: "sat-navigation", parent: "satellites", categories: ["navigation"] },
+    { id: "sat-earth", parent: "satellites", categories: ["earth_obs"] },
+    { id: "sat-science", parent: "satellites", categories: ["science"] },
+    { id: "sat-other", parent: "satellites", categories: ["other"] },
+  ],
+  cctv: [
+    { id: "cctv-feeds", parent: "cctv", media: "feed" },
+    { id: "cctv-locations", parent: "cctv", media: "location" },
+  ],
+  aviation: [], maritime: [], news: [], seismic: [], seismicLive: [], fires: [],
+  weather: [], conflict: [], cables: [], cyber: [], netOutages: [], attackOrigins: [],
+};
+
+export function subLayerMatches(sub: SubLayer, feature: { properties?: { category?: string; mediaUrl?: string } }): boolean {
+  const props = feature.properties ?? {};
+  if (sub.categories) return sub.categories.includes(String(props.category ?? ""));
+  if (sub.media === "feed") return typeof props.mediaUrl === "string" && props.mediaUrl.length > 0;
+  if (sub.media === "location") return !(typeof props.mediaUrl === "string" && props.mediaUrl.length > 0);
+  return true;
+}
 
 /**
  * Per-layer refresh cadence. Fast-moving transport and seismic feeds are
@@ -103,13 +162,16 @@ export const FEED_INTERVAL_MS: Record<LayerId, number> = {
   news: 600_000,
   conflict: 900_000,
   cables: 900_000,
+  weather: 600_000,
+  netOutages: 300_000,
+  attackOrigins: 300_000,
 };
 
 /** Per-request deadline. An aborted request keeps the last good response. */
 /** Server feed proxies can take >8s on a cold cache (CelesTrak, FIRMS, GDELT). */
 export const FEED_TIMEOUT_MS = 25_000;
 
-/** Sources Raven cannot licence or redistribute. Never rendered as live data. */
+/** Sources that cannot be licensed or redistributed. Never rendered as live data. */
 export const LICENSING_EXCLUDED: ReadonlySet<LayerId> = new Set<LayerId>(["cables"]);
 
 /** Layers counted by the aggregate status chip (licensing exclusions are expected). */
@@ -196,7 +258,15 @@ export function normalizeFeed(layerId: LayerId, data: unknown): LayerFeed {
       type: "Feature",
       id,
       geometry: geometry as unknown as Point | LineString,
-      properties: { id, name, detail, category },
+      properties: {
+        id, name, detail, category,
+        ...(typeof props.mediaUrl === "string" && props.mediaUrl.length <= 2048
+          ? { mediaUrl: props.mediaUrl }
+          : {}),
+        ...(props.mediaType === "image" || props.mediaType === "mjpeg" || props.mediaType === "hls"
+          ? { mediaType: props.mediaType }
+          : {}),
+      },
     });
   }
 
@@ -212,8 +282,8 @@ export function normalizeFeed(layerId: LayerId, data: unknown): LayerFeed {
 
 /**
  * Day/night terminator as a closed polygon. Adapted from OSIRIS
- * (https://github.com/simplifaisoul/osiris), MIT licensed; the original
- * `computeSolarTerminator` is in src/components/OsirisMap.tsx. The polygon is
+ * (MIT-licensed reference code; the original
+ * `computeSolarTerminator` is in the reference implementation. The polygon is
  * a coarse geometric approximation for visual context, not a solar ephemeris.
  */
 export function solarTerminator(date: Date): [number, number][] {

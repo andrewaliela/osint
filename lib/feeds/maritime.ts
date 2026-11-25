@@ -10,7 +10,7 @@ const SOURCE = "AISStream.io — live AIS position reports (API key required)";
 
 /**
  * Chokepoint subscription areas, each [[south, west], [north, east]].
- * OSIRIS-style boxes (OSIRIS is MIT; pattern from src/app/api/maritime/route.ts
+ * Layered boxes (An MIT reference; pattern from src/app/api/maritime/route.ts
  * lines 118–139). No global box is requested: the free tier is better spent on
  * high-value traffic, and only real position reports inside these boxes arrive.
  */

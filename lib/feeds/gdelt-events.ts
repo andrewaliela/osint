@@ -48,11 +48,29 @@ export async function latestGdeltEvents(): Promise<GdeltExport & { state: FeedSt
     }
     if (!filename) throw new Error("GDELT manifest contained no export CSV ZIP entry");
 
-    const zip = await fetchBytes(`https://data.gdeltproject.org/gdeltv2/${filename}`, {
-      timeoutMs: 45_000,
-      maxBytes: 48 * 1024 * 1024,
-      accept: "application/zip",
-    });
+    let zip: Uint8Array;
+    try {
+      zip = await fetchBytes(`https://data.gdeltproject.org/gdeltv2/${filename}`, {
+        timeoutMs: 45_000,
+        maxBytes: 48 * 1024 * 1024,
+        accept: "application/zip",
+      });
+    } catch {
+      // GDELT rotates the 15-minute export while a manifest is in flight and
+      // the advertised URL can 404. lastupdate2.txt names the previous file.
+      const fallback = await fetchText("https://data.gdeltproject.org/gdeltv2/lastupdate2.txt", {
+        timeoutMs: 25_000,
+        maxBytes: 64 * 1024,
+      });
+      const previous = fallback.match(/(\d{14}\.export\.CSV\.zip)/)?.[1];
+      if (!previous || previous === filename) throw new Error("GDELT export URL was not available");
+      zip = await fetchBytes(`https://data.gdeltproject.org/gdeltv2/${previous}`, {
+        timeoutMs: 45_000,
+        maxBytes: 48 * 1024 * 1024,
+        accept: "application/zip",
+      });
+      filename = previous;
+    }
     const unzipped = unzipSync(zip);
     const entry = Object.keys(unzipped)[0];
     if (!entry) throw new Error("GDELT export ZIP was empty");

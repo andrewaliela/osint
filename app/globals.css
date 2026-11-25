@@ -92,8 +92,8 @@ body {
 .osint-popup-content .hud-chip { margin-top: 8px; }
 
 /* ---------------------------------------------------------------------------
-   Boot overlay. The Eye of Horus mark is adapted from OSIRIS (MIT); see
-   public/eye-of-horus.svg and docs/third-party-libraries.md. The overlay is
+   Boot overlay styling; see
+   docs/third-party-libraries.md. The overlay is
    removed by OsintGlobe after MapLibre paints a frame (or after a hard
    deadline), so it can never become a permanent screen.
 --------------------------------------------------------------------------- */
@@ -148,7 +148,8 @@ body {
   background: linear-gradient(180deg, transparent, rgba(0, 229, 255, 0.22), transparent);
   animation: osint-scan 2.2s ease-in-out infinite;
 }
-.osint-loader__brand { margin-top: 0.6rem; font-size: 10px; letter-spacing: 0.4em; color: #d4af37; }
+.osint-loader__brand { margin-top: 0.6rem; font-size: 10px; letter-spacing: 0.28em; color: #d4af37; text-align: center; }
+.osint-loader__byline { font-size: 9px; letter-spacing: 0.14em; color: #7dd3fc; text-align: center; }
 .osint-loader__title { font-size: 1.05rem; font-weight: 600; letter-spacing: 0.04em; color: #f8fafc; }
 .osint-loader__track { width: min(64vw, 260px); height: 2px; overflow: hidden; background: rgba(255, 255, 255, 0.12); }
 .osint-loader__bar {
@@ -233,30 +234,63 @@ body {
   background: #000;
 }
 
-/* OSIRIS-style subtle universe backdrop. Pure CSS, non-interactive, behind the globe. */
+/* Subtle animated universe backdrop: distant stars, a faint galactic band and
+   slow nebula drift. Pure CSS, non-interactive, behind every map layer. */
 .osint-starfield {
   position: absolute;
-  inset: -10%;
+  inset: -12%;
   z-index: 0;
   pointer-events: none;
-  opacity: 0.55;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 42% 30% at 76% 6%, rgba(126, 152, 255, 0.17), transparent 72%),
+    radial-gradient(ellipse 36% 28% at 16% 80%, rgba(78, 116, 224, 0.14), transparent 74%),
+    radial-gradient(ellipse 22% 18% at 7% 33%, rgba(180, 132, 255, 0.08), transparent 76%),
+    linear-gradient(112deg, transparent 32%, rgba(150, 180, 255, 0.04) 44%, rgba(214, 228, 255, 0.08) 50%, rgba(150, 180, 255, 0.04) 56%, transparent 68%);
+}
+.osint-starfield::before,
+.osint-starfield::after {
+  content: "";
+  position: absolute;
+  inset: -6%;
+  pointer-events: none;
+}
+.osint-starfield::before {
   background-image:
-    radial-gradient(1px 1px at 12% 22%, rgba(255, 255, 255, 0.75) 50%, transparent 60%),
-    radial-gradient(1px 1px at 72% 14%, rgba(0, 229, 255, 0.6) 50%, transparent 60%),
-    radial-gradient(1px 1px at 38% 74%, rgba(255, 255, 255, 0.5) 50%, transparent 60%),
-    radial-gradient(1px 1px at 88% 62%, rgba(212, 175, 55, 0.55) 50%, transparent 60%),
-    radial-gradient(2px 2px at 58% 38%, rgba(255, 255, 255, 0.35) 50%, transparent 60%);
-  background-size: 340px 300px, 520px 420px, 280px 380px, 620px 540px, 760px 680px;
-  animation: osint-star-drift 90s linear infinite alternate;
+    radial-gradient(1px 1px at 12% 22%, rgba(255, 255, 255, 0.72) 50%, transparent 60%),
+    radial-gradient(1px 1px at 72% 14%, rgba(160, 210, 255, 0.62) 50%, transparent 60%),
+    radial-gradient(1px 1px at 38% 74%, rgba(255, 255, 255, 0.52) 50%, transparent 60%),
+    radial-gradient(1px 1px at 88% 62%, rgba(212, 225, 255, 0.5) 50%, transparent 60%),
+    radial-gradient(1px 1px at 54% 42%, rgba(255, 255, 255, 0.4) 50%, transparent 60%),
+    radial-gradient(1px 1px at 27% 91%, rgba(190, 205, 255, 0.45) 50%, transparent 60%);
+  background-size: 340px 300px, 520px 420px, 280px 380px, 620px 540px, 760px 680px, 430px 510px;
+  animation: osint-star-drift 140s linear infinite alternate, osint-star-twinkle 9s ease-in-out infinite alternate;
+}
+.osint-starfield::after {
+  background-image:
+    radial-gradient(2px 2px at 18% 38%, rgba(220, 235, 255, 0.5) 50%, transparent 62%),
+    radial-gradient(2px 2px at 82% 72%, rgba(180, 200, 255, 0.42) 50%, transparent 62%),
+    radial-gradient(1.5px 1.5px at 63% 19%, rgba(255, 255, 255, 0.42) 50%, transparent 62%),
+    radial-gradient(1.5px 1.5px at 44% 86%, rgba(200, 220, 255, 0.38) 50%, transparent 62%);
+  background-size: 870px 760px, 1120px 940px, 690px 810px, 980px 720px;
+  animation: osint-star-drift-deep 190s linear infinite alternate, osint-star-twinkle 13s ease-in-out infinite alternate-reverse;
 }
 @keyframes osint-star-drift {
   from { transform: translate3d(0, 0, 0); }
-  to { transform: translate3d(-2%, 1.5%, 0); }
+  to { transform: translate3d(-2.5%, 1.5%, 0); }
+}
+@keyframes osint-star-drift-deep {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to { transform: translate3d(1.8%, -1.2%, 0) scale(1.04); }
+}
+@keyframes osint-star-twinkle {
+  from { opacity: 0.55; }
+  to { opacity: 0.95; }
 }
 
 /* Bottom intel stream: real feed summaries, steady left-to-right motion. */
 .osint-ticker-track {
-  animation: osint-ticker-scroll 75s linear infinite;
+  animation: osint-ticker-scroll 240s linear infinite;
 }
 .osint-ticker:hover .osint-ticker-track,
 .osint-ticker:focus-within .osint-ticker-track {
@@ -270,5 +304,6 @@ body {
 .maplibregl-ctrl-bottom-right { bottom: 28px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .osint-starfield, .osint-ticker-track { animation: none; }
+  .osint-starfield, .osint-starfield::before, .osint-starfield::after,
+  .osint-ticker-track { animation: none; }
 }

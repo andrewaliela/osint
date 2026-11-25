@@ -35,7 +35,7 @@ const ALLOWED_HOSTS = new Set([
 const ALLOWED_HOST_PATTERNS = [/^[a-z0-9][a-z0-9-]{0,60}\.api\.radio-browser\.info$/];
 
 const USER_AGENT =
-  "Raven-OSINT-Website/1.0 (+https://raven-innovations-ltd.com; public OSINT feed proxy; contact: ops@raven-innovations-ltd.com)";
+  "OpenSourceIntelFramework/1.0 (+https://andrewaliela.com/osint; hobby project by Andrew Aliela)";
 
 export type SafeFetchOptions = {
   timeoutMs?: number;

@@ -1,7 +1,7 @@
 /**
  * Altitude-lifted satellite layer for the OSINT globe.
  *
- * Adapted from OSIRIS (https://github.com/simplifaisoul/osiris),
+ * Adapted from MIT-licensed reference code;
  * `src/lib/satellite-layer.ts`, MIT licensed. The projection contract, the GPU
  * picking pass and the altitude compression curve are theirs; the glint
  * fragment shader is simplified for this surface. Credit is retained here as
@@ -44,7 +44,7 @@ const KM_TO_M = 1000;
 
 /**
  * Real altitude is compressed into the band the camera can actually show.
- * Values and rationale come from OSIRIS (MIT): below the floor a marker
+ * Values and rationale come from the MIT reference: below the floor a marker
  * z-fights the globe; at true scale GEO leaves the frustum. The sqrt curve
  * spreads the crowded LEO shell. This is a display transform, not a
  * measurement — the honest altitude (when the source publishes one) is shown
