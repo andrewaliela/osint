@@ -98,7 +98,12 @@ async function tleFeatures(): Promise<{ features: FeedFeature[]; total: number; 
       const pv = propagate(satrec, now, { communityDecayCheckEnabled: true });
       if (!pv) continue;
       const geo = eciToGeodetic(pv.position, gmst);
-      if (!validLngLat(geo.longitude, geo.latitude)) continue;
+      // satellite.js returns geodetic longitude/latitude in RADIANS. GeoJSON
+      // requires degrees — without this conversion every satellite collapses
+      // near (0, 0) and appears detached from the globe.
+      const lng = (geo.longitude * 180) / Math.PI;
+      const lat = (geo.latitude * 180) / Math.PI;
+      if (!validLngLat(lng, lat)) continue;
       // NORAD id comes from TLE line 2 columns 3-7 (real catalogue data).
       const noradId = set.line2.slice(2, 7).trim() || `idx-${features.length}`;
       const category = classifySatellite(set.name);
@@ -108,8 +113,8 @@ async function tleFeatures(): Promise<{ features: FeedFeature[]; total: number; 
           `sat-${noradId}`,
           set.name || `NORAD ${noradId}`,
           `CelesTrak TLE · NORAD ${noradId} · ${category} · SGP4 sub-satellite point at ${now.toISOString().slice(11, 19)}Z · real propagation, not a track history`,
-          geo.longitude,
-          geo.latitude,
+          lng,
+          lat,
           category,
         ),
       );

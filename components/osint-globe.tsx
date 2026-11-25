@@ -23,9 +23,10 @@ import type { GlobeDictionary } from "@/lib/dictionaries";
 import type { Locale } from "@/lib/i18n";
 import {
   Activity, Cable, Camera as CameraIcon, Crosshair, Flame, Grid3X3,
-  Newspaper, Plane, Satellite as SatelliteIcon, ShieldAlert, Ship,
+  Newspaper, Plane, Satellite as SatelliteIcon, Search as SearchIcon, ShieldAlert, Ship,
   type LucideIcon,
 } from "lucide-react";
+import { searchStrings, type SearchStrings } from "./osint-search-strings";
 import { LoadingOverlay, type LoaderState } from "./loading-overlay";
 import { CameraViewer, type CameraTarget, type MediaType } from "./camera-viewer";
 import { globeUi } from "./osint-ui-strings";
@@ -95,6 +96,7 @@ type Entity = {
 };
 
 type FeedEntry = { time: string; text: string };
+type SearchResult = { id: string; name: string; detail: string; lat: number; lng: number; category: string };
 
 type ViewPreset = "africa" | "middleEast" | "europe" | "global";
 
@@ -280,6 +282,15 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   // reports a hydration mismatch (#418).
   const [zulu, setZulu] = useState("");
   const [feed, setFeed] = useState<FeedEntry[]>([]);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchBusy, setSearchBusy] = useState(false);
+  const [searchFailed, setSearchFailed] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const lastInteractionRef = useRef(0);
+  const autoRotatingRef = useRef(false);
+  const search: SearchStrings = searchStrings[locale] ?? searchStrings.en;
 
   useEffect(() => {
     dictionaryRef.current = globe;
@@ -981,6 +992,83 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     } as never);
   }, [ready, selected]);
 
+  // OSIRIS-style search: coordinate pairs parse locally; place names use the
+  // keyless /api/geocode proxy. Never fabricate a result.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const typing = target?.tagName === "INPUT" || target?.tagName === "TEXTAREA";
+      if ((event.key === "/" && !typing) || ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k")) {
+        event.preventDefault();
+        setSearchOpen(true);
+        window.setTimeout(() => searchInputRef.current?.focus(), 0);
+      } else if (event.key === "Escape") {
+        setSearchOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  useEffect(() => {
+    const query = searchQuery.trim();
+    if (!query) return;
+    // Coordinate pairs are handled synchronously in the input handler.
+    if (/^\s*-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?\s*$/.test(query)) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      if (controller.signal.aborted) return;
+      setSearchBusy(true);
+      try {
+        const response = await fetch(`/api/geocode?q=${encodeURIComponent(query)}`, { signal: controller.signal });
+        const data = await response.json();
+        setSearchResults(Array.isArray(data?.results) ? data.results : []);
+        setSearchFailed(Boolean(data?.error));
+      } catch {
+        if (!controller.signal.aborted) {
+          setSearchResults([]);
+          setSearchFailed(true);
+        }
+      } finally {
+        if (!controller.signal.aborted) setSearchBusy(false);
+      }
+    }, 300);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [searchQuery, search]);
+
+  function flyToResult(result: SearchResult) {
+    queueMicrotask(() => { lastInteractionRef.current = Date.now(); });
+    mapRef.current?.flyTo({ center: [result.lng, result.lat], zoom: 6.5, duration: 1800, essential: true });
+    setSearchOpen(false);
+    setSearchQuery("");
+    setSearchResults([]);
+    pushFeed(`${result.name} · ${result.lat.toFixed(3)}, ${result.lng.toFixed(3)}`);
+  }
+
+  // Very slow idle rotation. Any user interaction pauses it for 20s. rotateTo
+  // is performed with duration 0 and guarded so it cannot retrigger the pause.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    const events = ["dragstart", "zoomstart", "rotatestart", "mousedown", "touchstart", "wheel"];
+    const note = () => { if (!autoRotatingRef.current) lastInteractionRef.current = Date.now(); };
+    events.forEach((name) => map.on(name as Parameters<typeof map.on>[0], note));
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    const timer = window.setInterval(() => {
+      if (reduce || !mapRef.current || Date.now() - lastInteractionRef.current < 20_000) return;
+      autoRotatingRef.current = true;
+      mapRef.current.rotateTo((mapRef.current.getBearing() + 0.12) % 360, { duration: 0 });
+      autoRotatingRef.current = false;
+    }, 400);
+    return () => {
+      events.forEach((name) => map.off(name as Parameters<typeof map.off>[0], note));
+      window.clearInterval(timer);
+    };
+  }, [ready]);
+
   function toggleLayer(id: LayerId) {
     setActiveLayers((previous) => ({ ...previous, [id]: !previous[id] }));
     pushFeed(`${dictionaryRef.current.layerNames[id]} · #${counts[id]}`);
@@ -1089,6 +1177,8 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       data-satellite-points={satellitePoints}
       data-view={viewPreset}
     >
+      {/* Subtle universe backdrop: pure CSS, behind the map, never clickable. */}
+      <div className="osint-starfield" aria-hidden="true" />
       {/* Inline sizing is deliberate: maplibre-gl.css adds `.maplibregl-map`
           with `position: relative`, which otherwise overrides Tailwind's
           `.absolute` and collapses this container to height 0. */}
@@ -1167,6 +1257,68 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         >
           <Grid3X3 size={12} aria-hidden="true" />
         </button>
+      </div>
+
+      {/* OSIRIS-style place search. Results are real geocoder/coordinate data. */}
+      <div className="osint-search glass-panel pointer-events-auto absolute left-1/2 top-[6.5rem] z-30 w-[min(90vw,32rem)] -translate-x-1/2 sm:top-[7.5rem]" data-testid="osint-search">
+        <div className="flex items-center gap-2 px-3 py-2">
+          <SearchIcon size={14} className="shrink-0 text-cyan-300" aria-hidden="true" />
+          <input
+            ref={searchInputRef}
+            type="text"
+            value={searchQuery}
+            onChange={(event) => {
+              const value = event.target.value;
+              setSearchQuery(value);
+              setSearchOpen(true);
+              const pair = value.trim().match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
+              if (pair) {
+                setSearchResults([{
+                  id: `coords:${pair[1]},${pair[2]}`,
+                  name: `${search.coordinates} ${pair[1]}, ${pair[2]}`,
+                  detail: search.coordinates,
+                  lat: Number(pair[1]),
+                  lng: Number(pair[2]),
+                  category: "coordinates",
+                }]);
+                setSearchBusy(false);
+                setSearchFailed(false);
+              } else if (!value.trim()) {
+                setSearchResults([]); setSearchFailed(false); setSearchBusy(false);
+              }
+              queueMicrotask(() => { lastInteractionRef.current = Date.now(); });
+            }}
+            onFocus={() => setSearchOpen(true)}
+            placeholder={search.placeholder}
+            aria-label={search.placeholder}
+            className="hud-mono min-w-0 flex-1 bg-transparent text-[11px] text-white outline-none placeholder:text-slate-500"
+          />
+          <span className="hud-mono hidden shrink-0 text-[9px] text-slate-500 sm:inline">{search.shortcut}</span>
+          {searchQuery ? (
+            <button type="button" aria-label={d.close} onClick={() => { setSearchQuery(""); setSearchResults([]); }} className="px-1 text-xs text-slate-400 hover:text-white">✕</button>
+          ) : null}
+        </div>
+        {searchOpen && searchQuery.trim() ? (
+          <div className="border-t border-white/10 px-3 py-2" data-testid="osint-search-results">
+            {searchBusy ? <p className="hud-mono text-[10px] text-slate-400">{search.placeholder}…</p> : null}
+            {searchFailed ? <p className="text-[10px] text-amber-300">{search.failed}</p> : null}
+            {!searchBusy && !searchFailed && searchResults.length === 0 ? <p className="text-[10px] text-slate-400">{search.empty}</p> : null}
+            <ul className="osint-layer-scroll max-h-56 space-y-1 overflow-y-auto">
+              {searchResults.map((result) => (
+                <li key={result.id}>
+                  <button type="button" onClick={() => flyToResult(result)} className="flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-left hover:bg-white/5">
+                    <span className="min-w-0">
+                      <span className="block truncate text-[11px] text-white">{result.name}</span>
+                      <span className="block truncate text-[9px] text-slate-400">{result.detail}</span>
+                    </span>
+                    <span className="hud-mono shrink-0 text-[9px] text-cyan-300">{result.category}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <p className="hud-mono mt-1 text-[8px] text-slate-500">{search.attribution}</p>
+          </div>
+        ) : null}
       </div>
 
       {/* Desktop left rail: bounded between the status bar and the map edge. */}
@@ -1256,6 +1408,25 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
           onClose={() => setCameraTarget(null)}
         />
       ) : null}
+
+      {/* Live intel ticker: real feed summaries, right-to-left motion, pauses on hover. */}
+      <div className="osint-ticker pointer-events-auto absolute bottom-0 left-0 right-0 z-10 h-7 overflow-hidden border-t border-white/10 bg-[#04040A]/80" data-testid="osint-ticker" aria-label={d.feedTitle}>
+        <div className="osint-ticker-track hud-mono flex h-full w-max items-center whitespace-nowrap text-[9px] text-slate-400">
+          {[0, 1].map((copy) => (
+            <span key={copy} className="flex shrink-0 items-center">
+              {LAYERS.filter((layer) => feeds[layer.id].state === "live" || feeds[layer.id].state === "degraded").map((layer) => (
+                <span key={`${copy}-${layer.id}`} className="mx-4 flex items-center gap-2">
+                  <span style={{ color: layer.color }}>◆</span>
+                  <span className="text-slate-300">{d.layerNames[layer.id]}</span>
+                  <span>{counts[layer.id]} {d.entities}</span>
+                  <span className="text-slate-600">•</span>
+                  <span className="truncate text-slate-500">{feedDetail(d, layer.id, feeds[layer.id]).slice(0, 110)}</span>
+                </span>
+              ))}
+            </span>
+          ))}
+        </div>
+      </div>
 
       <LoadingOverlay state={loaderState} title={d.title} strings={d.loading} />
     </div>
