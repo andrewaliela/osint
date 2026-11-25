@@ -1650,9 +1650,6 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         aria-hidden="true"
       />
 
-      {/* Atmospheric limb and depth vignette: above the basemap, below the HUD. */}
-      <div className="osint-limb" aria-hidden="true" />
-
       {mapUnavailable ? (
         <div className="absolute left-1/2 top-1/2 z-20 w-[min(88vw,28rem)] -translate-x-1/2 -translate-y-1/2 p-5" data-testid="osint-degraded">
           <div className="glass-panel p-5">
