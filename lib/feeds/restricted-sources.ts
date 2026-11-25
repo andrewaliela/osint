@@ -30,12 +30,19 @@ export async function openskyFeed(): Promise<FeedPayload> {
     let lastError: string | undefined;
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        const tokenResponse = await fetch("https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token", {
-          method: "POST",
-          headers: { "Content-Type": "application/x-www-form-urlencoded" },
-          body: new URLSearchParams({ grant_type: "client_credentials", client_id: clientId, client_secret: clientSecret }).toString(),
-          signal: AbortSignal.timeout(25_000),
-        });
+        const url = "https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token";
+        const body = new URLSearchParams({ grant_type: "client_credentials" }).toString();
+        const headers = {
+          "Content-Type": "application/x-www-form-urlencoded",
+          "User-Agent": "OpenSourceIntelFramework/1.0 (+https://andrewaliela.com/osint)",
+          ...(attempt === 0
+            ? {}
+            : { Authorization: `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString("base64")}` }),
+        };
+        const payload = attempt === 0
+          ? new URLSearchParams({ grant_type: "client_credentials", client_id: clientId, client_secret: clientSecret }).toString()
+          : body;
+        const tokenResponse = await fetch(url, { method: "POST", headers, body: payload, signal: AbortSignal.timeout(25_000) });
         if (!tokenResponse.ok) throw new Error(`auth status ${tokenResponse.status}`);
         const parsed = (await tokenResponse.json()) as { access_token?: string };
         if (!parsed.access_token) throw new Error("token response invalid");
@@ -137,4 +144,61 @@ export async function openMeteoFeed(): Promise<FeedPayload> {
     };
   });
   return payloadFrom("openMeteo", { ...value, state: "live" });
+}
+
+type Urlhaus = {
+  urls?: Array<{ url?: string; host?: string; ip?: string; threat?: string; date_added?: string }>;
+};
+
+/** Live malicious-URL IOCs. IPs are geolocated with the keyless ipapi.co
+ *  service, paced at ~1 req/s; sources without a locatable IP are skipped. */
+export async function malwareFeed(): Promise<FeedPayload> {
+  const key = process.env.ABUSECH_AUTH_KEY;
+  if (!key) {
+    return {
+      id: "malware", state: "key_missing",
+      source: "abuse.ch URLhaus (Auth-Key required)",
+      fetchedAt: new Date().toISOString(),
+      reason: "ABUSECH_AUTH_KEY is not configured. No IOCs are simulated.",
+      features: collection([]),
+    };
+  }
+  const value = await getCached("malware:urlhaus", 30 * 60_000, async () => {
+    const data = await fetchJson<Urlhaus>("https://urlhaus-api.abuse.ch/v1/urls/recent/limit/100/", {
+      timeoutMs: 30_000, maxBytes: 8 * 1024 * 1024, headers: { "Auth-Key": key },
+    });
+    const rows = data.urls ?? [];
+    const ips = [...new Set(rows.map((row) => String(row.ip ?? "")).filter((ip) => /^\d{1,3}(\.\d{1,3}){3}$/.test(ip)))].slice(0, 30);
+    const geo = new Map<string, { lat: number; lng: number; country?: string }>();
+    for (const ip of ips) {
+      try {
+        const response = await fetchJson<{ latitude?: number; longitude?: number; country_name?: string; error?: boolean }>(
+          `https://ipapi.co/${ip}/json/`, { timeoutMs: 12_000, maxBytes: 64 * 1024 },
+        );
+        if (!response.error && typeof response.latitude === "number" && typeof response.longitude === "number") {
+          geo.set(ip, { lat: response.latitude, lng: response.longitude, country: response.country_name });
+        }
+      } catch { /* one failed geolocation never blocks the rest */ }
+      await new Promise((resolve) => setTimeout(resolve, 1100));
+    }
+    const features: FeedFeature[] = [];
+    for (const [index, row] of rows.entries()) {
+      const ip = String(row.ip ?? "");
+      const point = geo.get(ip);
+      if (!point) continue;
+      features.push(pointFeature(
+        `urlhaus-${index}`,
+        String(row.host ?? row.url ?? `IOC ${index}`).slice(0, 120),
+        `abuse.ch URLhaus live malicious URL · threat ${String(row.threat ?? "n/a")} · IP ${ip} · ${point.country ?? "country n/a"} · CC0/research terms`,
+        point.lng, point.lat, "malware-ioc",
+      ));
+    }
+    if (!features.length) throw new Error("URLhaus returned no geolocatable IOCs");
+    return {
+      features: collection(features),
+      source: "abuse.ch URLhaus live IOCs (Auth-Key) + ipapi.co geolocation",
+      fetchedAt: new Date().toISOString(),
+    };
+  });
+  return payloadFrom("malware", { ...value, state: "live", reason: "IP coordinates resolved at request time; locations are approximate." });
 }

@@ -202,6 +202,7 @@ const LAYER_ICONS: Record<LayerId, LucideIcon> = {
   openMeteo: CloudLightning,
   nuclear: Building2,
   osmPois: MapPin,
+  malware: ShieldAlert,
 };
 
 /** Distinct glyphs per sub-layer so a school of data is never confused with another. */
@@ -288,7 +289,7 @@ type SatTrack = { lng: number; lat: number; altKm: number; at: number };
 
 const DEFAULT_ON: LayerId[] = [
   "aviation", "traffic", "satellites", "cctv", "openMeteo", "weather",
-  "nuclear", "feodo", "cyber",
+  "nuclear", "feodo", "cyber", "malware",
 ];
 const DEFAULT_ACTIVE = Object.fromEntries(
   LAYER_IDS.map((id) => [id, DEFAULT_ON.includes(id)]),
@@ -386,6 +387,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
 
   const [ready, setReady] = useState(false);
   const [mapFrameReady, setMapFrameReady] = useState(false);
+  const [mapPaintReady, setMapPaintReady] = useState(false);
   const [loaderState, setLoaderState] = useState<LoaderState>("loading");
   const [panelOpen, setPanelOpen] = useState(false);
   const [railCollapsed, setRailCollapsed] = useState(true);
@@ -437,7 +439,6 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const lastInteractionRef = useRef(0);
   const autoRotatingRef = useRef(false);
-  const pitchDirRef = useRef(1);
   const search: SearchStrings = searchStrings[locale] ?? searchStrings.en;
 
   useEffect(() => {
@@ -1062,8 +1063,10 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         if (cancelled) return;
         try {
           map.resize();
+          map.easeTo({ padding: { top: 130, bottom: 40, left: 0, right: 0 }, duration: 0 });
           installLayers(map);
           applyImagery(map, imageryRef.current);
+          setMapPaintReady(true);
           applyTerrain(map, terrainRef.current);
           applyVisibility(map, activeRef.current);
           for (const id of LAYER_IDS) applyLayerData(map, id, feedsRef.current[id].collection);
@@ -1119,6 +1122,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       offlineRef.current = false;
       setReady(false);
       setMapFrameReady(false);
+      setMapPaintReady(false);
       map.remove();
     };
   }, [applyImagery, applyLayerData, applyTerrain, applyVisibility, installIconImages, pushFeed, selectSatellite, syncSatelliteLayer]);
@@ -1433,13 +1437,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     const timer = window.setInterval(() => {
       if (reduce || !mapRef.current || Date.now() - lastInteractionRef.current < 20_000) return;
       autoRotatingRef.current = true;
-      const current = mapRef.current.getPitch();
-      let next = current + 0.06 * pitchDirRef.current;
-      if (next > 22 || next < 0) {
-        pitchDirRef.current *= -1;
-        next = Math.max(0, Math.min(22, current + 0.06 * pitchDirRef.current));
-      }
-      mapRef.current.setPitch(next);
+      mapRef.current.rotateTo((mapRef.current.getBearing() + 0.05) % 360, { duration: 0 });
       autoRotatingRef.current = false;
     }, 400);
     return () => {
@@ -1471,10 +1469,10 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   }
 
   function chooseProjection(mode: "2d" | "3d") {
-    setProjection("globe");
+    setProjection(mode === "2d" ? "mercator" : "globe");
     setTerrain3d(mode === "3d");
     const map = mapRef.current;
-    if (map) map.easeTo({ pitch: 0, bearing: 0, duration: 600 });
+    if (map) map.easeTo({ pitch: 0, bearing: mode === "3d" ? 0 : map.getBearing(), duration: 600 });
     pushFeed(`View · ${mode.toUpperCase()}`);
   }
 
@@ -1572,6 +1570,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
                             <input
                               type="checkbox"
                               checked={activeSubLayers[sub.id] !== false}
+                              disabled={!activeLayers[layer.id]}
                               onChange={() => toggleSubLayer(sub.id)}
                               data-testid={`osint-sublayer-${sub.id}`}
                               className="h-2.5 w-2.5 shrink-0 accent-cyan-400"
@@ -1629,6 +1628,12 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       data-view={viewPreset}
     >
       {/* A real, blurred nebula/milky-way texture behind everything; slow drift only. */}
+      <div className="osint-meteor osint-meteor--a" aria-hidden="true" />
+      <div className="osint-meteor osint-meteor--b" aria-hidden="true" />
+      <div className="osint-meteor osint-meteor--c" aria-hidden="true" />
+      <div className="osint-meteor osint-meteor--a" aria-hidden="true" />
+      <div className="osint-meteor osint-meteor--b" aria-hidden="true" />
+      <div className="osint-meteor osint-meteor--c" aria-hidden="true" />
       <div className="osint-nebula" aria-hidden="true" />
       {/* Deep-space context: distant planets on slow orbits, visible but never
           interactive. Everything here sits behind the map and carries no data. */}
@@ -1646,7 +1651,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       <div
         ref={containerRef}
         className="absolute inset-0"
-        style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, width: "100%", height: "100%" }}
+        style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, width: "100%", height: "100%", opacity: mapPaintReady ? 1 : 0, transition: "opacity 350ms ease" }}
         aria-hidden="true"
       />
 
@@ -1857,10 +1862,10 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         role="group"
         aria-label="Map view controls"
       >
-        <button type="button" data-testid="osint-mode-3d" aria-pressed={!terrain3d} onClick={() => chooseProjection("2d")}
-          className={`rounded px-1.5 py-1 uppercase tracking-wider ${!terrain3d ? "bg-cyan-400/15 text-cyan-200" : "text-slate-400 hover:text-white"}`}>2D</button>
-        <button type="button" data-testid="osint-mode-2d" aria-pressed={terrain3d} onClick={() => chooseProjection("3d")}
-          className={`rounded px-1.5 py-1 uppercase tracking-wider ${terrain3d ? "bg-cyan-400/15 text-cyan-200" : "text-slate-400 hover:text-white"}`}>3D</button>
+        <button type="button" data-testid="osint-mode-3d" aria-pressed={projection === "mercator"} onClick={() => chooseProjection("2d")}
+          className={`rounded px-1.5 py-1 uppercase tracking-wider ${projection === "mercator" ? "bg-cyan-400/15 text-cyan-200" : "text-slate-400 hover:text-white"}`}>2D</button>
+        <button type="button" data-testid="osint-mode-2d" aria-pressed={projection === "globe"} onClick={() => chooseProjection("3d")}
+          className={`rounded px-1.5 py-1 uppercase tracking-wider ${projection === "globe" ? "bg-cyan-400/15 text-cyan-200" : "text-slate-400 hover:text-white"}`}>3D</button>
         <span className="mx-0.5 h-3 w-px bg-white/15" aria-hidden="true" />
         <button type="button" data-testid="osint-mode-map" aria-pressed={!imagery} onClick={() => setImagery(false)}
           className={`rounded px-1.5 py-1 uppercase tracking-wider ${!imagery ? "bg-cyan-400/15 text-cyan-200" : "text-slate-400 hover:text-white"}`}>MAP</button>

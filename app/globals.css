@@ -330,20 +330,20 @@ body {
   border-radius: 50%;
 }
 .osint-solar-orbit--a {
-  width: 80vmax; height: 34vmax; margin-left: -40vmax; margin-top: -17vmax;
-  animation: osint-planet-drift 320s ease-in-out infinite alternate;
+  width: 46vmax; height: 18vmax; margin-left: -23vmax; margin-top: -9vmax;
+  animation: osint-planet-orbit 220s linear infinite;
 }
 .osint-solar-orbit--b {
-  width: 100vmax; height: 42vmax; margin-left: -50vmax; margin-top: -21vmax;
-  animation: osint-planet-drift 400s ease-in-out infinite alternate-reverse;
+  width: 56vmax; height: 22vmax; margin-left: -28vmax; margin-top: -11vmax;
+  animation: osint-planet-orbit 300s linear infinite reverse;
 }
 .osint-solar-orbit--c {
-  width: 70vmax; height: 28vmax; margin-left: -35vmax; margin-top: -14vmax;
-  animation: osint-planet-drift 280s ease-in-out infinite alternate;
+  width: 40vmax; height: 16vmax; margin-left: -20vmax; margin-top: -8vmax;
+  animation: osint-planet-orbit 190s linear infinite;
 }
 .osint-solar-orbit--d {
-  width: 88vmax; height: 38vmax; margin-left: -44vmax; margin-top: -19vmax;
-  animation: osint-planet-drift 460s ease-in-out infinite alternate-reverse;
+  width: 52vmax; height: 20vmax; margin-left: -26vmax; margin-top: -10vmax;
+  animation: osint-planet-orbit 340s linear infinite reverse;
 }
 .osint-planet {
   position: absolute;
@@ -374,9 +374,9 @@ body {
   left: 51%; bottom: 8%; width: 28px; height: 28px;
   background: radial-gradient(circle at 35% 30%, #6aa7e8, #1d3f8c);
 }
-@keyframes osint-planet-drift {
-  from { transform: translate3d(0, 0, 0); }
-  to { transform: translate3d(42px, 16px, 0); }
+@keyframes osint-planet-orbit {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -393,8 +393,8 @@ body {
   background-image: url("/nebula.jpg");
   background-size: cover;
   background-position: center;
-  opacity: 0.14;
-  filter: blur(1.2px) saturate(0.85);
+  opacity: 0.07;
+  filter: blur(1.2px) saturate(0.7) brightness(0.72);
   mix-blend-mode: screen;
   animation: osint-nebula-drift 120s ease-in-out infinite alternate;
 }
@@ -454,3 +454,22 @@ html:has(.osint-doc-page), body:has(.osint-doc-page) {
   50% { box-shadow: 0 0 18px rgba(0, 229, 255, 0.3); transform: scale(1.06); }
 }
 @media (prefers-reduced-motion: reduce) { .osint-rail-cta { animation: none; } }
+
+/* Periodic meteors: brief, subtle streaks across the night sky. */
+.osint-meteor {
+  position: absolute; z-index: 0; pointer-events: none;
+  width: 130px; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(190, 225, 255, 0.9));
+  opacity: 0; transform: rotate(-34deg);
+  animation: osint-meteor 17s linear infinite;
+}
+.osint-meteor--a { left: 12%; top: 16%; animation-delay: 2s; }
+.osint-meteor--b { left: 58%; top: 8%; animation-delay: 9s; animation-duration: 23s; }
+.osint-meteor--c { left: 78%; top: 38%; animation-delay: 15s; animation-duration: 29s; }
+@keyframes osint-meteor {
+  0%, 72% { opacity: 0; transform: translate3d(0, 0, 0) rotate(-34deg); }
+  73% { opacity: 0.85; }
+  82% { opacity: 0; transform: translate3d(360px, 230px, 0) rotate(-34deg); }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .osint-meteor { animation: none; } }

@@ -16,7 +16,7 @@ import { weatherFeed } from "./weather";
 import { cableLandingsFeed, cablesFeed as teleGeographyCablesFeed, infrastructureFeed, nuclearFeed, regionsFeed } from "./static-data";
 import { EXTRA_SOURCES } from "./catalog";
 import { feedFromSources } from "./generic";
-import { feodoFeed, openMeteoFeed, openskyFeed } from "./restricted-sources";
+import { feodoFeed, malwareFeed, openMeteoFeed, openskyFeed } from "./restricted-sources";
 import { bulkOsmFeed } from "./bulk";
 
 /** `seismicLive` is a client-layer alias for the same USGS feed as `seismic`. */
@@ -48,6 +48,7 @@ export const FEED_IDS = [
   "openMeteo",
   "nuclear",
   "osmPois",
+  "malware",
 ] as const;
 
 export type FeedId = (typeof FEED_IDS)[number];
@@ -76,6 +77,7 @@ const PROVIDERS: Record<FeedId, () => Promise<FeedPayload>> = {
   openMeteo: openMeteoFeed,
   nuclear: nuclearFeed,
   osmPois: bulkOsmFeed,
+  malware: malwareFeed,
 };
 
 export function isFeedId(id: string): id is FeedId {
