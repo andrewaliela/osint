@@ -22,6 +22,8 @@ import { bulkOsmFeed } from "./bulk";
 /** `seismicLive` is a client-layer alias for the same USGS feed as `seismic`. */
 export const FEED_ALIASES: Record<string, FeedId> = {
   seismicLive: "seismic",
+  netOutages: "net-outages",
+  attackOrigins: "attack-origins",
 };
 
 export const FEED_IDS = [

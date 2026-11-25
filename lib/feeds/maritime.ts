@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { collection, emptyPayload, pointFeature, type FeedFeature, type FeedPayload } from "../feed-contract";
 
 const WS_URL = "wss://stream.aisstream.io/v0/stream";
-const WINDOW_MS = 5 * 60_000;
+const WINDOW_MS = 30 * 60_000;
 const MAX_VESSELS = 500;
 const RECONNECT_BASE_MS = 5_000;
 const RECONNECT_MAX_MS = 60_000;
