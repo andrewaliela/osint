@@ -46,8 +46,8 @@ export function LoadingOverlay({
             {failed ? strings.failed : leaving ? strings.ready : strings.status}
           </p>
         </div>
-        <span className="osint-loader__scan" aria-hidden="true" />
       </div>
+      <span className="osint-loader__scan" aria-hidden="true" />
     </div>
   );
 }

@@ -152,18 +152,18 @@ body {
 .osint-loader__scan {
   position: absolute;
   z-index: 2;
-  left: 8%; right: 8%;
-  top: -18%; height: 18%;
-  background: linear-gradient(180deg, transparent, rgba(0, 229, 255, 0.24), transparent);
+  left: 0; right: 0;
+  top: -20%; height: 20%;
+  background: linear-gradient(180deg, transparent, rgba(0, 229, 255, 0.18), transparent);
   pointer-events: none;
-  animation: osint-scan 2.4s ease-in-out infinite;
+  animation: osint-scan 2.6s linear infinite;
 }
 @keyframes osint-halo {
   0%, 100% { transform: scale(0.96); opacity: 0.55; }
   50% { transform: scale(1.04); opacity: 1; }
 }
 @keyframes osint-scan {
-  0% { top: -18%; }
+  0% { top: -20%; }
   100% { top: 100%; }
 }
 .osint-loader__brand { font-size: 10px; letter-spacing: 0.22em; color: #d4af37; text-align: center; }
