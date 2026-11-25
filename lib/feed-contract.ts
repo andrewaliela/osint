@@ -106,6 +106,29 @@ export function payloadFrom(
   return payload;
 }
 
+/** Merge two honest feed payloads without losing either source's state. */
+export function mergePayloads(id: string, parts: FeedPayload[]): FeedPayload {
+  const features = parts.flatMap((part) => part.features.features);
+  const states = parts.map((part) => part.state);
+  const state: FeedState = features.length === 0
+    ? "unavailable"
+    : states.includes("unavailable") ? "degraded"
+    : states.includes("degraded") ? "degraded"
+    : states.includes("stale") ? "degraded"
+    : states.includes("key_missing") ? "degraded"
+    : "live";
+  const payload: FeedPayload = {
+    id,
+    state,
+    source: parts.map((part) => part.source).filter(Boolean).join(" · "),
+    fetchedAt: new Date().toISOString(),
+    features: collection(features),
+  };
+  const reasons = parts.map((part) => part.reason).filter(Boolean);
+  if (reasons.length) payload.reason = reasons.join(" ");
+  return payload;
+}
+
 /** Error text safe to put in a response: no URLs, query strings or secrets. */
 export function safeError(error: unknown): string {
   const raw = error instanceof Error ? error.message : String(error);

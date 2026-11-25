@@ -1,7 +1,6 @@
-import { emptyPayload, safeError, type FeedPayload } from "../feed-contract";
+import { emptyPayload, mergePayloads, safeError, type FeedPayload } from "../feed-contract";
 import { attackOriginsFeed } from "./attack-origins";
 import { aviationFeed } from "./aviation";
-import { cablesFeed } from "./cables";
 import { cctvFeed } from "./cctv";
 import { conflictFeed } from "./conflict";
 import { cyberFeed } from "./cyber";
@@ -14,6 +13,10 @@ import { seismicFeed } from "./seismic";
 import { satellitesFeed } from "./satellites";
 import { trafficFeed } from "./traffic";
 import { weatherFeed } from "./weather";
+import { cableLandingsFeed, cablesFeed as teleGeographyCablesFeed, infrastructureFeed, regionsFeed } from "./static-data";
+import { EXTRA_SOURCES } from "./catalog";
+import { feedFromSources } from "./generic";
+import { feodoFeed, openMeteoFeed, openskyFeed } from "./restricted-sources";
 
 /** `seismicLive` is a client-layer alias for the same USGS feed as `seismic`. */
 export const FEED_ALIASES: Record<string, FeedId> = {
@@ -36,6 +39,12 @@ export const FEED_IDS = [
   "cables",
   "net-outages",
   "attack-origins",
+  "infrastructure",
+  "regions",
+  "cableLandings",
+  "opensky",
+  "feodo",
+  "openMeteo",
 ] as const;
 
 export type FeedId = (typeof FEED_IDS)[number];
@@ -53,9 +62,15 @@ const PROVIDERS: Record<FeedId, () => Promise<FeedPayload>> = {
   radio: radioFeed,
   maritime: maritimeFeed,
   traffic: trafficFeed,
-  cables: cablesFeed,
   "net-outages": netOutagesFeed,
   "attack-origins": attackOriginsFeed,
+  infrastructure: infrastructureFeed,
+  regions: regionsFeed,
+  cables: teleGeographyCablesFeed,
+  cableLandings: cableLandingsFeed,
+  opensky: openskyFeed,
+  feodo: feodoFeed,
+  openMeteo: openMeteoFeed,
 };
 
 export function isFeedId(id: string): id is FeedId {
@@ -70,12 +85,31 @@ export async function getFeed(rawId: string): Promise<FeedPayload> {
       rawId.slice(0, 64),
       "Open Source Intelligence Framework API",
       "unavailable",
-      `Unknown feed id. Known ids: ${FEED_IDS.join(", ")}.`,
+      "Unknown feed id.",
     );
   }
+  const specs = EXTRA_SOURCES[id];
+  let base: FeedPayload;
+  let baseError: string | undefined;
   try {
-    return await PROVIDERS[id]();
+    base = await PROVIDERS[id]();
   } catch (error) {
-    return emptyPayload(id, "Open Source Intelligence Framework API", "unavailable", `Feed could not be loaded: ${safeError(error)}`);
+    baseError = safeError(error);
+    base = emptyPayload(id, "Primary source unavailable", "unavailable", baseError);
+  }
+  try {
+    if (!specs?.length) return base;
+    const extra = await feedFromSources(id, specs, {
+      source: "Additional verified public sources",
+      category: id,
+      ttlMs: 15 * 60_000,
+      maxFeatures: 20_000,
+    });
+    if (extra.features.features.length === 0) return base;
+    return mergePayloads(id, [base, extra]);
+  } catch (error) {
+    if (base.features.features.length) return base;
+    return emptyPayload(id, "Open Source Intelligence Framework API", "unavailable",
+      `${baseError ? `${baseError} ` : ""}${safeError(error)}`);
   }
 }

@@ -160,6 +160,11 @@ const VIEW_PRESETS: Record<ViewPreset, { center: [number, number]; zoom: number 
   global: { center: [18, 2], zoom: 2.0 },
 };
 
+/** The seven continents only — no other destinations in this navigation strip. */
+const CONTINENT_IDS: ViewPreset[] = [
+  "africa", "asia", "europe", "northAmerica", "southAmerica", "oceania", "antarctica",
+];
+
 /** Layered category palette for the lifted satellite shell. */
 const SAT_CATEGORY_COLORS: Record<string, number> = {
   starlink: 0x00e676,
@@ -188,6 +193,12 @@ const LAYER_ICONS: Record<LayerId, LucideIcon> = {
   attackOrigins: Zap,
   radio: Radio,
   traffic: Route,
+  infrastructure: Building2,
+  regions: Globe2,
+  cableLandings: Cable,
+  opensky: Plane,
+  feodo: ShieldAlert,
+  openMeteo: CloudLightning,
 };
 
 /** Apply the user's sub-layer choices to one feed without changing source data. */
@@ -1595,12 +1606,12 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       {/* Compact view control: camera presets and an optional coordinate grid.
           These move the camera only — no layer or feed is added or removed. */}
       <div
-        className="osint-view-control glass-panel pointer-events-auto absolute left-1/2 top-14 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-0.5 p-1 sm:top-16"
+        className="osint-view-control glass-panel pointer-events-auto absolute left-1/2 top-14 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-nowrap items-center justify-center gap-0.5 overflow-x-auto p-1 sm:top-16 sm:flex-wrap sm:overflow-visible"
         role="group"
         aria-label={ui.viewTitle}
         data-testid="osint-view-control"
       >
-        {(Object.keys(VIEW_PRESETS) as ViewPreset[]).map((preset) => (
+        {CONTINENT_IDS.map((preset) => (
           <button
             key={preset}
             type="button"
@@ -1609,11 +1620,12 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
             aria-label={ui.viewFull[preset]}
             aria-pressed={viewPreset === preset}
             onClick={() => focusView(preset)}
-            className={`osint-view-chip hud-mono ${viewPreset === preset ? "osint-view-chip--active" : ""}`}
+            className={`osint-view-chip hud-mono shrink-0 ${viewPreset === preset ? "osint-view-chip--active" : ""}`}
           >
             {ui.view[preset]}
           </button>
         ))}
+        <span className="hidden shrink-0 items-center gap-0.5 sm:flex">
         <span className="mx-0.5 h-3 w-px shrink-0 bg-white/15" aria-hidden="true" />
         <button
           type="button"
@@ -1648,6 +1660,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         >
           <Grid3X3 size={12} aria-hidden="true" />
         </button>
+        </span>
       </div>
 
       {/* Layered place search. Results are real geocoder/coordinate data. */}

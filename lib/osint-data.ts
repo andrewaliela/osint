@@ -32,6 +32,12 @@ export const LAYER_IDS = [
   "attackOrigins",
   "radio",
   "traffic",
+  "infrastructure",
+  "regions",
+  "cableLandings",
+  "opensky",
+  "feodo",
+  "openMeteo",
 ] as const;
 
 export type LayerId = (typeof LAYER_IDS)[number];
@@ -45,7 +51,8 @@ export type LayerGroup =
   | "network"
   | "netintel"
   | "mobility"
-  | "streams";
+  | "streams"
+  | "geodata";
 export type LayerKind = "point" | "line";
 
 /** Wire states returned by `GET /api/feeds/{id}`. `loading` is client-only. */
@@ -95,6 +102,12 @@ export const LAYERS: LayerDefinition[] = [
   { id: "cctv", group: "surveillance", kind: "point", color: "#00E676", radius: 4 },
   { id: "news", group: "surveillance", kind: "point", color: "#D4AF37", radius: 4 },
   { id: "radio", group: "streams", kind: "point", color: "#7E57C2", radius: 4 },
+  { id: "infrastructure", group: "geodata", kind: "point", color: "#8D6E63", radius: 4 },
+  { id: "regions", group: "geodata", kind: "point", color: "#26A69A", radius: 3 },
+  { id: "cableLandings", group: "geodata", kind: "point", color: "#4DD0E1", radius: 3 },
+  { id: "opensky", group: "aviation", kind: "point", color: "#4FC3F7", radius: 4 },
+  { id: "feodo", group: "network", kind: "point", color: "#EF5350", radius: 4 },
+  { id: "openMeteo", group: "hazard", kind: "point", color: "#29C6A5", radius: 4 },
   { id: "seismic", group: "hazard", kind: "point", color: "#FF9500", radius: 5 },
   { id: "seismicLive", group: "hazard", kind: "point", color: "#FFB300", radius: 5 },
   { id: "fires", group: "hazard", kind: "point", color: "#FF6D00", radius: 5 },
@@ -107,7 +120,7 @@ export const LAYERS: LayerDefinition[] = [
 ];
 
 export const LAYER_GROUPS: LayerGroup[] = [
-  "aviation", "maritime", "mobility", "space", "surveillance", "streams", "hazard", "threat", "network", "netintel",
+  "aviation", "maritime", "mobility", "space", "surveillance", "streams", "hazard", "threat", "network", "netintel", "geodata",
 ];
 
 /**
@@ -138,9 +151,40 @@ export const SUB_LAYERS: Record<LayerId, SubLayer[]> = {
     { id: "cctv-feeds", parent: "cctv", media: "feed" },
     { id: "cctv-locations", parent: "cctv", media: "location" },
   ],
-  aviation: [], maritime: [], news: [], seismic: [], seismicLive: [], fires: [],
-  weather: [], conflict: [], cables: [], cyber: [], netOutages: [], attackOrigins: [],
-  radio: [], traffic: [],
+  maritime: [], seismic: [], seismicLive: [], fires: [], conflict: [], cyber: [],
+  netOutages: [], attackOrigins: [], radio: [], cableLandings: [],
+  aviation: [
+    { id: "av-live", parent: "aviation", categories: ["aviation"] },
+    { id: "av-military", parent: "aviation", categories: ["military-aircraft"] },
+    { id: "av-airports", parent: "aviation", categories: ["airport"] },
+  ],
+  weather: [
+    { id: "wx-events", parent: "weather", categories: ["weather"] },
+    { id: "wx-alerts", parent: "weather", categories: ["weather-alert"] },
+    { id: "wx-metar", parent: "weather", categories: ["metar"] },
+    { id: "wx-pirep", parent: "weather", categories: ["pirep"] },
+    { id: "wx-hazard", parent: "weather", categories: ["hazard"] },
+  ],
+  news: [
+    { id: "news-reports", parent: "news", categories: ["news"] },
+    { id: "news-geo", parent: "news", categories: ["geolocated-news"] },
+  ],
+  infrastructure: [
+    { id: "infra-datacenter", parent: "infrastructure", categories: ["datacenter"] },
+    { id: "infra-dam", parent: "infrastructure", categories: ["dam"] },
+  ],
+  regions: [
+    { id: "reg-land", parent: "regions", categories: ["region"] },
+    { id: "reg-marine", parent: "regions", categories: ["marine"] },
+  ],
+  traffic: [
+    { id: "tr-road", parent: "traffic", categories: ["traffic"] },
+    { id: "tr-bike", parent: "traffic", categories: ["bikeshare"] },
+  ],
+  cables: [
+    { id: "cab-lines", parent: "cables", categories: ["submarine-cable"] },
+  ],
+  opensky: [], feodo: [], openMeteo: [],
 };
 
 export function subLayerMatches(sub: SubLayer, feature: { properties?: { category?: string; mediaUrl?: string } }): boolean {
@@ -174,6 +218,12 @@ export const FEED_INTERVAL_MS: Record<LayerId, number> = {
   attackOrigins: 300_000,
   radio: 900_000,
   traffic: 120_000,
+  infrastructure: 3_600_000,
+  regions: 3_600_000,
+  cableLandings: 3_600_000,
+  opensky: 300_000,
+  feodo: 1_800_000,
+  openMeteo: 900_000,
 };
 
 /** Per-request deadline. An aborted request keeps the last good response. */
@@ -181,7 +231,7 @@ export const FEED_INTERVAL_MS: Record<LayerId, number> = {
 export const FEED_TIMEOUT_MS = 25_000;
 
 /** Sources that cannot be licensed or redistributed. Never rendered as live data. */
-export const LICENSING_EXCLUDED: ReadonlySet<LayerId> = new Set<LayerId>(["cables"]);
+export const LICENSING_EXCLUDED: ReadonlySet<LayerId> = new Set<LayerId>([]);
 
 /**
  * Layers counted by the aggregate status chip. Licensing-excluded cables and
@@ -189,7 +239,7 @@ export const LICENSING_EXCLUDED: ReadonlySet<LayerId> = new Set<LayerId>(["cable
  * feed failure, so they must not turn the whole HUD red.
  */
 export const AGGREGATE_LAYER_IDS: readonly LayerId[] = LAYER_IDS.filter(
-  (id) => !LICENSING_EXCLUDED.has(id) && id !== "cyber",
+  (id) => id !== "cyber",
 );
 
 /** Fresh, independent collection. Used for every source and for last-good fallbacks. */

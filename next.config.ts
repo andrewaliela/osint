@@ -5,6 +5,8 @@ import type { NextConfig } from "next";
 // headers live here because Vercel has no nginx layer; the self-hosted nginx
 // config carries the identical set. Never weaken these values.
 const SECURITY_HEADERS = [
+  { key: "Access-Control-Allow-Origin", value: "https://osint.andrewaliela.com" },
+  { key: "Vary", value: "Origin" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
