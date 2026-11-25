@@ -1,8 +1,7 @@
 "use client";
 
 /**
- * Full-screen boot screen. The orbit mark is drawn locally at
- * public/orbit-mark.svg. The overlay stays up until MapLibre has loaded a
+ * Full-screen boot screen. The overlay stays up until MapLibre has loaded a
  * style and painted a frame; a hard deadline in OsintGlobe guarantees it can
  * never trap the user when WebGL or the network fails.
  */
@@ -17,11 +16,9 @@ export type LoaderStrings = {
 
 export function LoadingOverlay({
   state,
-  title,
   strings,
 }: {
   state: LoaderState;
-  title: string;
   strings: LoaderStrings;
 }) {
   if (state === "done") return null;
@@ -38,16 +35,7 @@ export function LoadingOverlay({
       aria-live="polite"
       aria-busy={!leaving}
     >
-      <div className="osint-loader__halo" aria-hidden="true" />
-      <div className="osint-loader__mark" aria-hidden="true">
-        {/* Local SVG: CSP img-src 'self' allows it and there is no runtime fetch. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/orbit-mark.svg" alt="" width={520} height={520} />
-        <span className="osint-loader__scan" />
-      </div>
       <p className="osint-loader__brand hud-mono">OPEN SOURCE INTELLIGENCE FRAMEWORK</p>
-      <p className="osint-loader__byline hud-mono">A hobby project by Andrew Aliela</p>
-      <p className="osint-loader__title">{title}</p>
       <div className="osint-loader__track" aria-hidden="true">
         <span className="osint-loader__bar" />
       </div>

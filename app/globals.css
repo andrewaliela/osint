@@ -115,42 +115,7 @@ body {
   transition: opacity 700ms ease, visibility 700ms ease;
 }
 .osint-loader--leaving { opacity: 0; visibility: hidden; pointer-events: none; }
-.osint-loader__halo {
-  position: absolute;
-  width: min(62vmin, 440px);
-  aspect-ratio: 1;
-  border: 1px solid rgba(0, 229, 255, 0.18);
-  border-radius: 50%;
-  box-shadow: 0 0 60px rgba(0, 229, 255, 0.07), inset 0 0 60px rgba(0, 229, 255, 0.05);
-  animation: osint-halo 3.4s ease-in-out infinite;
-}
-.osint-loader__halo::after {
-  content: "";
-  position: absolute;
-  inset: 14%;
-  border: 1px dashed rgba(212, 175, 55, 0.22);
-  border-radius: 50%;
-}
-.osint-loader__mark {
-  position: relative;
-  width: min(52vw, 260px);
-  overflow: hidden;
-  filter: drop-shadow(0 0 22px rgba(212, 175, 55, 0.32));
-  animation: osint-eye 3.4s ease-in-out infinite;
-}
-.osint-loader__mark img { display: block; width: 100%; height: auto; }
-.osint-loader__scan {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: -20%;
-  height: 20%;
-  background: linear-gradient(180deg, transparent, rgba(0, 229, 255, 0.22), transparent);
-  animation: osint-scan 2.2s ease-in-out infinite;
-}
-.osint-loader__brand { margin-top: 0.6rem; font-size: 10px; letter-spacing: 0.28em; color: #d4af37; text-align: center; }
-.osint-loader__byline { font-size: 9px; letter-spacing: 0.14em; color: #7dd3fc; text-align: center; }
-.osint-loader__title { font-size: 1.05rem; font-weight: 600; letter-spacing: 0.04em; color: #f8fafc; }
+.osint-loader__brand { margin-top: 0.6rem; font-size: 11px; letter-spacing: 0.28em; color: #d4af37; text-align: center; }
 .osint-loader__track { width: min(64vw, 260px); height: 2px; overflow: hidden; background: rgba(255, 255, 255, 0.12); }
 .osint-loader__bar {
   display: block;
@@ -161,26 +126,12 @@ body {
 }
 .osint-loader__status { min-height: 1.2em; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: #7dd3fc; }
 
-@keyframes osint-halo {
-  0%, 100% { transform: scale(0.96); opacity: 0.55; }
-  50% { transform: scale(1.04); opacity: 1; }
-}
-@keyframes osint-eye {
-  0%, 100% { opacity: 0.82; transform: scale(0.985); }
-  50% { opacity: 1; transform: scale(1.015); }
-}
-@keyframes osint-scan {
-  0% { top: -20%; }
-  100% { top: 100%; }
-}
 @keyframes osint-progress {
   0% { transform: translateX(-110%); }
   100% { transform: translateX(300%); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .osint-loader__halo, .osint-loader__mark, .osint-loader__scan, .osint-loader__bar { animation: none; }
-  .osint-loader__scan { top: 40%; }
-  .osint-loader__bar { width: 100%; }
+  .osint-loader__bar { animation: none; width: 100%; }
 }
 
 /* ---------------------------------------------------------------------------
@@ -306,4 +257,111 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .osint-starfield, .osint-starfield::before, .osint-starfield::after,
   .osint-ticker-track { animation: none; }
+}
+
+/* ---------------------------------------------------------------------------
+   Deep-space context. Distant planets drift on very slow elliptical paths far
+   behind the globe. They are decorative, blurred, non-interactive and carry
+   no observations — the data layers remain the only source of truth.
+---------------------------------------------------------------------------- */
+.osint-solar-system {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.osint-solar-orbit {
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  border: 1px solid rgba(130, 170, 240, 0.028);
+  border-radius: 50%;
+}
+.osint-solar-orbit--a {
+  width: 80vmax; height: 34vmax; margin-left: -40vmax; margin-top: -17vmax;
+  animation: osint-revolve 300s linear infinite;
+}
+.osint-solar-orbit--b {
+  width: 100vmax; height: 42vmax; margin-left: -50vmax; margin-top: -21vmax;
+  animation: osint-revolve 420s linear infinite reverse;
+}
+.osint-solar-orbit--c {
+  width: 70vmax; height: 28vmax; margin-left: -35vmax; margin-top: -14vmax;
+  animation: osint-revolve 250s linear infinite;
+}
+.osint-solar-orbit--d {
+  width: 88vmax; height: 38vmax; margin-left: -44vmax; margin-top: -19vmax;
+  animation: osint-revolve 520s linear infinite reverse;
+}
+.osint-planet {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  filter: blur(1.1px);
+  opacity: 0.58;
+  box-shadow: inset -7px -5px 13px rgba(0, 0, 0, 0.85), 0 0 24px rgba(120, 170, 255, 0.16);
+}
+.osint-planet--jupiter {
+  right: 4%; top: 47%; width: 52px; height: 52px;
+  background: repeating-linear-gradient(174deg, #c9a77e 0 5px, #9a7355 5px 9px, #d8bd97 9px 13px);
+}
+.osint-planet--saturn {
+  left: 22%; top: 48%; width: 36px; height: 36px;
+  background: linear-gradient(#d9c79e, #8f7954);
+}
+.osint-planet--saturn::after {
+  content: ""; position: absolute; left: -42%; top: 37%;
+  width: 184%; height: 26%; border: 2px solid rgba(220, 200, 160, 0.5);
+  border-radius: 50%; transform: rotate(-18deg);
+}
+.osint-planet--mars {
+  left: 49%; top: 4%; width: 19px; height: 19px;
+  background: radial-gradient(circle at 35% 30%, #e08b62, #8c3b2a);
+}
+.osint-planet--neptune {
+  left: 51%; bottom: 8%; width: 28px; height: 28px;
+  background: radial-gradient(circle at 35% 30%, #6aa7e8, #1d3f8c);
+}
+@keyframes osint-revolve { to { transform: rotate(360deg); } }
+
+/* A limb glow and a gentle depth vignette make the globe read as a lit planet
+   in space rather than a flat projection. */
+.osint-atmosphere {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 48%, rgba(0, 140, 255, 0.09) 0, rgba(22, 92, 190, 0.055) 26vmin, transparent 44vmin);
+}
+.osint-atmosphere::before,
+.osint-atmosphere::after {
+  content: "";
+  position: absolute;
+  left: 50%; top: 48%;
+  width: 56vmin; height: 56vmin;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  pointer-events: none;
+}
+/* A soft sunward highlight sells the lit limb without touching the basemap. */
+.osint-atmosphere::before {
+  background: radial-gradient(circle at 32% 28%, rgba(170, 220, 255, 0.12), transparent 52%);
+  mix-blend-mode: screen;
+}
+.osint-atmosphere::after {
+  border: 1px solid rgba(140, 205, 255, 0.13);
+  box-shadow: 0 0 82px 22px rgba(70, 165, 255, 0.11), inset 0 0 40px rgba(70, 165, 255, 0.07);
+}
+.osint-limb {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  box-shadow: inset 0 0 170px rgba(0, 0, 0, 0.42);
+  background: radial-gradient(circle at 50% 48%, transparent 0 30vmin, rgba(96, 172, 255, 0.022) 33vmin, transparent 44vmin);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .osint-solar-orbit { animation: none; }
 }

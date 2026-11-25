@@ -1357,7 +1357,6 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
             ))
           )}
         </ul>
-        <p className="hud-mono mt-2 text-[9px] text-slate-500">{d.scanHint}</p>
       </>
     );
   }
@@ -1371,6 +1370,15 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       data-satellite-points={satellitePoints}
       data-view={viewPreset}
     >
+      {/* Deep-space context: distant planets on slow orbits, visible but never
+          interactive. Everything here sits behind the map and carries no data. */}
+      <div className="osint-solar-system" aria-hidden="true">
+        <div className="osint-solar-orbit osint-solar-orbit--a"><span className="osint-planet osint-planet--jupiter" /></div>
+        <div className="osint-solar-orbit osint-solar-orbit--b"><span className="osint-planet osint-planet--saturn" /></div>
+        <div className="osint-solar-orbit osint-solar-orbit--c"><span className="osint-planet osint-planet--mars" /></div>
+        <div className="osint-solar-orbit osint-solar-orbit--d"><span className="osint-planet osint-planet--neptune" /></div>
+      </div>
+      <div className="osint-atmosphere" aria-hidden="true" />
       {/* Subtle universe backdrop: pure CSS, behind the map, never clickable. */}
       <div className="osint-starfield" aria-hidden="true" />
       {/* Inline sizing is deliberate: maplibre-gl.css adds `.maplibregl-map`
@@ -1382,6 +1390,9 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, width: "100%", height: "100%" }}
         aria-hidden="true"
       />
+
+      {/* Atmospheric limb and depth vignette: above the basemap, below the HUD. */}
+      <div className="osint-limb" aria-hidden="true" />
 
       {mapUnavailable ? (
         <div className="absolute left-1/2 top-1/2 z-20 w-[min(88vw,28rem)] -translate-x-1/2 -translate-y-1/2 p-5" data-testid="osint-degraded">
@@ -1659,7 +1670,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         </div>
       </div>
 
-      <LoadingOverlay state={loaderState} title={d.title} strings={d.loading} />
+      <LoadingOverlay state={loaderState} strings={d.loading} />
     </div>
   );
 }
