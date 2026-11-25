@@ -61,6 +61,25 @@ const OFFLINE_STYLE = {
   layers: [{ id: "offline-background", type: "background", paint: { "background-color": "#04040A" } }],
 } as unknown as Parameters<maplibregl.Map["setStyle"]>[0];
 
+/**
+ * The globe markers are the same Lucide glyphs as the legend, rasterised once
+ * into PNGs under `public/icons/` (2x for crisp rendering) and registered as
+ * MapLibre sprite images. One image per layer keeps the legend colours exactly:
+ * each PNG already carries its layer colour and a dark disc for contrast.
+ */
+const ICON_IMAGE_PREFIX = "osint-icon-";
+const ICON_PIXEL_RATIO = 2;
+
+/** Icons scale with zoom so they stay readable at global view and street level. */
+const ICON_SIZE = [
+  "interpolate", ["linear"], ["zoom"],
+  0.6, 0.52,
+  2, 0.72,
+  4, 0.96,
+  8, 1.16,
+  12, 1.35,
+];
+
 type Entity = {
   id: string;
   layerId: LayerId;
@@ -380,12 +399,10 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   const applyVisibility = useCallback((map: maplibregl.Map, active: Record<LayerId, boolean>) => {
     for (const id of LAYER_IDS) {
       const visibility = active[id] ? "visible" : "none";
-      for (const layerId of [id, `${id}-glow`]) {
-        try {
-          if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", visibility);
-        } catch {
-          // Style may still be swapping; the next visibility pass will set it.
-        }
+      try {
+        if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", visibility);
+      } catch {
+        // Style may still be swapping; the next visibility pass will set it.
       }
     }
   }, []);
@@ -401,6 +418,28 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     },
     [],
   );
+
+  /**
+   * Register every layer's legend glyph with the current style. A style swap
+   * (including the offline fallback) drops images, so this is replayed on each
+   * style-ready pass and never assumes a previous style's sprite survives.
+   */
+  const installIconImages = useCallback(async (map: maplibregl.Map) => {
+    const missing = LAYERS.filter((layer) => !map.hasImage(`${ICON_IMAGE_PREFIX}${layer.id}`));
+    if (missing.length === 0) return;
+    await Promise.all(
+      missing.map(async (layer) => {
+        const name = `${ICON_IMAGE_PREFIX}${layer.id}`;
+        try {
+          const response = await map.loadImage(`/icons/osint-${layer.id}.png`);
+          if (!map.hasImage(name)) map.addImage(name, response.data, { pixelRatio: ICON_PIXEL_RATIO });
+        } catch {
+          // A missing asset only removes that layer's glyph; feed state and
+          // every other layer stay unchanged. No substitute dot is fabricated.
+        }
+      }),
+    );
+  }, []);
 
   /** Lift every real sub-satellite point to its display altitude; keep a real track history. */
   const buildSatVisuals = useCallback(
@@ -642,34 +681,27 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
             paint: { "line-color": layer.color, "line-width": layer.radius, "line-opacity": 0.8 },
           });
         } else {
-          target.addLayer({
-            id: `${layer.id}-glow`,
-            type: "circle",
-            source: layer.id,
-            paint: {
-              "circle-radius": layer.radius * 3,
-              "circle-color": layer.color,
-              "circle-opacity": 0.12,
-            },
-          });
+          // Point layers use the same Lucide glyphs as the legend, not coloured
+          // dots. `icon-allow-overlap` keeps dense feeds (CCTV, fires) fully
+          // present and clickable; each PNG already carries its layer colour
+          // and a dark disc so it stays legible on the basemap and the globe.
           target.addLayer({
             id: layer.id,
-            type: "circle",
+            type: "symbol",
             source: layer.id,
+            layout: {
+              "icon-image": `${ICON_IMAGE_PREFIX}${layer.id}`,
+              "icon-size": ICON_SIZE as never,
+              "icon-anchor": "center",
+              "icon-rotation-alignment": "viewport",
+              "icon-allow-overlap": true,
+            },
             paint: {
-              "circle-radius": layer.radius,
-              "circle-color": layer.color,
-              "circle-opacity": 0.95,
-              "circle-stroke-color": "#04040A",
-              "circle-stroke-width": 1.2,
+              // Satellites stay a zero-opacity carrier: the altitude-lifted
+              // custom layer below is the visible marker and owns click picking.
+              "icon-opacity": layer.id === "satellites" ? 0 : 0.98,
             },
           });
-          if (layer.id === "satellites") {
-            // The flat circle is kept only as the feed's data carrier. The
-            // visible marker is the altitude-lifted custom layer below.
-            target.setPaintProperty(layer.id, "circle-opacity", 0);
-            target.setPaintProperty(`${layer.id}-glow`, "circle-opacity", 0);
-          }
         }
 
         if (layer.id === "satellites") {
@@ -757,25 +789,31 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         }, 150);
         return;
       }
-      try {
-        map.resize();
-        installLayers(map);
-        applyVisibility(map, activeRef.current);
-        for (const id of LAYER_IDS) applyLayerData(map, id, feedsRef.current[id].collection);
-        // The style is ready now, so projection changes are safe here. The
-        // globe is the default view; the tool rail can switch to mercator.
-        const requested = projectionRef.current;
-        if (map.getProjection()?.type !== requested) map.setProjection({ type: requested });
-      } catch {
-        setMapUnavailable(true);
-        return;
-      }
-      setReady(true);
-      // Two animation frames after `load` is enough to know a real frame was
-      // painted. Only then is it safe to remove the boot graphic.
-      requestAnimationFrame(() => {
+      // Register the legend glyphs before adding symbol layers that reference
+      // them. Both `load` and `style.load` may arrive; installLayers and the
+      // image guard are idempotent, so the duplicate pass is harmless.
+      void installIconImages(map).then(() => {
+        if (cancelled) return;
+        try {
+          map.resize();
+          installLayers(map);
+          applyVisibility(map, activeRef.current);
+          for (const id of LAYER_IDS) applyLayerData(map, id, feedsRef.current[id].collection);
+          // The style is ready now, so projection changes are safe here. The
+          // globe is the default view; the tool rail can switch to mercator.
+          const requested = projectionRef.current;
+          if (map.getProjection()?.type !== requested) map.setProjection({ type: requested });
+        } catch {
+          setMapUnavailable(true);
+          return;
+        }
+        setReady(true);
+        // Two animation frames after `load` is enough to know a real frame was
+        // painted. Only then is it safe to remove the boot graphic.
         requestAnimationFrame(() => {
-          if (!cancelled) setMapFrameReady(true);
+          requestAnimationFrame(() => {
+            if (!cancelled) setMapFrameReady(true);
+          });
         });
       });
     };
@@ -815,7 +853,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       setMapFrameReady(false);
       map.remove();
     };
-  }, [applyLayerData, applyVisibility, pushFeed, selectSatellite, syncSatelliteLayer]);
+  }, [applyLayerData, applyVisibility, installIconImages, pushFeed, selectSatellite, syncSatelliteLayer]);
 
   // Feed client -----------------------------------------------------------
   // One generic fetch per layer. Every request has its own AbortController
