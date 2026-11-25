@@ -191,11 +191,9 @@ export async function netOutagesFeed(): Promise<FeedPayload> {
       ];
       let state: "live" | "degraded" = "live";
       if (skipped.length) {
-        state = "degraded";
         notes.push(`Skipped ${skipped.length} location(s) with no built-in centroid: ${short(skipped.join(", "), 120)}. No coordinates were fabricated.`);
       }
       if (capped) {
-        state = "degraded";
         notes.push(`Display cap of ${MAX_FEATURES} markers applied.`);
       }
       if (features.length === 0) {

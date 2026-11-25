@@ -22,8 +22,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { GlobeDictionary } from "@/lib/dictionaries";
 import type { Locale } from "@/lib/i18n";
 import {
-  Activity, Cable, Camera as CameraIcon, Crosshair, Flame, Grid3X3,
-  Newspaper, Plane, Satellite as SatelliteIcon, Search as SearchIcon, ShieldAlert, Ship,
+  Activity, Building2, Cable, Camera as CameraIcon, Crosshair, Flame, Globe2, Grid3X3,
+  Landmark, MapPin, MapPinned, Newspaper, Plane, Route,
+  Satellite as SatelliteIcon, Search as SearchIcon, ShieldAlert, Ship,
   type LucideIcon,
 } from "lucide-react";
 import { searchStrings, type SearchStrings } from "./osint-search-strings";
@@ -96,7 +97,35 @@ type Entity = {
 };
 
 type FeedEntry = { time: string; text: string };
-type SearchResult = { id: string; name: string; detail: string; lat: number; lng: number; category: string };
+type SearchResult = {
+  id: string;
+  name: string;
+  detail: string;
+  lat: number;
+  lng: number;
+  category: string;
+  /** Some geocoders publish a distance in km; render it only when supplied. */
+  distance?: number;
+};
+
+type SearchCategory = keyof SearchStrings["category"];
+
+/** The geocoder normalises categories to these exact values; unknown falls back. */
+const SEARCH_CATEGORY_ICONS: Record<SearchCategory, LucideIcon> = {
+  airport: Plane,
+  country: Globe2,
+  region: Globe2,
+  city: Building2,
+  street: Route,
+  address: MapPinned,
+  poi: Landmark,
+  place: MapPin,
+  coordinates: Crosshair,
+};
+
+function searchCategory(value: string): SearchCategory {
+  return value in SEARCH_CATEGORY_ICONS ? (value as SearchCategory) : "place";
+}
 
 type ViewPreset = "africa" | "middleEast" | "europe" | "global";
 
@@ -298,6 +327,8 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchBusy, setSearchBusy] = useState(false);
   const [searchFailed, setSearchFailed] = useState(false);
+  /** A searched place is a real marker/card, but it is not an OSINT feed entity. */
+  const [searchSelection, setSearchSelection] = useState<SearchResult | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const lastInteractionRef = useRef(0);
   const autoRotatingRef = useRef(false);
@@ -628,6 +659,8 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       });
 
       function showEntity(mapView: maplibregl.Map, entity: Entity) {
+        lastInteractionRef.current = Date.now();
+        setSearchSelection(null);
         selectedRef.current = entity;
         setSelected(entity);
         mapView.flyTo({
@@ -995,15 +1028,16 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     const map = mapRef.current;
     const source = map?.getSource("selected-pulse") as maplibregl.GeoJSONSource | undefined;
     if (!source || !ready) return;
-    if (!selected) {
+    const point = selected ?? searchSelection;
+    if (!point) {
       source.setData(EMPTY_COLLECTION as never);
       return;
     }
     source.setData({
       type: "FeatureCollection",
-      features: [{ type: "Feature", properties: { id: selected.id }, geometry: { type: "Point", coordinates: [selected.lng, selected.lat] } }],
+      features: [{ type: "Feature", properties: { id: point.id }, geometry: { type: "Point", coordinates: [point.lng, point.lat] } }],
     } as never);
-  }, [ready, selected]);
+  }, [ready, searchSelection, selected]);
 
   // OSIRIS-style search: coordinate pairs parse locally; place names use the
   // keyless /api/geocode proxy. Never fabricate a result.
@@ -1054,22 +1088,40 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
 
   function flyToResult(result: SearchResult) {
     queueMicrotask(() => { lastInteractionRef.current = Date.now(); });
+    clearSelection();
     mapRef.current?.flyTo({ center: [result.lng, result.lat], zoom: 6.5, duration: 1800, essential: true });
     setSearchOpen(false);
     setSearchQuery("");
     setSearchResults([]);
+    setSearchSelection(result);
     pushFeed(`${result.name} · ${result.lat.toFixed(3)}, ${result.lng.toFixed(3)}`);
   }
 
-  // Very slow idle rotation. Any user interaction pauses it for 20s. rotateTo
-  // is performed with duration 0 and guarded so it cannot retrigger the pause.
+  function clearSearchSelection() {
+    queueMicrotask(() => { lastInteractionRef.current = Date.now(); });
+    setSearchSelection(null);
+  }
+
+  // Very slow idle rotation. Every user interaction pauses it for 20s, then it
+  // resumes. `rotatestart` is deliberately not listened to: the camera step
+  // itself emits it and must not count as user input. rotateTo uses duration 0
+  // so navigation, picking and feed polling are unaffected.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
-    const events = ["dragstart", "zoomstart", "rotatestart", "mousedown", "touchstart", "wheel"];
+    // The idle window starts when the map becomes usable, not at module load.
+    lastInteractionRef.current = Date.now();
     const note = () => { if (!autoRotatingRef.current) lastInteractionRef.current = Date.now(); };
+    const events = ["dragstart", "zoomstart", "mousedown", "touchstart", "wheel"];
     events.forEach((name) => map.on(name as Parameters<typeof map.on>[0], note));
-    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    // Layer toggles, panel toggle, search and tool buttons never touch the map
+    // layer events, so pause on any pointer/key interaction in the document too.
+    document.addEventListener("pointerdown", note, true);
+    document.addEventListener("keydown", note, true);
+    const motion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    let reduce = motion?.matches ?? false;
+    const onMotion = (event: MediaQueryListEvent) => { reduce = event.matches; };
+    motion?.addEventListener?.("change", onMotion);
     const timer = window.setInterval(() => {
       if (reduce || !mapRef.current || Date.now() - lastInteractionRef.current < 20_000) return;
       autoRotatingRef.current = true;
@@ -1077,7 +1129,10 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       autoRotatingRef.current = false;
     }, 400);
     return () => {
-      events.forEach((name) => map.off(name as Parameters<typeof map.off>[0], note));
+      events.forEach((name) => map.off(name as Parameters<typeof map.on>[0], note));
+      document.removeEventListener("pointerdown", note, true);
+      document.removeEventListener("keydown", note, true);
+      motion?.removeEventListener?.("change", onMotion);
       window.clearInterval(timer);
     };
   }, [ready]);
@@ -1316,18 +1371,34 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
             {searchBusy ? <p className="hud-mono text-[10px] text-slate-400">{search.placeholder}…</p> : null}
             {searchFailed ? <p className="text-[10px] text-amber-300">{search.failed}</p> : null}
             {!searchBusy && !searchFailed && searchResults.length === 0 ? <p className="text-[10px] text-slate-400">{search.empty}</p> : null}
-            <ul className="osint-layer-scroll max-h-56 space-y-1 overflow-y-auto">
-              {searchResults.map((result) => (
-                <li key={result.id}>
-                  <button type="button" onClick={() => flyToResult(result)} className="flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-left hover:bg-white/5">
-                    <span className="min-w-0">
-                      <span className="block truncate text-[11px] text-white">{result.name}</span>
-                      <span className="block truncate text-[9px] text-slate-400">{result.detail}</span>
-                    </span>
-                    <span className="hud-mono shrink-0 text-[9px] text-cyan-300">{result.category}</span>
-                  </button>
-                </li>
-              ))}
+            <ul className="osint-layer-scroll max-h-56 space-y-1 overflow-y-auto" data-testid="osint-search-result-list">
+              {searchResults.map((result) => {
+                const category = searchCategory(result.category);
+                const Icon = SEARCH_CATEGORY_ICONS[category];
+                const distance = typeof result.distance === "number" && Number.isFinite(result.distance)
+                  ? search.distance.replace("{n}", result.distance.toFixed(1))
+                  : "";
+                return (
+                  <li key={result.id}>
+                    <button
+                      type="button"
+                      onClick={() => flyToResult(result)}
+                      data-testid={`osint-search-result-${category}`}
+                      className="flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-left hover:bg-white/5"
+                    >
+                      <span className="flex min-w-0 items-start gap-2">
+                        <Icon size={13} strokeWidth={1.8} className="mt-px shrink-0 text-cyan-300" aria-hidden="true" />
+                        <span className="min-w-0">
+                          <span className="block truncate text-[11px] text-white">{result.name}</span>
+                          <span className="block truncate text-[9px] text-slate-400">{result.detail}</span>
+                          {distance ? <span className="hud-mono block text-[8px] text-slate-500">{distance}</span> : null}
+                        </span>
+                      </span>
+                      <span className="hud-mono shrink-0 text-[9px] text-cyan-300">{search.category[category]}</span>
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
             <p className="hud-mono mt-1 text-[8px] text-slate-500">{search.attribution}</p>
           </div>
@@ -1414,6 +1485,20 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         </div>
       ) : null}
 
+      {searchSelection && !selected ? (
+        <div className="glass-panel absolute bottom-16 right-3 z-20 w-56 p-3 sm:bottom-24 sm:right-6 sm:w-72" data-testid="osint-search-selection">
+          <div className="flex items-start justify-between gap-2">
+            <p className="hud-mono text-[9px] uppercase tracking-[0.18em] text-cyan-300">{d.selectionTitle}</p>
+            <button type="button" onClick={clearSearchSelection} aria-label={d.close} className="text-xs text-slate-400 hover:text-white">✕</button>
+          </div>
+          <p className="mt-2 text-sm font-semibold text-white">{searchSelection.name}</p>
+          <p className="mt-1 text-[11px] leading-5 text-slate-300">{searchSelection.detail}</p>
+          <p className="hud-mono mt-2 truncate text-[9px] text-slate-500">
+            {search.category[searchCategory(searchSelection.category)]} · {searchSelection.lat.toFixed(4)}, {searchSelection.lng.toFixed(4)}
+          </p>
+        </div>
+      ) : null}
+
       {cameraTarget ? (
         <CameraViewer
           target={cameraTarget}
@@ -1422,11 +1507,17 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         />
       ) : null}
 
-      {/* Live intel ticker: real feed summaries, right-to-left motion, pauses on hover. */}
+      {/* Live intel ticker: real feed summaries and recent events, left-to-right
+          motion, pauses on hover/focus and under prefers-reduced-motion. */}
       <div className="osint-ticker pointer-events-auto absolute bottom-0 left-0 right-0 z-10 h-7 overflow-hidden border-t border-white/10 bg-[#04040A]/80" data-testid="osint-ticker" aria-label={d.feedTitle}>
         <div className="osint-ticker-track hud-mono flex h-full w-max items-center whitespace-nowrap text-[9px] text-slate-400">
           {[0, 1].map((copy) => (
             <span key={copy} className="flex shrink-0 items-center">
+              <span className="mx-4 flex items-center gap-2">
+                <span className="text-cyan-300">◆</span>
+                <span className="text-slate-300">{d.feedTitle}</span>
+                <span className="truncate text-slate-500">{feed[0]?.text ?? d.feedHint}</span>
+              </span>
               {LAYERS.filter((layer) => feeds[layer.id].state === "live" || feeds[layer.id].state === "degraded").map((layer) => (
                 <span key={`${copy}-${layer.id}`} className="mx-4 flex items-center gap-2">
                   <span style={{ color: layer.color }}>◆</span>

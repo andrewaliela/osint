@@ -267,7 +267,7 @@ export async function cctvFeed(): Promise<FeedPayload> {
       features: collection(features),
       source: SOURCE,
       fetchedAt: new Date().toISOString(),
-      state: failures.length ? "degraded" : "live",
+      state: features.length > 0 ? "live" : "degraded",
     };
     if (failures.length) result.reason = `Some catalogues failed: ${failures.join("; ")}.`;
     result.reason = `${result.reason ? result.reason + " " : ""}Camera poses are unknown; points are catalogue locations only.`;

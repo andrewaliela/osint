@@ -1,22 +1,40 @@
 /**
- * Satellites drawn above the globe at a display altitude.
+ * Altitude-lifted satellite layer for the OSINT globe.
  *
  * Adapted from OSIRIS (https://github.com/simplifaisoul/osiris),
- * `src/lib/satellite-layer.ts`, MIT licensed. The projection trick and the
- * picking pass are theirs; the glint fragment shader and the local program
- * cache are simplified for this surface. Credit is retained here as required
- * by the MIT licence.
+ * `src/lib/satellite-layer.ts`, MIT licensed. The projection contract, the GPU
+ * picking pass and the altitude compression curve are theirs; the glint
+ * fragment shader is simplified for this surface. Credit is retained here as
+ * required by the MIT licence.
  *
- * Why a custom layer: MapLibre has no elevation property for circle or symbol
- * layers. Its globe shader prelude exposes `projectTileFor3D(vec2, float)`,
- * which places geometry above the sphere using the globe's own curvature and
- * camera. MapLibre's prelude (rather than private matrix maths) is what keeps
- * the layer working after the operator switches to Mercator.
+ * ── Why markers used to land off the globe ────────────────────────────────
+ * The renderer does NOT compute screen positions itself. MapLibre owns the
+ * camera, the globe curvature and the mercator↔globe transition. The only
+ * correct thing to do is feed its own prelude, `projectTileFor3D`, with the
+ * three values it expects:
  *
- * The latitude/longitude of every point is the *real* SGP4 sub-satellite point
- * supplied by the live feed. Only the height is a visual transform — see
- * `displayElevation` and the clearly-labelled note in the HUD. No position is
- * invented here.
+ *   1. `a_pos.xy` — base Web Mercator coordinates in [0..1], produced by
+ *      `MercatorCoordinate.fromLngLat(lngLat, 0)`. MapLibre hands custom
+ *      layers `tileMercatorCoords = [0, 0, 1, 1]`, so [0..1] is the contract;
+ *      feeding tile-local or screen coordinates puts points beside the globe.
+ *   2. `a_pos.z`  — elevation in METRES (never kilometres, never Earth radii).
+ *      The globe prelude lifts the sphere by `1 + z / 6371008.8`.
+ *   3. The five projection uniforms, copied verbatim from
+ *      `args.defaultProjectionData` every frame. They are never bound for a
+ *      custom layer's own program by MapLibre; with zeroed uniforms the draw
+ *      silently lands off-screen.
+ *
+ * The real SGP4 sub-satellite point is the input position. Only height is a
+ * labelled display transform (`displayElevation`); no position is invented.
+ * The longitude/latitude must already be DEGREES — `satellite.js` emits
+ * radians — otherwise every satellite collapses onto a tiny patch of the
+ * globe. That conversion belongs to the feed and is validated there.
+ *
+ * Programs are compiled per prelude (not just per variant name) and the
+ * projection data used for a pick is discarded whenever the prelude changes,
+ * so rotating, zooming and switching globe/mercator cannot leave a stale
+ * matrix behind. All markers are one instanced draw call; 15,000 points cost
+ * one buffer upload per refresh, not 15,000 React components or DOM nodes.
  */
 
 import type { CustomLayerInterface, CustomRenderMethodInput, Map as MlMap } from "maplibre-gl";
@@ -52,7 +70,7 @@ export interface SatPoint {
   lat: number;
   /** Altitude in km (real when published, otherwise a labelled visual value). */
   altKm: number;
-  /** Packed 0xRRGGBB. */
+  /** Packed 0xRRGGBB — the consumer maps the six real TLE categories to colour. */
   color: number;
   /** Point size multiplier. */
   size: number;
@@ -166,6 +184,16 @@ function compile(gl: WebGL2RenderingContext, type: number, src: string): WebGLSh
   return sh;
 }
 
+/** Stable 32-bit hash so a full prelude can be used as a compact cache key. */
+function preludeHash(src: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < src.length; i++) {
+    h ^= src.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(16);
+}
+
 export function createSatelliteLayer(id: string): SatelliteLayer {
   let gl: WebGL2RenderingContext | null = null;
   let map: MlMap | null = null;
@@ -173,6 +201,7 @@ export function createSatelliteLayer(id: string): SatelliteLayer {
   let quad: WebGLBuffer | null = null;
   let activeShader: ShaderInput | null = null;
   let lastProjection: Projection | null = null;
+  let activeKey = "";
 
   let pickProgram: WebGLProgram | null = null;
   let pickFbo: WebGLFramebuffer | null = null;
@@ -214,10 +243,17 @@ export function createSatelliteLayer(id: string): SatelliteLayer {
     return pr;
   };
 
-  // The prelude changes with the projection; a program built for the globe
-  // variant draws nothing under Mercator, so programs are cached per variant.
+  // MapLibre swaps the prelude with the projection (and again inside its
+  // adaptive globe as zoom changes). A program linked against the wrong
+  // prelude projects markers beside the globe, so key on the prelude itself.
   const getProgram = (shader: ShaderInput, kind: Kind): WebGLProgram => {
-    const key = `${shader.variantName}\0${shader.define ?? ""}`;
+    const key = `${shader.variantName}\0${preludeHash(shader.vertexShaderPrelude)}\0${shader.define ?? ""}`;
+    if (key !== activeKey) {
+      // The camera matrices belonging to the old prelude must never be reused
+      // for the new one — that is the stale-matrix failure after a toggle.
+      lastProjection = null;
+      activeKey = key;
+    }
     let byKind = programs.get(key);
     if (!byKind) {
       byKind = new Map<Kind, WebGLProgram>();
@@ -297,11 +333,13 @@ export function createSatelliteLayer(id: string): SatelliteLayer {
     gl!.uniformMatrix4fv(u("u_projection_fallback_matrix"), false, proj.fallbackMatrix);
   };
 
+  /** One interleaved buffer, rebuilt only when the feed or exaggeration changes. */
   const packVertices = (): Float32Array => {
     const STRIDE = 7;
     const out = new Float32Array(points.length * STRIDE);
     for (let i = 0; i < points.length; i++) {
       const p = points[i];
+      // Degrees in, base-mercator [0..1] out — the custom-layer contract.
       const m = MercatorCoordinate.fromLngLat({ lng: p.lng, lat: p.lat }, 0);
       const o = i * STRIDE;
       out[o] = m.x;
@@ -341,6 +379,7 @@ export function createSatelliteLayer(id: string): SatelliteLayer {
     quad = null;
     activeShader = null;
     lastProjection = null;
+    activeKey = "";
     pickProgram = null;
     pickTex = null;
     pickDepth = null;
@@ -406,6 +445,10 @@ export function createSatelliteLayer(id: string): SatelliteLayer {
     /** Colour-buffer pick using the same projection maths as the visible pass. */
     pick(x: number, y: number): number | null {
       if (!gl || !activeShader || !buffer || !lastProjection || count === 0 || failed) return null;
+      // Capture it before compiling: getProgram deliberately drops the cached
+      // matrix when the prelude changes, but a pick must use the camera that
+      // drew the last frame.
+      const proj = lastProjection;
       try {
         pickProgram = getProgram(activeShader, "pick");
       } catch {
@@ -428,7 +471,7 @@ export function createSatelliteLayer(id: string): SatelliteLayer {
       gl.disable(gl.BLEND);
       gl.disable(gl.DEPTH_TEST);
       gl.useProgram(pickProgram);
-      setProjectionUniforms(pickProgram, lastProjection);
+      setProjectionUniforms(pickProgram, proj);
       gl.uniform2f(gl.getUniformLocation(pickProgram, "u_viewport"), w, h);
       const cornerLoc = bindAttributes(pickProgram);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, count);
@@ -489,6 +532,13 @@ export function createSatelliteLayer(id: string): SatelliteLayer {
         return;
       }
 
+      // MapLibre does not bind the prelude's uniforms for a custom program.
+      // Without fresh values projectTileFor3D reads zeroes and every point
+      // lands off the globe. Skip the frame rather than draw with stale data.
+      const proj = args.defaultProjectionData;
+      if (!proj) return;
+      lastProjection = proj;
+
       if (dirty) {
         vertices = packVertices();
         count = points.length;
@@ -499,10 +549,9 @@ export function createSatelliteLayer(id: string): SatelliteLayer {
       if (!count) return;
 
       gl.useProgram(program);
-      const proj = args.defaultProjectionData;
-      lastProjection = proj ?? lastProjection;
-      if (proj) setProjectionUniforms(program, proj);
+      setProjectionUniforms(program, proj);
 
+      // The track first, so the marker draws over its own line.
       if (orbitDirty && orbitProgram) {
         for (const o of orbitBuffers) gl.deleteBuffer(o.buf);
         orbitBuffers = (orbitSegments ?? []).filter((seg) => seg.length > 1).map((seg) => {
@@ -514,7 +563,7 @@ export function createSatelliteLayer(id: string): SatelliteLayer {
         });
         orbitDirty = false;
       }
-      if (orbitProgram && orbitBuffers.length && proj) {
+      if (orbitProgram && orbitBuffers.length) {
         gl.useProgram(orbitProgram);
         setProjectionUniforms(orbitProgram, proj);
         gl.uniform3f(gl.getUniformLocation(orbitProgram, "u_color"),

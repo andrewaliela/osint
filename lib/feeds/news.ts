@@ -82,7 +82,7 @@ export async function newsFeed(): Promise<FeedPayload> {
       features: collection(features),
       source: SOURCE,
       fetchedAt: new Date().toISOString(),
-      state: !docError && !geoError && features.length > 0 ? "live" : "degraded",
+      state: features.length > 0 ? "live" : "degraded",
       reason: `DOC API returned ${articleCount} articles in the 24h window. GDELT DOC articles carry no coordinates; geolocation uses real ActionGeo positions from the 15-minute GDELT event export, not guessed country centres.`,
     };
     if (docError) result.reason += ` DOC API error: ${docError}`;

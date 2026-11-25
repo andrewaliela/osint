@@ -14,6 +14,8 @@ import {
 import { fetchJson, fetchText } from "../feed-http";
 
 const TLE_URL = "https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=tle";
+/** Keyless SatNOGS fallback. CelesTrak often rate-limits/503s on serverless. */
+const SATNOGS_URL = "https://db.satnogs.org/api/tle/?format=json";
 const TLE_TTL_MS = 6 * 60 * 60_000;
 const LAUNCH_TTL_MS = 15 * 60_000;
 const LAUNCH_URL = "https://ll.thespacedevs.com/2.3.0/launches/?limit=10&ordering=-net&mode=detailed";
@@ -79,15 +81,30 @@ function parseTles(text: string): Array<{ name: string; line1: string; line2: st
   return sets;
 }
 
-async function tleFeatures(): Promise<{ features: FeedFeature[]; total: number; categories: CategoryCounts; fetchedAt: string }> {
-  const text = await fetchText(TLE_URL, {
-    timeoutMs: 30_000,
-    maxBytes: 8 * 1024 * 1024,
-    accept: "text/plain",
-    headers: { "User-Agent": "Raven-OSINT-Website/1.0 satellite-TLE-proxy (CelesTrak; Dr T.S. Kelso)" },
-  });
-  const sets = parseTles(text);
-  if (sets.length === 0) throw new Error("CelesTrak returned no parseable TLE sets");
+async function tleFeatures(): Promise<{ features: FeedFeature[]; total: number; categories: CategoryCounts; fetchedAt: string; source: string }> {
+  let sets: ReturnType<typeof parseTles> = [];
+  let source = SOURCE;
+  try {
+    const text = await fetchText(TLE_URL, {
+      timeoutMs: 30_000,
+      maxBytes: 8 * 1024 * 1024,
+      accept: "text/plain",
+      headers: { "User-Agent": "Raven-OSINT-Website/1.0 satellite-TLE-proxy (CelesTrak; Dr T.S. Kelso)" },
+    });
+    sets = parseTles(text);
+    if (sets.length === 0) throw new Error("CelesTrak returned no parseable TLE sets");
+  } catch {
+    // Fallback: SatNOGS TLE catalogue (keyless). Source label changes honestly.
+    const rows = await fetchJson<Array<{ tle0?: string; tle1?: string; tle2?: string }>>(SATNOGS_URL, {
+      timeoutMs: 30_000,
+      maxBytes: 4 * 1024 * 1024,
+    });
+    sets = rows
+      .filter((row) => typeof row.tle1 === "string" && typeof row.tle2 === "string")
+      .map((row) => ({ name: String(row.tle0 ?? "SatNOGS object").replace(/^0\s*/, ""), line1: row.tle1 as string, line2: row.tle2 as string }));
+    if (sets.length === 0) throw new Error("No parseable TLE sets from CelesTrak or SatNOGS");
+    source = "SatNOGS TLE catalogue (keyless fallback) — SGP4 positions; CelesTrak unavailable";
+  }
   const now = new Date();
   const gmst = gstime(now);
   const features: FeedFeature[] = [];
@@ -124,7 +141,7 @@ async function tleFeatures(): Promise<{ features: FeedFeature[]; total: number; 
     }
   }
   if (features.length === 0) throw new Error("No satellite position could be propagated");
-  return { features, total: sets.length, categories, fetchedAt: now.toISOString() };
+  return { features, total: sets.length, categories, fetchedAt: now.toISOString(), source };
 }
 
 async function launchFeatures(): Promise<{ features: FeedFeature[]; fetchedAt: string }> {
@@ -158,7 +175,7 @@ export async function satellitesFeed(): Promise<FeedPayload> {
     const result = await tleFeatures();
     return {
       features: collection(result.features),
-      source: SOURCE,
+      source: result.source,
       fetchedAt: result.fetchedAt,
       state: "live" as const,
       total: result.total,

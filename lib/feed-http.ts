@@ -13,6 +13,7 @@ const ALLOWED_HOSTS = new Set([
   "earthquake.usgs.gov",
   "firms.modaps.eosdis.nasa.gov",
   "celestrak.org",
+  "db.satnogs.org",
   "ll.thespacedevs.com",
   "api.adsb.lol",
   "api.gdeltproject.org",

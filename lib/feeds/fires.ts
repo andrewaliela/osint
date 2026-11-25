@@ -224,7 +224,7 @@ export async function firesFeed(): Promise<FeedPayload> {
       features: collection(features),
       source: `${SOURCE_PREFIX} — ${chosenLabel}`,
       fetchedAt: new Date(now).toISOString(),
-      state: failedSources.length || usingFallback ? ("degraded" as const) : ("live" as const),
+      state: features.length > 0 ? ("live" as const) : ("degraded" as const),
       reason,
     };
   });

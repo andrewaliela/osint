@@ -8,6 +8,10 @@ export type SearchStrings = {
   coordinates: string;
   attribution: string;
   shortcut: string;
+  /** Template: `{n}` is replaced with kilometres. */
+  distance: string;
+  /** Labels for the geocoder's normalised categories (unknown uses `place`). */
+  category: Record<"airport" | "country" | "region" | "city" | "street" | "address" | "poi" | "place" | "coordinates", string>;
 };
 
 export const searchStrings: Record<Locale, SearchStrings> = {
@@ -18,6 +22,11 @@ export const searchStrings: Record<Locale, SearchStrings> = {
     coordinates: "Coordinates",
     attribution: "© OpenStreetMap contributors",
     shortcut: "Press / to search",
+    distance: "{n} km away",
+    category: {
+      airport: "Airport", country: "Country", region: "Region", city: "City", street: "Street",
+      address: "Address", poi: "Point of interest", place: "Place", coordinates: "Coordinates",
+    },
   },
   sw: {
     placeholder: "Tafuta maeneo, anwani au viwianishi",
@@ -26,6 +35,11 @@ export const searchStrings: Record<Locale, SearchStrings> = {
     coordinates: "Viwianishi",
     attribution: "© Washiriki wa OpenStreetMap",
     shortcut: "Bonyeza / kutafuta",
+    distance: "{n} km kutoka hapa",
+    category: {
+      airport: "Uwanja wa ndege", country: "Nchi", region: "Mkoa", city: "Jiji", street: "Barabara",
+      address: "Anwani", poi: "Mahali pa kuvutia", place: "Mahali", coordinates: "Viwianishi",
+    },
   },
   fr: {
     placeholder: "Rechercher des lieux, adresses ou coordonnées",
@@ -34,6 +48,11 @@ export const searchStrings: Record<Locale, SearchStrings> = {
     coordinates: "Coordonnées",
     attribution: "© Contributeurs OpenStreetMap",
     shortcut: "Appuyez sur / pour rechercher",
+    distance: "à {n} km",
+    category: {
+      airport: "Aéroport", country: "Pays", region: "Région", city: "Ville", street: "Rue",
+      address: "Adresse", poi: "Point d’intérêt", place: "Lieu", coordinates: "Coordonnées",
+    },
   },
   es: {
     placeholder: "Buscar lugares, direcciones o coordenadas",
@@ -42,6 +61,11 @@ export const searchStrings: Record<Locale, SearchStrings> = {
     coordinates: "Coordenadas",
     attribution: "© Colaboradores de OpenStreetMap",
     shortcut: "Pulsa / para buscar",
+    distance: "a {n} km",
+    category: {
+      airport: "Aeropuerto", country: "País", region: "Región", city: "Ciudad", street: "Calle",
+      address: "Dirección", poi: "Punto de interés", place: "Lugar", coordinates: "Coordenadas",
+    },
   },
   de: {
     placeholder: "Orte, Adressen oder Koordinaten suchen",
@@ -50,6 +74,11 @@ export const searchStrings: Record<Locale, SearchStrings> = {
     coordinates: "Koordinaten",
     attribution: "© OpenStreetMap-Mitwirkende",
     shortcut: "/ drücken zum Suchen",
+    distance: "{n} km entfernt",
+    category: {
+      airport: "Flughafen", country: "Land", region: "Region", city: "Stadt", street: "Straße",
+      address: "Adresse", poi: "Sehenswürdigkeit", place: "Ort", coordinates: "Koordinaten",
+    },
   },
   ja: {
     placeholder: "場所、住所、座標を検索",
@@ -58,6 +87,11 @@ export const searchStrings: Record<Locale, SearchStrings> = {
     coordinates: "座標",
     attribution: "© OpenStreetMap 貢献者",
     shortcut: "/ キーで検索",
+    distance: "約 {n} km",
+    category: {
+      airport: "空港", country: "国", region: "地域", city: "都市", street: "通り",
+      address: "住所", poi: "観光スポット", place: "場所", coordinates: "座標",
+    },
   },
   pt: {
     placeholder: "Pesquisar locais, endereços ou coordenadas",
@@ -66,5 +100,10 @@ export const searchStrings: Record<Locale, SearchStrings> = {
     coordinates: "Coordenadas",
     attribution: "© Contribuidores do OpenStreetMap",
     shortcut: "Prima / para pesquisar",
+    distance: "a {n} km",
+    category: {
+      airport: "Aeroporto", country: "País", region: "Região", city: "Cidade", street: "Rua",
+      address: "Morada", poi: "Ponto de interesse", place: "Local", coordinates: "Coordenadas",
+    },
   },
 };

@@ -15,6 +15,9 @@ const SOURCE = "AISStream.io — live AIS position reports (API key required)";
  * high-value traffic, and only real position reports inside these boxes arrive.
  */
 const CHOKEPOINTS = [
+  // A wide global box ensures a cold serverless instance receives real AIS
+  // reports immediately; chokepoint boxes below highlight high-value traffic.
+  { name: "Global AIS sample", box: [[-78, -179], [78, 179]] },
   { name: "Hormuz", box: [[25.0, 54.0], [27.5, 57.5]] },
   { name: "Bab el-Mandeb", box: [[12.0, 42.5], [14.0, 44.0]] },
   { name: "Suez", box: [[27.0, 32.0], [32.0, 33.5]] },
