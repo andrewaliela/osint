@@ -17,6 +17,7 @@ import { cableLandingsFeed, cablesFeed as teleGeographyCablesFeed, infrastructur
 import { EXTRA_SOURCES } from "./catalog";
 import { feedFromSources } from "./generic";
 import { feodoFeed, openMeteoFeed, openskyFeed } from "./restricted-sources";
+import { bulkOsmFeed } from "./bulk";
 
 /** `seismicLive` is a client-layer alias for the same USGS feed as `seismic`. */
 export const FEED_ALIASES: Record<string, FeedId> = {
@@ -46,6 +47,7 @@ export const FEED_IDS = [
   "feodo",
   "openMeteo",
   "nuclear",
+  "osmPois",
 ] as const;
 
 export type FeedId = (typeof FEED_IDS)[number];
@@ -73,6 +75,7 @@ const PROVIDERS: Record<FeedId, () => Promise<FeedPayload>> = {
   feodo: feodoFeed,
   openMeteo: openMeteoFeed,
   nuclear: nuclearFeed,
+  osmPois: bulkOsmFeed,
 };
 
 export function isFeedId(id: string): id is FeedId {

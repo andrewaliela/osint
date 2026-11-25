@@ -24,9 +24,10 @@ import type { GlobeDictionary } from "@/lib/dictionaries";
 import type { Locale } from "@/lib/i18n";
 import { localePath } from "@/lib/site";
 import {
-  Activity, Building2, Cable, Camera as CameraIcon, CloudLightning, Crosshair, Flame, Globe2, Grid3X3,
-  Landmark, MapPin, MapPinned, Newspaper, Plane, Radio, Route,
-  Satellite as SatelliteIcon, Search as SearchIcon, ShieldAlert, Ship, WifiOff, Zap,
+  Activity, Bike, Building2, Cable, Camera as CameraIcon, Circle, CloudLightning, Compass, Crosshair,
+  FlaskConical, Flame, Globe2, Landmark, MapPin, MapPinned, Mountain, Newspaper, Plane, Radio,
+  Route, Satellite as SatelliteIcon, Search as SearchIcon, Send, Server, Shield, ShieldAlert, Ship,
+  TriangleAlert, Video, Waves, WifiOff, Wind, Zap,
   type LucideIcon,
 } from "lucide-react";
 import { searchStrings, type SearchStrings } from "./osint-search-strings";
@@ -200,6 +201,23 @@ const LAYER_ICONS: Record<LayerId, LucideIcon> = {
   feodo: ShieldAlert,
   openMeteo: CloudLightning,
   nuclear: Building2,
+  osmPois: MapPin,
+};
+
+/** Distinct glyphs per sub-layer so a school of data is never confused with another. */
+const SUB_LAYER_ICONS: Record<string, LucideIcon> = {
+  "sat-comms": Radio, "sat-military": Crosshair, "sat-navigation": Compass,
+  "sat-earth": CameraIcon, "sat-science": FlaskConical, "sat-other": Circle,
+  "cctv-feeds": Video, "cctv-locations": MapPin,
+  "av-live": Plane, "av-military": Shield, "av-airports": Building2,
+  "wx-events": Flame, "wx-alerts": TriangleAlert, "wx-metar": Wind,
+  "wx-pirep": Send, "wx-hazard": CloudLightning,
+  "news-reports": Newspaper, "news-geo": MapPinned,
+  "infra-datacenter": Server, "infra-dam": Waves,
+  "reg-land": Mountain, "reg-marine": Waves, "reg-city": Building2,
+  "tr-road": Route, "tr-bike": Bike, "cab-lines": Cable,
+  "osm-hospital": Crosshair, "osm-education": Building2, "osm-power": Zap,
+  "osm-industrial": Server, "osm-other": MapPin,
 };
 
 /** Apply the user's sub-layer choices to one feed without changing source data. */
@@ -374,7 +392,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   const [projection, setProjection] = useState<"globe" | "mercator">("globe");
   const [activeLayers, setActiveLayers] = useState<Record<LayerId, boolean>>(DEFAULT_ACTIVE);
   const [activeSubLayers, setActiveSubLayers] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(Object.values(SUB_LAYERS).flat().map((sub) => [sub.id, true])),
+    Object.fromEntries(Object.values(SUB_LAYERS).flat().map((sub) => [sub.id, sub.parent === "satellites" ? sub.id === "sat-military" : true])),
   );
   const activeSubLayersRef = useRef(activeSubLayers);
   const [selected, setSelected] = useState<Entity | null>(null);
@@ -389,6 +407,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   const [satellitePoints, setSatellitePoints] = useState(0);
   const [imagery, setImagery] = useState(true);
   const [terrain3d, setTerrain3d] = useState(false);
+  const [viewMode, setViewMode] = useState<"globe" | "map" | "3d">("globe");
   const [mapScale, setMapScale] = useState({ zoom: 2.0, label: "1000 km", width: 80 });
   const terrainRef = useRef(false);
   const imageryRef = useRef(true);
@@ -571,6 +590,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
           type: "raster",
           tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
           tileSize: 256,
+          maxzoom: 19,
           attribution: "Imagery © Esri, Maxar, Earthstar Geographics and the GIS User Community",
         });
         const firstDataLayer = LAYERS[0]?.id;
@@ -602,6 +622,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
             type: "raster-dem",
             tiles: ["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"],
             tileSize: 256,
+            maxzoom: 14,
             encoding: "terrarium",
             attribution: "Terrain © Mapzen / AWS Open Data",
           });
@@ -641,7 +662,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         const existing = map.getSource("rain-radar") as maplibregl.RasterTileSource | undefined;
         if (existing) existing.setTiles(tiles);
         else {
-          map.addSource("rain-radar", { type: "raster", tiles, tileSize: 256, attribution: "RainViewer radar" });
+          map.addSource("rain-radar", { type: "raster", tiles, tileSize: 256, maxzoom: 10, attribution: "RainViewer radar" });
           map.addLayer({ id: "rain-radar", type: "raster", source: "rain-radar", paint: { "raster-opacity": 0.55 } }, before);
         }
       } else if (map.getLayer("rain-radar")) {
@@ -768,8 +789,8 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         style: ONLINE_STYLE_URL,
         center: [18, 2],
         zoom: 2.0,
-        minZoom: 0.6,
-        maxZoom: 12,
+        minZoom: 0.4,
+        maxZoom: 18,
         attributionControl: { compact: false },
       });
     } catch {
@@ -1459,6 +1480,23 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     setActiveSubLayers((previous) => ({ ...previous, [id]: !previous[id] }));
   }
 
+  function chooseViewMode(mode: "globe" | "map" | "3d") {
+    setViewMode(mode);
+    setProjection(mode === "globe" ? "globe" : "mercator");
+    setTerrain3d(mode === "3d");
+    setImagery(mode !== "map");
+    const map = mapRef.current;
+    if (map) {
+      map.easeTo({
+        zoom: mode === "globe" ? 2.0 : mode === "3d" ? Math.max(map.getZoom(), 4) : Math.max(map.getZoom(), 3),
+        pitch: 0,
+        bearing: mode === "globe" ? 0 : map.getBearing(),
+        duration: 700,
+      });
+    }
+    pushFeed(`View · ${mode.toUpperCase()}`);
+  }
+
   function focusView(preset: ViewPreset) {
     const target = VIEW_PRESETS[preset];
     setViewPreset(preset);
@@ -1557,6 +1595,10 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
                               data-testid={`osint-sublayer-${sub.id}`}
                               className="h-2.5 w-2.5 shrink-0 accent-cyan-400"
                             />
+                            {(() => {
+                              const Icon = SUB_LAYER_ICONS[sub.id] ?? Circle;
+                              return <Icon size={11} strokeWidth={1.8} className="shrink-0" style={{ color: layer.color }} aria-hidden="true" />;
+                            })()}
                             <span className="min-w-0 flex-1 truncate">{d.subLayerNames[sub.id] ?? sub.id}</span>
                             <span className="hud-mono shrink-0 text-[8px] text-slate-600">{subCount.toLocaleString()}</span>
                           </label>
@@ -1708,42 +1750,6 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
             {ui.view[preset]}
           </button>
         ))}
-        <span className="hidden shrink-0 items-center gap-0.5 sm:flex">
-        <span className="mx-0.5 h-3 w-px shrink-0 bg-white/15" aria-hidden="true" />
-        <button
-          type="button"
-          data-testid="osint-terrain-toggle"
-          title={terrain3d ? "Disable 3D terrain" : "Enable 3D terrain (Mercator view)"}
-          aria-label={terrain3d ? "Disable 3D terrain" : "Enable 3D terrain"}
-          aria-pressed={terrain3d}
-          onClick={() => setTerrain3d((value) => !value)}
-          className={`osint-view-chip hud-mono ${terrain3d ? "osint-view-chip--active" : ""}`}
-        >
-          3D
-        </button>
-        <button
-          type="button"
-          data-testid="osint-imagery-toggle"
-          title={imagery ? "Switch to vector map" : "Switch to satellite imagery"}
-          aria-label={imagery ? "Switch to vector map" : "Switch to satellite imagery"}
-          aria-pressed={imagery}
-          onClick={() => setImagery((value) => !value)}
-          className={`osint-view-chip hud-mono ${imagery ? "osint-view-chip--active" : ""}`}
-        >
-          {imagery ? "SAT" : "MAP"}
-        </button>
-        <button
-          type="button"
-          data-testid="osint-view-grid"
-          title={ui.grid}
-          aria-label={ui.grid}
-          aria-pressed={graticule}
-          onClick={() => setGraticule((value) => !value)}
-          className={`osint-view-chip osint-view-chip--icon ${graticule ? "osint-view-chip--active" : ""}`}
-        >
-          <Grid3X3 size={12} aria-hidden="true" />
-        </button>
-        </span>
       </div>
 
       {/* Layered place search. Results are real geocoder/coordinate data. */}
@@ -1860,6 +1866,27 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         )}
       </div>
 
+      {/* View modes: one explicit way back to the globe, map and 3D terrain. */}
+      <div
+        className="glass-panel hud-mono pointer-events-auto absolute bottom-16 left-3 z-20 flex gap-1 p-1 text-[9px] sm:left-6"
+        data-testid="osint-view-modes"
+        role="group"
+        aria-label="Map view mode"
+      >
+        {(["globe", "map", "3d"] as const).map((mode) => (
+          <button
+            key={mode}
+            type="button"
+            data-testid={`osint-mode-${mode}`}
+            aria-pressed={viewMode === mode}
+            onClick={() => chooseViewMode(mode)}
+            className={`rounded px-2 py-1 uppercase tracking-wider ${viewMode === mode ? "bg-cyan-400/15 text-cyan-200" : "text-slate-400 hover:text-white"}`}
+          >
+            {mode}
+          </button>
+        ))}
+      </div>
+
       {/* Public information pages, always reachable from the globe. */}
       <div
         className="glass-panel hud-mono pointer-events-auto absolute bottom-10 left-3 z-20 flex gap-2 px-2 py-1 text-[9px] uppercase tracking-[0.14em] text-slate-400 sm:left-6"
@@ -1920,13 +1947,14 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         <button type="button" title={d.rotateRight} aria-label={d.rotateRight} onClick={() => rotateBy(45)} disabled={mapUnavailable} className="tool-button">↷</button>
         <button
           type="button"
-          title={projection === "globe" ? d.mercator : d.globe}
-          aria-label={projection === "globe" ? d.mercator : d.globe}
-          onClick={() => setProjection((p) => (p === "globe" ? "mercator" : "globe"))}
+          title={ui.grid}
+          aria-label={ui.grid}
+          aria-pressed={graticule}
+          onClick={() => setGraticule((value) => !value)}
           disabled={mapUnavailable}
           className="tool-button"
         >
-          {projection === "globe" ? "M" : "G"}
+          #
         </button>
         <button type="button" title={d.resetView} aria-label={d.resetView} onClick={() => resetView()} disabled={mapUnavailable} className="tool-button">⌂</button>
       </div>
