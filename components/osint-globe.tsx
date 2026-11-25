@@ -339,6 +339,8 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   const [mapFrameReady, setMapFrameReady] = useState(false);
   const [loaderState, setLoaderState] = useState<LoaderState>("loading");
   const [panelOpen, setPanelOpen] = useState(false);
+  const [railCollapsed, setRailCollapsed] = useState(false);
+  const [showUnavailable, setShowUnavailable] = useState(false);
   const [mapUnavailable, setMapUnavailable] = useState(false);
   const [offlineStyle, setOfflineStyle] = useState(false);
   const [projection, setProjection] = useState<"globe" | "mercator">("globe");
@@ -359,6 +361,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   const [satellitePoints, setSatellitePoints] = useState(0);
   const [imagery, setImagery] = useState(true);
   const [terrain3d, setTerrain3d] = useState(false);
+  const [mapScale, setMapScale] = useState({ zoom: 1.7, label: "1000 km", width: 80 });
   const terrainRef = useRef(false);
   const imageryRef = useRef(true);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -485,6 +488,11 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
 
   const counts = useMemo(
     () => Object.fromEntries(LAYER_IDS.map((id) => [id, feeds[id].collection.features.length])) as Record<LayerId, number>,
+    [feeds],
+  );
+
+  const hiddenLayerIds = useMemo(
+    () => LAYER_IDS.filter((id) => ["unavailable", "key_missing", "loading"].includes(feeds[id].state)),
     [feeds],
   );
 
@@ -1062,6 +1070,37 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     };
   }, [ready]);
 
+  // Live scale readout: metres/pixel for Web Mercator at the map centre,
+  // rounded to a readable round-distance bar. No observation data is involved.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    const update = () => {
+      const zoom = map.getZoom();
+      const lat = map.getCenter().lat;
+      const metresPerPixel = (156543.03392 * Math.cos((lat * Math.PI) / 180)) / Math.pow(2, zoom);
+      const targetPx = 84;
+      const raw = metresPerPixel * targetPx;
+      const pow = Math.pow(10, Math.floor(Math.log10(raw)));
+      const candidates = [1, 2, 5, 10].map((n) => n * pow);
+      const metres = candidates.reduce((best, value) => Math.abs(value - raw) < Math.abs(best - raw) ? value : best);
+      const width = Math.min(110, Math.max(28, Math.round(metres / metresPerPixel)));
+      const label = metres >= 1000 ? `${Math.round(metres / 1000)} km` : `${Math.round(metres)} m`;
+      setMapScale((previous) =>
+        previous.zoom === zoom && previous.label === label && previous.width === width
+          ? previous
+          : { zoom, label, width },
+      );
+    };
+    map.on("move", update);
+    map.on("zoom", update);
+    update();
+    return () => {
+      map.off("move", update);
+      map.off("zoom", update);
+    };
+  }, [ready]);
+
   // Feed client -----------------------------------------------------------
   // One generic fetch per layer. Every request has its own AbortController
   // deadline, an in-flight guard against duplicate polls, and a last-good
@@ -1364,7 +1403,10 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   // One layer list and one intel feed, shared by the desktop rail and the
   // small-screen sheet so toggles behave identically in both.
   function layerList() {
-    return LAYER_GROUPS.map((group) => (
+    const unavailable = (id: LayerId) => ["unavailable", "key_missing", "loading"].includes(feeds[id].state);
+    return (
+      <>
+        {LAYER_GROUPS.map((group) => (
       <div key={group} className="mb-3">
         <div className="mb-1 flex items-center justify-between gap-2">
           <p className="hud-mono text-[9px] uppercase tracking-[0.18em] text-slate-500">{d.layerGroups[group]}</p>
@@ -1378,7 +1420,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
           </button>
         </div>
         <ul className="space-y-1">
-          {LAYERS.filter((layer) => layer.group === group).map((layer) => {
+          {LAYERS.filter((layer) => layer.group === group && (showUnavailable || !unavailable(layer.id))).map((layer) => {
             const feed = feeds[layer.id];
             const detail = feedDetail(d, layer.id, feed);
             const Icon = LAYER_ICONS[layer.id];
@@ -1434,7 +1476,19 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
           })}
         </ul>
       </div>
-    ));
+        ))}
+        {hiddenLayerIds.length > 0 ? (
+          <button
+            type="button"
+            data-testid="osint-unavailable-toggle"
+            onClick={() => setShowUnavailable((value) => !value)}
+            className="hud-mono mt-3 w-full rounded border border-white/10 px-2 py-1 text-left text-[9px] uppercase tracking-wider text-slate-500 hover:border-white/20 hover:text-slate-300"
+          >
+            {showUnavailable ? "Hide unavailable" : `Show ${hiddenLayerIds.length} unavailable`}
+          </button>
+        ) : null}
+      </>
+    );
   }
 
   return (
@@ -1643,12 +1697,40 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         ) : null}
       </div>
 
-      {/* Desktop left rail: bounded between the status bar and the map edge. */}
-      <div className="pointer-events-none absolute bottom-6 left-6 top-16 z-10 hidden w-64 flex-col gap-2 sm:flex" data-testid="osint-layer-rail">
-        <aside aria-label={d.layerPanelTitle} className="glass-panel pointer-events-auto flex min-h-0 flex-1 flex-col p-3">
-          <p className="hud-mono mb-2 shrink-0 text-[10px] uppercase tracking-[0.2em] text-cyan-300">{d.layerPanelTitle}</p>
-          <div className="osint-layer-scroll -mr-1 min-h-0 flex-1 overflow-y-auto pr-1">{layerList()}</div>
-        </aside>
+      {/* Desktop left rail: collapsible, padded at the foot now that the feed is gone. */}
+      <div
+        className={`pointer-events-none absolute bottom-6 left-6 top-16 z-10 hidden flex-col gap-2 sm:flex ${railCollapsed ? "w-12" : "w-64"}`}
+        data-testid="osint-layer-rail"
+      >
+        {railCollapsed ? (
+          <button
+            type="button"
+            data-testid="osint-rail-expand"
+            aria-label={d.layerPanelTitle}
+            title={d.layerPanelTitle}
+            onClick={() => setRailCollapsed(false)}
+            className="glass-panel pointer-events-auto flex h-10 w-12 shrink-0 items-center justify-center text-cyan-200 hover:text-white"
+          >
+            ☰
+          </button>
+        ) : (
+          <aside aria-label={d.layerPanelTitle} className="glass-panel pointer-events-auto flex min-h-0 flex-1 flex-col p-3 pb-5">
+            <div className="mb-2 flex shrink-0 items-center justify-between gap-2">
+              <p className="hud-mono text-[10px] uppercase tracking-[0.2em] text-cyan-300">{d.layerPanelTitle}</p>
+              <button
+                type="button"
+                data-testid="osint-rail-collapse"
+                aria-label="Collapse intelligence layers"
+                title="Collapse"
+                onClick={() => setRailCollapsed(true)}
+                className="hud-mono rounded px-1 text-[11px] text-slate-500 hover:bg-white/5 hover:text-white"
+              >
+                ‹
+              </button>
+            </div>
+            <div className="osint-layer-scroll -mr-1 min-h-0 flex-1 overflow-y-auto pb-2 pr-1">{layerList()}</div>
+          </aside>
+        )}
       </div>
 
       {/* Small screens: the layers and feed collapse behind one toggle so the
@@ -1667,7 +1749,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         <div
           id="osint-mobile-panel"
           data-testid="osint-mobile-panel"
-          className="glass-panel fixed inset-x-2 bottom-10 z-30 flex max-h-[68dvh] flex-col gap-2 p-3 sm:hidden"
+          className="glass-panel fixed inset-x-2 bottom-10 z-30 flex max-h-[68dvh] flex-col gap-2 p-3 pb-5 sm:hidden"
         >
           <div className="flex shrink-0 items-center justify-between">
             <p className="hud-mono text-[10px] uppercase tracking-[0.2em] text-cyan-300">{d.layerPanelTitle}</p>
@@ -1676,6 +1758,18 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
           <div className="osint-layer-scroll min-h-0 flex-1 overflow-y-auto">{layerList()}</div>
         </div>
       ) : null}
+
+      {/* Live zoom and distance scale, matching the operations HUD pattern. */}
+      <div
+        className="glass-panel hud-mono pointer-events-none absolute bottom-10 right-3 z-10 flex items-center gap-2 px-2 py-1 text-[9px] text-slate-400 sm:right-6"
+        data-testid="osint-scale"
+        aria-label="Map scale"
+      >
+        <span className="text-cyan-300">Z {mapScale.zoom.toFixed(1)}</span>
+        <span className="h-2 w-px bg-white/15" aria-hidden="true" />
+        <span className="relative block h-2 border-b border-l border-r border-slate-400" style={{ width: mapScale.width }} aria-hidden="true" />
+        <span>{mapScale.label}</span>
+      </div>
 
       {/* Tool rail: vertically centred and height-capped so it clears both
           markers near the top and the attribution at the bottom. */}

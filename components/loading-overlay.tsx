@@ -35,17 +35,19 @@ export function LoadingOverlay({
       aria-live="polite"
       aria-busy={!leaving}
     >
-      <div className="osint-loader__infographic" aria-hidden="true">
-        <span className="osint-loader__halo" />
-        <span className="osint-loader__scan" />
+      <div className="osint-loader__infographic">
+        <span className="osint-loader__halo" aria-hidden="true" />
+        <div className="osint-loader__center">
+          <p className="osint-loader__brand hud-mono">OPEN SOURCE INTELLIGENCE FRAMEWORK</p>
+          <div className="osint-loader__track" aria-hidden="true">
+            <span className="osint-loader__bar" />
+          </div>
+          <p className="osint-loader__status hud-mono">
+            {failed ? strings.failed : leaving ? strings.ready : strings.status}
+          </p>
+        </div>
+        <span className="osint-loader__scan" aria-hidden="true" />
       </div>
-      <p className="osint-loader__brand hud-mono">OPEN SOURCE INTELLIGENCE FRAMEWORK</p>
-      <div className="osint-loader__track" aria-hidden="true">
-        <span className="osint-loader__bar" />
-      </div>
-      <p className="osint-loader__status hud-mono">
-        {failed ? strings.failed : leaving ? strings.ready : strings.status}
-      </p>
     </div>
   );
 }

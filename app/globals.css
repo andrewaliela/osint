@@ -137,11 +137,25 @@ body {
   border: 1px dashed rgba(212, 175, 55, 0.22);
   border-radius: 50%;
 }
+.osint-loader__center {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.35rem;
+  width: 100%;
+  padding: 1rem 1.25rem;
+  line-height: 1.6;
+}
 .osint-loader__scan {
   position: absolute;
-  left: 12%; right: 12%;
+  z-index: 2;
+  left: 8%; right: 8%;
   top: -18%; height: 18%;
-  background: linear-gradient(180deg, transparent, rgba(0, 229, 255, 0.2), transparent);
+  background: linear-gradient(180deg, transparent, rgba(0, 229, 255, 0.24), transparent);
+  pointer-events: none;
   animation: osint-scan 2.4s ease-in-out infinite;
 }
 @keyframes osint-halo {
@@ -152,8 +166,8 @@ body {
   0% { top: -18%; }
   100% { top: 100%; }
 }
-.osint-loader__brand { margin-top: 0.6rem; font-size: 11px; letter-spacing: 0.28em; color: #d4af37; text-align: center; }
-.osint-loader__track { width: min(64vw, 260px); height: 2px; overflow: hidden; background: rgba(255, 255, 255, 0.12); }
+.osint-loader__brand { font-size: 10px; letter-spacing: 0.22em; color: #d4af37; text-align: center; }
+.osint-loader__track { width: min(64vw, 230px); height: 2px; overflow: hidden; background: rgba(255, 255, 255, 0.12); }
 .osint-loader__bar {
   display: block;
   height: 100%;
@@ -347,6 +361,11 @@ body {
   left: 22%; top: 48%; width: 36px; height: 36px;
   background: linear-gradient(#d9c79e, #8f7954);
 }
+.osint-planet--saturn::after {
+  content: ""; position: absolute; left: -42%; top: 37%;
+  width: 184%; height: 26%; border: 2px solid rgba(220, 200, 160, 0.5);
+  border-radius: 50%; transform: rotate(-18deg);
+}
 .osint-planet--mars {
   left: 49%; top: 4%; width: 19px; height: 19px;
   background: radial-gradient(circle at 35% 30%, #e08b62, #8c3b2a);
@@ -364,29 +383,14 @@ body {
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background: radial-gradient(circle at 50% 48%, rgba(0, 140, 255, 0.09) 0, rgba(22, 92, 190, 0.055) 26vmin, transparent 44vmin);
-}
-.osint-atmosphere::before,
-.osint-atmosphere::after {
-  content: "";
-  position: absolute;
-  left: 50%; top: 50%;
-  width: calc(var(--globe-radius, 240px) * 2);
-  height: calc(var(--globe-radius, 240px) * 2);
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  pointer-events: none;
-}
-/* A soft sunward highlight and a tight cyan limb, both tracking globe zoom. */
-.osint-atmosphere::before {
-  background: radial-gradient(circle at 34% 30%, rgba(175, 225, 255, 0.16), transparent 48%);
-  mix-blend-mode: screen;
-}
-.osint-atmosphere::after {
-  box-shadow:
-    0 0 26px 5px rgba(96, 196, 255, 0.3),
-    0 0 68px 18px rgba(70, 165, 255, 0.16),
-    inset 0 0 30px rgba(120, 210, 255, 0.14);
+  --limb-r: var(--globe-radius, 240px);
+  background:
+    radial-gradient(circle at 50% 50%,
+      transparent calc(var(--limb-r) - 12px),
+      rgba(120, 205, 255, 0.13) calc(var(--limb-r) + 2px),
+      rgba(74, 150, 240, 0.075) calc(var(--limb-r) + 30px),
+      transparent calc(var(--limb-r) + 86px)),
+    radial-gradient(circle at 38% 36%, rgba(175, 225, 255, 0.09), transparent calc(var(--limb-r) + 110px));
 }
 .osint-limb {
   position: absolute;
@@ -394,7 +398,6 @@ body {
   z-index: 1;
   pointer-events: none;
   box-shadow: inset 0 0 170px rgba(0, 0, 0, 0.42);
-  background: radial-gradient(circle at 50% 48%, transparent 0 30vmin, rgba(96, 172, 255, 0.022) 33vmin, transparent 44vmin);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -411,8 +414,8 @@ body {
   background-image: url("/nebula.jpg");
   background-size: cover;
   background-position: center;
-  opacity: 0.52;
-  filter: blur(2px) saturate(1.15);
+  opacity: 0.24;
+  filter: blur(2px) saturate(0.95);
   mix-blend-mode: screen;
   animation: osint-nebula-drift 120s ease-in-out infinite alternate;
 }
@@ -423,3 +426,31 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .osint-nebula { animation: none; }
 }
+
+/* Static information pages: documentation and privacy. */
+.osint-doc-page {
+  position: relative;
+  min-height: 100dvh;
+  overflow-y: auto;
+  background: radial-gradient(circle at 70% 0%, rgba(24, 52, 96, 0.5), transparent 55%), #04040a;
+  color: #cbd5e1;
+  padding: 5rem 1.25rem 3rem;
+}
+.osint-doc-header,
+.osint-doc-body,
+.osint-doc-footer { max-width: 58rem; margin: 0 auto; }
+.osint-doc-header h1 { margin: 0.6rem 0 0.4rem; font-size: clamp(1.6rem, 4vw, 2.4rem); font-weight: 600; color: #f8fafc; }
+.osint-doc-lead { max-width: 46rem; color: #94a3b8; line-height: 1.7; }
+.osint-doc-link { color: #67e8f9; text-decoration: underline; text-underline-offset: 3px; }
+.osint-doc-header .osint-doc-link { display: inline-block; margin-top: 1rem; font-size: 0.75rem; }
+.osint-doc-body { margin-top: 2rem; }
+.osint-doc-section { margin-bottom: 2.25rem; scroll-margin-top: 5rem; }
+.osint-doc-section h2 { margin-bottom: 0.7rem; font-size: 1.05rem; font-weight: 600; color: #e2e8f0; }
+.osint-doc-section p { margin-bottom: 0.7rem; line-height: 1.75; font-size: 0.9rem; }
+.osint-doc-list { display: flex; flex-wrap: wrap; gap: 0.4rem 1.25rem; padding-left: 1rem; line-height: 1.8; font-size: 0.85rem; }
+.osint-doc-note { color: #94a3b8; font-size: 0.8rem; }
+.osint-doc-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+.osint-doc-table th, .osint-doc-table td { border-bottom: 1px solid rgba(255,255,255,0.08); padding: 0.55rem 0.6rem; text-align: left; vertical-align: top; }
+.osint-doc-table th { color: #67e8f9; font-weight: 500; }
+.osint-doc-page code { font-family: ui-monospace, monospace; font-size: 0.8em; color: #a5f3fc; }
+.osint-doc-footer { display: flex; gap: 0.6rem; align-items: center; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 1.25rem; font-size: 0.8rem; color: #64748b; }
