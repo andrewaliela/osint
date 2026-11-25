@@ -1858,7 +1858,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         aria-expanded={panelOpen}
         aria-controls="osint-mobile-panel"
         onClick={() => setPanelOpen((open) => !open)}
-        className="glass-panel hud-mono pointer-events-auto absolute bottom-10 left-3 z-30 flex items-center gap-2 px-3 py-2 text-[10px] uppercase tracking-[0.18em] text-cyan-200 sm:hidden"
+        className="glass-panel hud-mono pointer-events-auto absolute bottom-28 left-3 z-30 flex items-center gap-2 px-3 py-2 text-[10px] uppercase tracking-[0.18em] text-cyan-200 sm:hidden"
       >
         <span aria-hidden="true">{panelOpen ? "✕" : "☰"}</span>{d.layerPanelTitle}
       </button>
@@ -1878,7 +1878,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
 
       {/* Floating bottom-left controls: two layers (MAP/SAT) and two views (2D/3D). */}
       <div
-        className="glass-panel hud-mono pointer-events-auto absolute bottom-14 left-3 z-20 flex items-center gap-1 p-1 text-[9px] sm:left-6"
+        className="glass-panel hud-mono pointer-events-auto absolute bottom-16 left-3 z-20 flex items-center gap-1 p-1 text-[9px] sm:left-6"
         data-testid="osint-view-modes"
         role="group"
         aria-label="Map view controls"
@@ -1900,7 +1900,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         </span>
       </div>
       <div
-        className="glass-panel hud-mono pointer-events-none absolute bottom-10 left-3 z-20 flex items-center gap-2 px-2 py-1 text-[9px] text-slate-400 sm:left-6"
+        className="glass-panel hud-mono pointer-events-none absolute bottom-8 left-3 z-20 flex items-center gap-2 px-2 py-1 text-[9px] text-slate-400 sm:left-6"
         data-testid="osint-scale"
         aria-label="Map scale"
       >
