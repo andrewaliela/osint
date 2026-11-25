@@ -383,7 +383,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   const [panelOpen, setPanelOpen] = useState(false);
   const [railCollapsed, setRailCollapsed] = useState(true);
   const [showUnavailable, setShowUnavailable] = useState(false);
-  const [showDegraded, setShowDegraded] = useState(false);
+  const [showDegraded, setShowDegraded] = useState(true);
   const [rainOverlay, setRainOverlay] = useState(true);
   const [cloudOverlay, setCloudOverlay] = useState(true);
   const [rainFrame, setRainFrame] = useState<{ host: string; path: string } | null>(null);
