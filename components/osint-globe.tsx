@@ -300,8 +300,8 @@ type SatTrack = { lng: number; lat: number; altKm: number; at: number };
 
 const DEFAULT_ON: LayerId[] = [
   "aviation", "traffic", "satellites", "cctv", "openMeteo", "weather",
-  "nuclear", "feodo", "cyber", "malware",
-  "fires", "seismic", "seismicLive", "conflict",
+  "nuclear", "feodo", "cyber", "malware", "conflict",
+  "netOutages", "attackOrigins",
 ];
 const DEFAULT_ACTIVE = Object.fromEntries(
   LAYER_IDS.map((id) => [id, DEFAULT_ON.includes(id)]),
@@ -411,7 +411,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   const [activeLayers, setActiveLayers] = useState<Record<LayerId, boolean>>(DEFAULT_ACTIVE);
   const [activeSubLayers, setActiveSubLayers] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(Object.values(SUB_LAYERS).flat().map((sub) => {
-      if (["sat-comms", "av-airports", "cctv-locations", "wx-events", "wx-metar", "wx-pirep", "wx-hazard"].includes(sub.id)) {
+      if (["sat-comms", "sat-other", "av-airports", "cctv-locations", "wx-events", "wx-metar", "wx-pirep", "wx-hazard"].includes(sub.id)) {
         return [sub.id, false];
       }
       return [sub.id, true];
@@ -1484,7 +1484,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     const timer = window.setInterval(() => {
       if (reduce || !mapRef.current || Date.now() - lastInteractionRef.current < 20_000) return;
       autoRotatingRef.current = true;
-      mapRef.current.rotateTo((mapRef.current.getBearing() + 0.22) % 360, { duration: 0 });
+      mapRef.current.rotateTo((mapRef.current.getBearing() + 0.10) % 360, { duration: 0 });
       autoRotatingRef.current = false;
     }, 400);
     return () => {
