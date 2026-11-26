@@ -1481,11 +1481,17 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     let reduce = motion?.matches ?? false;
     const onMotion = (event: MediaQueryListEvent) => { reduce = event.matches; };
     motion?.addEventListener?.("change", onMotion);
+    // Read-only observability: lets verification confirm idle motion and an
+    // immediate pause without touching React state or the map's click path.
+    const bearingEl = document.querySelector('[data-testid="osint-globe"]');
+    const publish = () => bearingEl?.setAttribute("data-map-bearing", map.getBearing().toFixed(2));
+    publish();
     const timer = window.setInterval(() => {
       if (reduce || !mapRef.current || Date.now() - lastInteractionRef.current < 20_000) return;
       autoRotatingRef.current = true;
       mapRef.current.rotateTo((mapRef.current.getBearing() + 0.10) % 360, { duration: 0 });
       autoRotatingRef.current = false;
+      publish();
     }, 400);
     return () => {
       events.forEach((name) => map.off(name as Parameters<typeof map.on>[0], note));

@@ -303,8 +303,9 @@ body {
   from { transform: translateX(-50%); }
   to { transform: translateX(0); }
 }
-/* Keep the basemap attribution visible above the ticker strip. */
-.maplibregl-ctrl-bottom-right { bottom: 28px; }
+/* Keep the basemap attribution visible above the ticker strip. MapLibre sets
+   an inline `bottom: 0` on this container, so the override must be important. */
+.maplibregl-ctrl-bottom-right { bottom: 28px !important; }
 
 @media (prefers-reduced-motion: reduce) {
   .osint-starfield, .osint-starfield::before, .osint-starfield::after,
