@@ -2,7 +2,7 @@
 // Writes data/local/osm-bulk.json only from real Overpass responses. Checkpoints
 // after every region so a timeout still leaves an honest partial artifact.
 // Never invents features; failures are recorded in the report.
-import { writeFile, mkdir, rename, readFile } from "node:fs/promises";
+import { writeFile, rename, readFile } from "node:fs/promises";
 import path from "node:path";
 
 const OUT = path.join(process.cwd(), "data", "local", "osm-bulk.json");
@@ -73,7 +73,8 @@ async function loadCheckpoint() {
 }
 
 async function save(report) {
-  const { done, ...persisted } = report;
+  const persisted = { ...report };
+  delete persisted.done;
   const tmp = `${OUT}.tmp`;
   await writeFile(tmp, JSON.stringify(persisted));
   await rename(tmp, OUT);
