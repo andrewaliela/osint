@@ -1,9 +1,9 @@
 import type { NextConfig } from "next";
 
-// Normal Next.js app (Vercel serverless route handlers at /api/feeds/[id]).
+// Normal Next.js app hosted on Vercel (serverless handlers at /api/feeds/[id]).
 // Pages remain prerenderable; only the feed API is request-time. Security
-// headers live here because Vercel has no nginx layer; the self-hosted nginx
-// config carries the identical set. Never weaken these values.
+// headers are applied by Next.js here, both on Vercel and under `next start` locally.
+// Never weaken these values.
 const SECURITY_HEADERS = [
   { key: "Access-Control-Allow-Origin", value: "https://osint.andrewaliela.com" },
   { key: "Vary", value: "Origin" },

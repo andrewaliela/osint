@@ -19,9 +19,9 @@ npm run dev
 
 `npm run prebuild` (also run automatically by `npm run dev` and `npm run build`) copies the pinned MapLibre worker and its shared module into `public/vendor/maplibre/6.7.0/`. These files are committed so a build that skips lifecycle scripts still serves a working map. The client calls `maplibregl.setWorkerUrl()` against that local path; no CDN worker and no API key are used.
 
-`docker compose up --build` serves the exported site on host port `8111`. For local Compose the external `raven-edge` network must exist (or be created); the deploy Compose file binds no host port and relies on the shared edge.
+`npm run build && npm run start` serves the production build locally on port 3000; use `npm run dev` for development. Vercel runs the same build for deployments.
 
-The nginx policy keeps the existing hardening and adds a narrow `connect-src` allowlist for `basemaps.cartocdn.com` (basemap tiles/style) and `earthquake.usgs.gov` (optional feed), plus an explicit `worker-src 'self'`. No other origin is granted script, style, font or network access.
+The security policy in `next.config.ts` keeps the existing hardening and adds a narrow `connect-src` allowlist for `basemaps.cartocdn.com` (basemap tiles/style) and `earthquake.usgs.gov` (optional feed), plus an explicit `worker-src 'self'`. No other origin is granted script, style, font or network access.
 
 ## Environment variables
 
@@ -64,7 +64,6 @@ node scripts/check-secrets.mjs
 node scripts/check-i18n.mjs
 npm run lint
 npm run build
-docker compose config -q
 # After a build, confirm seven locales, emitted globe CSS/JS and no stale copy:
 npm run build   # expect prerendered locale pages + ƒ /api/feeds/[id] + ƒ /health
 grep -riE 'placeholder|coming soon' app components lib out --exclude-dir=_next # must be empty
@@ -74,7 +73,7 @@ The build prerenders all seven locale pages and emits the serverless `/api/feeds
 
 ## Deployment
 
-Pushes to `staging` or `production` run validation, build a runtime image and deploy it through the host's shared edge and deploy script. Nothing in this repository deploys on its own. A domain assignment for this surface is recorded as an open decision in `docs/prd.md` where applicable.
+This is a Next.js application hosted on Vercel at `osint.andrewaliela.com`. Vercel builds and deploys production from `main` and creates preview deployments for pull requests; the GitHub Actions workflow validates the source and performs the production deployment using the Vercel CLI. The deploy step needs `VERCEL_TOKEN`, `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` as repository secrets. Feed keys and public `NEXT_PUBLIC_*` values are configured in the Vercel project settings (see Environment variables above).
 
 ## Documentation
 

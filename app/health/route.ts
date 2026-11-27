@@ -1,7 +1,7 @@
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-/** Liveness probe for the Node runtime (replaces the old nginx /health). */
+/** Liveness probe for the Next.js runtime. */
 export function GET(): Response {
   return new Response("ok", {
     status: 200,

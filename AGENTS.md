@@ -7,3 +7,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## Hosting
+
+This is a Next.js application hosted on Vercel, not a self-hosted container deployment. Local work uses `npm run dev` for development and `npm run build` followed by `npm run start` for the production build. Vercel builds and deploys the same source; keep the seven locales, SEO metadata and the security headers in `next.config.ts` intact.
