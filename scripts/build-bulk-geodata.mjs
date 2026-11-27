@@ -1,7 +1,8 @@
-// Bounded bulk OSM ingestion. Run locally with `npm run build:bulk`.
-// Writes data/local/osm-bulk.json only from real Overpass responses.
+// Bounded, resumable bulk OSM ingestion. Run locally with `npm run build:bulk`.
+// Writes data/local/osm-bulk.json only from real Overpass responses. Checkpoints
+// after every region so a timeout still leaves an honest partial artifact.
 // Never invents features; failures are recorded in the report.
-import { writeFile, mkdir } from "node:fs/promises";
+import { writeFile, mkdir, rename, readFile } from "node:fs/promises";
 import path from "node:path";
 
 const OUT = path.join(process.cwd(), "data", "local", "osm-bulk.json");
@@ -35,7 +36,7 @@ const CATEGORIES = [
 
 function queryFor([, south, west, north, east]) {
   const parts = CATEGORIES.map(([selector]) => `nwr[${selector}](${south},${west},${north},${east});`).join("");
-  return `[out:json][timeout:120];(${parts});out center ${25000};`;
+  return `[out:json][timeout:60];(${parts});out center ${25000};`;
 }
 
 async function fetchRegion(name, query) {
@@ -46,7 +47,7 @@ async function fetchRegion(name, query) {
         method: "POST",
         headers: { "User-Agent": "raven-osint-bulk/1.0", "Content-Type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams({ data: query }),
-        signal: AbortSignal.timeout(150_000),
+        signal: AbortSignal.timeout(90_000),
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const buffer = await response.arrayBuffer();
@@ -59,14 +60,39 @@ async function fetchRegion(name, query) {
   throw new Error(lastError?.message ?? "all endpoints failed");
 }
 
+async function loadCheckpoint() {
+  try {
+    const report = JSON.parse(await readFile(OUT, "utf8"));
+    if (!Array.isArray(report.features)) return null;
+    const done = new Set(Object.keys(report.regionEndpoints ?? {}));
+    for (const failure of report.failures ?? []) done.add(String(failure).split(":")[0]);
+    return { ...report, done };
+  } catch {
+    return null;
+  }
+}
+
+async function save(report) {
+  const { done, ...persisted } = report;
+  const tmp = `${OUT}.tmp`;
+  await writeFile(tmp, JSON.stringify(persisted));
+  await rename(tmp, OUT);
+}
+
 async function main() {
-  const features = [];
-  const failures = [];
-  const regionEndpoints = {};
+  const previous = await loadCheckpoint();
+  const features = previous?.features ?? [];
+  const failures = previous?.failures ?? [];
+  const regionEndpoints = previous?.regionEndpoints ?? {};
+  const done = previous?.done ?? new Set();
+  const resumed = done.size > 0;
+  if (resumed) process.stdout.write(`resuming: ${done.size} regions already recorded, ${features.length} features\n`);
+
   for (const region of REGIONS) {
     const name = region[0];
+    if (done.has(name)) continue;
     let ok = false;
-    for (let attempt = 1; attempt <= 3 && !ok; attempt += 1) {
+    for (let attempt = 1; attempt <= 2 && !ok; attempt += 1) {
       try {
         const { data, endpoint } = await fetchRegion(name, queryFor(region));
         regionEndpoints[name] = endpoint;
@@ -80,25 +106,20 @@ async function main() {
         ok = true;
         process.stdout.write(`${name}: ${data.elements?.length ?? 0} elements\n`);
       } catch (error) {
-        if (attempt === 3) failures.push(`${name}: ${error.message}`);
+        if (attempt === 2) failures.push(`${name}: ${error.message}`);
         await new Promise((resolve) => setTimeout(resolve, GAP_MS * attempt));
       }
     }
+    done.add(name);
+    await save({
+      generatedAt: new Date().toISOString(), source: "OpenStreetMap Overpass (ODbL 1.0)",
+      endpoints: ENDPOINTS, regionEndpoints, regions: REGIONS.map((r) => r[0]),
+      failures, count: features.length, features, done,
+    });
     await new Promise((resolve) => setTimeout(resolve, GAP_MS));
     if (features.length >= MAX_FEATURES) break;
   }
-  const report = {
-    generatedAt: new Date().toISOString(),
-    source: "OpenStreetMap Overpass (ODbL 1.0)",
-    endpoints: ENDPOINTS,
-    regionEndpoints,
-    regions: REGIONS.map((r) => r[0]),
-    failures,
-    count: features.length,
-    features,
-  };
-  await mkdir(path.dirname(OUT), { recursive: true });
-  await writeFile(OUT, JSON.stringify(report));
+
   process.stdout.write(`wrote ${OUT}: ${features.length} features, ${failures.length} region failures\n`);
 }
 
