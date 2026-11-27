@@ -5,7 +5,13 @@ import { writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 
 const OUT = path.join(process.cwd(), "data", "local", "osm-bulk.json");
-const ENDPOINT = "https://overpass-api.de/api/interpreter";
+// Prefer the endpoint that is currently serving this environment; the
+// canonical endpoint has been returning 406/502 during this programme. Every
+// response is still recorded with the endpoint that produced it.
+const ENDPOINTS = [
+  "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "https://overpass-api.de/api/interpreter",
+];
 const GAP_MS = 1500;
 const MAX_BYTES = 32 * 1024 * 1024;
 const MAX_FEATURES = 500_000;
@@ -29,31 +35,41 @@ const CATEGORIES = [
 
 function queryFor([, south, west, north, east]) {
   const parts = CATEGORIES.map(([selector]) => `nwr[${selector}](${south},${west},${north},${east});`).join("");
-  return `[out:json][timeout:60];(${parts});out center ${5000};`;
+  return `[out:json][timeout:120];(${parts});out center ${25000};`;
 }
 
 async function fetchRegion(name, query) {
-  const response = await fetch(ENDPOINT, {
-    method: "POST",
-    headers: { "User-Agent": "raven-osint-bulk/1.0", "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ data: query }),
-    signal: AbortSignal.timeout(90_000),
-  });
-  if (!response.ok) throw new Error(`${name}: HTTP ${response.status}`);
-  const buffer = await response.arrayBuffer();
-  if (buffer.byteLength > MAX_BYTES) throw new Error(`${name}: response too large`);
-  return JSON.parse(new TextDecoder().decode(buffer));
+  let lastError;
+  for (const endpoint of ENDPOINTS) {
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "User-Agent": "raven-osint-bulk/1.0", "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ data: query }),
+        signal: AbortSignal.timeout(150_000),
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const buffer = await response.arrayBuffer();
+      if (buffer.byteLength > MAX_BYTES) throw new Error("response too large");
+      return { data: JSON.parse(new TextDecoder().decode(buffer)), endpoint };
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw new Error(lastError?.message ?? "all endpoints failed");
 }
 
 async function main() {
   const features = [];
   const failures = [];
+  const regionEndpoints = {};
   for (const region of REGIONS) {
     const name = region[0];
     let ok = false;
     for (let attempt = 1; attempt <= 3 && !ok; attempt += 1) {
       try {
-        const data = await fetchRegion(name, queryFor(region));
+        const { data, endpoint } = await fetchRegion(name, queryFor(region));
+        regionEndpoints[name] = endpoint;
         for (const el of data.elements ?? []) {
           const lat = el.lat ?? el.center?.lat;
           const lon = el.lon ?? el.center?.lon;
@@ -74,7 +90,8 @@ async function main() {
   const report = {
     generatedAt: new Date().toISOString(),
     source: "OpenStreetMap Overpass (ODbL 1.0)",
-    endpoint: ENDPOINT,
+    endpoints: ENDPOINTS,
+    regionEndpoints,
     regions: REGIONS.map((r) => r[0]),
     failures,
     count: features.length,
