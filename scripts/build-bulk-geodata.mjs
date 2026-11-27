@@ -1,0 +1,88 @@
+// Bounded bulk OSM ingestion. Run locally with `npm run build:bulk`.
+// Writes data/local/osm-bulk.json only from real Overpass responses.
+// Never invents features; failures are recorded in the report.
+import { writeFile, mkdir } from "node:fs/promises";
+import path from "node:path";
+
+const OUT = path.join(process.cwd(), "data", "local", "osm-bulk.json");
+const ENDPOINT = "https://overpass-api.de/api/interpreter";
+const GAP_MS = 1500;
+const MAX_BYTES = 32 * 1024 * 1024;
+const MAX_FEATURES = 500_000;
+
+const REGIONS = [
+  ["Kenya", -5, 33.5, 6, 42], ["Tanzania", -12, 29, -1, 41], ["Uganda", -2, 29, 5, 35],
+  ["Rwanda", -3, 28.8, -1, 31], ["Ethiopia", 3, 33, 15, 48], ["Nigeria", 4, 2.5, 14, 15],
+  ["Ghana", 4.5, -3.5, 11.5, 1.5], ["South Africa", -35, 16, -22, 33], ["Egypt", 21, 24, 32, 37],
+  ["DRC", -13, 12, 5, 32], ["Morocco", 27, -10, 36, -1], ["Senegal", 12, -17, 17, -11],
+  ["Europe", 35, -10, 60, 30], ["Middle East", 12, 34, 40, 60], ["South Asia", 5, 65, 30, 90],
+  ["South East Asia", -10, 95, 20, 125], ["East Asia", 18, 100, 50, 145], ["Americas North", 15, -130, 60, -60],
+  ["Americas South", -55, -82, 12, -34], ["Oceania", -45, 110, -10, 180],
+];
+
+const CATEGORIES = [
+  ['amenity~"hospital|clinic|pharmacy|school|university|police|fire_station|bank|atm|post_office"', "services"],
+  ['power~"plant|generator|substation|line"', "power"],
+  ['industrial~"factory|warehouse|mine|quarry"', "industrial"],
+  ['natural~"peak|volcano|spring|cave"', "natural"],
+];
+
+function queryFor([, south, west, north, east]) {
+  const parts = CATEGORIES.map(([selector]) => `nwr[${selector}](${south},${west},${north},${east});`).join("");
+  return `[out:json][timeout:60];(${parts});out center ${5000};`;
+}
+
+async function fetchRegion(name, query) {
+  const response = await fetch(ENDPOINT, {
+    method: "POST",
+    headers: { "User-Agent": "raven-osint-bulk/1.0", "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ data: query }),
+    signal: AbortSignal.timeout(90_000),
+  });
+  if (!response.ok) throw new Error(`${name}: HTTP ${response.status}`);
+  const buffer = await response.arrayBuffer();
+  if (buffer.byteLength > MAX_BYTES) throw new Error(`${name}: response too large`);
+  return JSON.parse(new TextDecoder().decode(buffer));
+}
+
+async function main() {
+  const features = [];
+  const failures = [];
+  for (const region of REGIONS) {
+    const name = region[0];
+    let ok = false;
+    for (let attempt = 1; attempt <= 3 && !ok; attempt += 1) {
+      try {
+        const data = await fetchRegion(name, queryFor(region));
+        for (const el of data.elements ?? []) {
+          const lat = el.lat ?? el.center?.lat;
+          const lon = el.lon ?? el.center?.lon;
+          if (typeof lat !== "number" || typeof lon !== "number") continue;
+          features.push({ id: `osm-${el.type}-${el.id}`, lat, lon, tags: el.tags ?? {}, region: name });
+          if (features.length >= MAX_FEATURES) break;
+        }
+        ok = true;
+        process.stdout.write(`${name}: ${data.elements?.length ?? 0} elements\n`);
+      } catch (error) {
+        if (attempt === 3) failures.push(`${name}: ${error.message}`);
+        await new Promise((resolve) => setTimeout(resolve, GAP_MS * attempt));
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, GAP_MS));
+    if (features.length >= MAX_FEATURES) break;
+  }
+  const report = {
+    generatedAt: new Date().toISOString(),
+    source: "OpenStreetMap Overpass (ODbL 1.0)",
+    endpoint: ENDPOINT,
+    regions: REGIONS.map((r) => r[0]),
+    failures,
+    count: features.length,
+    features,
+  };
+  await mkdir(path.dirname(OUT), { recursive: true });
+  await writeFile(OUT, JSON.stringify(report));
+  process.stdout.write(`wrote ${OUT}: ${features.length} features, ${failures.length} region failures\n`);
+}
+
+main().catch((error) => { console.error(error); process.exitCode = 1; });

@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { getCached } from "../feed-cache";
 import { collection, pointFeature, payloadFrom, type FeedFeature, type FeedPayload } from "../feed-contract";
 import { fetchJson } from "../feed-http";
@@ -32,6 +34,27 @@ function categoryOf(tags: Record<string, string>): string {
 
 export async function bulkOsmFeed(): Promise<FeedPayload> {
   const value = await getCached("bulk:osm-pois", 24 * 60 * 60_000, async () => {
+    // Prefer a precomputed, provenance-bound artifact produced by `npm run build:bulk`.
+    try {
+      const text = await readFile(path.join(process.cwd(), "data", "local", "osm-bulk.json"), "utf8");
+      const stored = JSON.parse(text) as { count?: number; features?: Array<{ id: string; lat: number; lon: number; region: string; tags?: Record<string, string> }> };
+      if (stored.count && stored.features?.length) {
+        return {
+          features: collection(stored.features.map((row) => pointFeature(
+            row.id,
+            row.tags?.name ?? `${categoryOf(row.tags ?? {})} ${row.id}`,
+            `OpenStreetMap mapped feature · ${categoryOf(row.tags ?? {})} · ${row.region} · © OpenStreetMap contributors (ODbL 1.0)`,
+            row.lon,
+            row.lat,
+            categoryOf(row.tags ?? {}),
+          ))),
+          source: "OpenStreetMap Overpass bulk precompute (ODbL 1.0)",
+          fetchedAt: new Date().toISOString(),
+        };
+      }
+    } catch {
+      // No artifact yet: fall through to the bounded live fetch.
+    }
     const features: FeedFeature[] = [];
     const failed: string[] = [];
     for (const [name, south, west, north, east] of REGIONS) {
