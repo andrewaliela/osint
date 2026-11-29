@@ -1769,7 +1769,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       </div>
 
       {/* Layered place search. Results are real geocoder/coordinate data. */}
-      <div className="osint-search glass-panel pointer-events-auto absolute left-1/2 top-[6.5rem] z-30 w-[min(90vw,32rem)] -translate-x-1/2 sm:top-[7.5rem]" data-testid="osint-search">
+      <div className="osint-search glass-panel pointer-events-auto absolute left-1/2 top-14 z-30 w-[min(90vw,32rem)] -translate-x-1/2 sm:top-16" data-testid="osint-search">
         <div className="flex items-center gap-2 px-3 py-2">
           <SearchIcon size={14} className="shrink-0 text-cyan-300" aria-hidden="true" />
           <input
