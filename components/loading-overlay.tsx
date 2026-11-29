@@ -38,7 +38,7 @@ export function LoadingOverlay({
       <div className="osint-loader__infographic">
         <span className="osint-loader__halo" aria-hidden="true" />
         <div className="osint-loader__center">
-          <p className="osint-loader__brand hud-mono">OPEN SOURCE INTELLIGENCE FRAMEWORK</p>
+          <p className="osint-loader__brand hud-mono">iyrin OSINT</p>
           <div className="osint-loader__track" aria-hidden="true">
             <span className="osint-loader__bar" />
           </div>

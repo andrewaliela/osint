@@ -1,10 +1,9 @@
 export const dynamic = "force-static";
 export const runtime = "nodejs";
 
-/** Authorized disclosure contact for this non-commercial OSINT project. */
-const TEXT = `Contact: https://andrewaliela.com
-Expires: 2027-11-25T00:00:00Z
-Encryption: https://andrewaliela.com
+/** Authorized disclosure route for this iyrin capability. */
+const TEXT = `Contact: https://iyrin.raven-innovations-ltd.com
+Expires: 2027-11-29T00:00:00Z
 Preferred-Languages: en, sw, fr, es, de, ja, pt
 Canonical: https://osint.andrewaliela.com/.well-known/security.txt
 `;

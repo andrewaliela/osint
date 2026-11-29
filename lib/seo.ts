@@ -13,13 +13,24 @@ import { alternateLanguages, localePath, site } from "./site";
 export function seoMetadata(locale: Locale, path = "/"): Metadata {
   const d = dictionary(locale);
   const url = localePath(locale, path);
-  const imageAlt = `${site.name} — ${d.heroTitle}`;
+  const imageAlt = `${site.product.name} OSINT — ${d.heroTitle}`;
 
   return {
     title: d.siteName,
     description: d.siteDescription,
-    applicationName: site.name,
-    authors: [{ name: site.author.name, url: site.author.url }],
+    applicationName: `${site.product.name} OSINT`,
+    authors: [{ name: `${site.product.name} (${site.organization.name})`, url: site.product.url }],
+    creator: site.product.name,
+    publisher: site.organization.name,
+    category: "Open-source intelligence",
+    keywords: [
+      "open-source intelligence",
+      "OSINT",
+      "geospatial intelligence",
+      "security intelligence",
+      "penetration testing",
+      site.product.name,
+    ],
     alternates: { canonical: url, languages: alternateLanguages(path) },
     icons: {
       icon: [

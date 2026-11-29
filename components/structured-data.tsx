@@ -10,10 +10,20 @@ export function StructuredData({ locale, path }: { locale: Locale; path: string 
     "@context": "https://schema.org",
     "@graph": [
       {
-        "@type": "Person",
-        "@id": `${site.origin}#author`,
-        name: site.author.name,
-        url: site.author.url,
+        "@type": "Organization",
+        "@id": `${site.origin}#publisher`,
+        name: site.organization.name,
+        url: site.organization.url,
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": `${site.product.url}#application`,
+        name: site.product.name,
+        applicationCategory: "SecurityApplication",
+        operatingSystem: "Web",
+        url: site.product.url,
+        description: "Penetration testing and security intelligence platform.",
+        publisher: { "@id": `${site.origin}#publisher` },
       },
       {
         "@type": "WebSite",
@@ -22,7 +32,8 @@ export function StructuredData({ locale, path }: { locale: Locale; path: string 
         name: d.siteName,
         description: d.siteDescription,
         inLanguage: locale,
-        publisher: { "@id": `${site.origin}#author` },
+        publisher: { "@id": `${site.origin}#publisher` },
+        about: { "@id": `${site.product.url}#application` },
       },
       {
         "@type": "WebPage",
@@ -32,6 +43,7 @@ export function StructuredData({ locale, path }: { locale: Locale; path: string 
         description: d.siteDescription,
         inLanguage: locale,
         isPartOf: { "@id": `${site.origin}#website` },
+        about: "Open-source intelligence",
       },
     ],
   };

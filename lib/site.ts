@@ -2,12 +2,13 @@ import { locales, type Locale } from "./i18n";
 
 /** Canonical origin — used for canonical URLs, hreflang, sitemap and JSON-LD. */
 export const site = {
-  name: "Open Source Intelligence Framework",
+  name: "iyrin OSINT",
   origin: process.env.NEXT_PUBLIC_SITE_ORIGIN ?? "https://osint.andrewaliela.com",
   locales,
   defaultLocale: "en" as Locale,
-  byline: "A hobby project by Andrew Aliela",
-  author: { name: "Andrew Aliela", url: "https://andrewaliela.com" },
+  organization: { name: "Raven Innovations Ltd", url: "https://raven-innovations-ltd.com" },
+  product: { name: "iyrin", url: "https://iyrin.raven-innovations-ltd.com" },
+  dashboard: { name: "iyrin dashboard", url: "https://dashboard.raven-innovations-ltd.com" },
   assets: {
     favicon: "/favicon.ico",
     appleTouchIcon: "/apple-touch-icon.png",
@@ -16,6 +17,9 @@ export const site = {
     icon512: "/icon-512.png",
   },
 } as const;
+
+export const iyrinUrl = site.product.url;
+export const dashboardUrl = site.dashboard.url;
 
 /** Locale-aware path: English is unprefixed, other locales carry a prefix. */
 export function localePath(locale: Locale, path = "/"): string {

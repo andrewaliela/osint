@@ -1,6 +1,6 @@
 # raven-osint-website
 
-Raven's OSINT capability showcase: passive reconnaissance, entity resolution and source verification for African markets.
+iyrin's open-source intelligence capability: real geospatial and OSINT data on a globe, with each source and feed state shown honestly. iyrin is Raven Innovations Ltd's penetration-testing and security-intelligence platform, in free public beta.
 
 This is a Next.js 16.4.6 website with seven locales (`en`, `sw`, `fr`, `es`, `de`, `ja`, `pt`), complete translated copy in every locale, SEO metadata (canonical, hreflang, JSON-LD, sitemap, robots), server-only feed handlers at `/api/feeds/*` and no database. Pages are prerenderable; only the feed API is request-time. The root path detects the browser language on first visit; a compact language control in the header lets visitors switch manually, and that choice is remembered.
 
@@ -8,7 +8,7 @@ The home page **is** a fullscreen MapLibre GL JS globe: the map canvas is fixed 
 
 A custom boot overlay shows an adapted Eye of Horus mark from OSIRIS (MIT, credited in `docs/third-party-libraries.md`) with a pulse/scan animation and localized progress text. It fades out once the map has loaded a style and painted a frame, and a 15-second deadline plus the WebGL/offline fallbacks guarantee it never becomes a permanent screen.
 
-The former hero, feature cards, sample note and authorisation notice are no longer displayed. Their localized copy remains in the exported HTML in a visually hidden (`sr-only`) block, alongside the unchanged title, description, canonical/hreflang, Open Graph, Twitter, JSON-LD, robots, favicon and author metadata, so crawlers still see meaningful page content in all seven locales.
+The introductory copy and authorisation notice are not displayed as a section. Their localized text remains in the exported HTML in a visually hidden (`sr-only`) block, alongside the title, description, canonical/hreflang, Open Graph, Twitter, JSON-LD, robots and icon metadata, so crawlers still see meaningful page content in all seven locales. A small visible note links to iyrin and its dashboard and states that the beta is free and needs no card.
 
 ## Local development
 

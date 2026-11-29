@@ -5,7 +5,7 @@ import { locales } from "@/lib/i18n";
 import { localePath, site } from "@/lib/site";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const lastModified = new Date("2026-11-24");
+  const lastModified = new Date("2026-11-29");
   return locales.flatMap((locale) =>
     ["/", "/docs", "/privacy"].map((path) => ({
       url: `${site.origin}${localePath(locale, path)}`,

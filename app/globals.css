@@ -19,6 +19,36 @@ body {
   .osint-language button { padding: 0.5rem 0.75rem; font-size: 0.75rem; }
 }
 
+/* Quiet product note just above the ticker. It stays readable and clickable
+   without competing with the map, the layer rail or the map attribution. */
+.osint-premium {
+  position: absolute;
+  bottom: 2.25rem;
+  left: 50%;
+  z-index: 20;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem 0.45rem;
+  max-width: min(92vw, 34rem);
+  padding: 0.35rem 0.7rem;
+  border: 1px solid rgba(0, 229, 255, 0.14);
+  border-radius: 999px;
+  background: rgba(4, 8, 18, 0.66);
+  color: rgb(148 163 184);
+  font-size: 0.625rem;
+  line-height: 1.4;
+  text-align: center;
+}
+.osint-premium a { color: rgb(103 232 249); text-decoration: underline; text-underline-offset: 2px; }
+.osint-premium a:hover { color: #ffffff; }
+.osint-premium__beta { color: rgb(148 163 184); }
+@media (min-width: 640px) {
+  .osint-premium { bottom: 2.5rem; font-size: 0.6875rem; }
+}
+
 /* Subtle, self-contained scrollbar for the bounded layer list. */
 .osint-layer-scroll { scrollbar-width: thin; scrollbar-color: rgba(0, 229, 255, 0.35) transparent; }
 .osint-layer-scroll::-webkit-scrollbar { width: 5px; }

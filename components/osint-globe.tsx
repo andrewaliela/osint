@@ -1727,7 +1727,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         data-testid="osint-status-bar"
       >
         <span className="flex shrink-0 items-center gap-2 sm:gap-3">
-          <span className="font-semibold text-cyan-300">OPEN SOURCE<span className="hidden sm:inline"> INTELLIGENCE FRAMEWORK</span></span>
+          <span className="font-semibold text-cyan-300">iyrin<span className="hidden sm:inline"> OSINT</span></span>
           <span className="hidden sm:inline-flex">
             <StatusChip kind="summary" text={`${liveCount}/${AGGREGATE_LAYER_IDS.length} ${d.feedSummary}`} />
           </span>

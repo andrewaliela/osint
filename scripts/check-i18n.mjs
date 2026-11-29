@@ -4,7 +4,7 @@ const src = readFileSync("lib/dictionaries.ts", "utf8");
 const locales = ["en", "sw", "fr", "es", "de", "ja", "pt"];
 const fields = [
   "siteName", "siteDescription", "heroEyebrow", "heroTitle", "summary",
-  "featureTitle", "featureIntro", "noteTitle", "noteBody", "labels",
+  "featureTitle", "featureIntro", "noteTitle", "noteBody", "premium", "labels",
   "globe", "footer", "features",
 ];
 

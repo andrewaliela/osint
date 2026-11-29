@@ -5,8 +5,8 @@ import { seoMetadata } from "@/lib/seo";
 const base = seoMetadata("en", "/docs");
 export const metadata: Metadata = {
   ...base,
-  title: "Documentation & API reference",
-  description: "Feed endpoints, honest feed states, configuration keys and licensing exclusions for the live OSINT globe.",
+  title: "How this view works",
+  description: "What iyrin's OSINT capability shows, where the observations come from and what each feed status means.",
   openGraph: { ...base.openGraph, type: "article" },
 };
 

@@ -1,7 +1,6 @@
 import type { Locale } from "./i18n";
 
-/** Short localized leads for the static information pages. Technical reference
- *  sections below are intentionally in English, the language of the API. */
+/** Short localized leads for the static information pages. */
 export type InfoCopy = {
   docsTitle: string;
   docsLead: string;
@@ -12,50 +11,50 @@ export type InfoCopy = {
 
 export const infoCopy: Record<Locale, InfoCopy> = {
   en: {
-    docsTitle: "Documentation & API reference",
-    docsLead: "How the live globe works, which feeds it consumes, and what each status actually means.",
+    docsTitle: "How this view works",
+    docsLead: "What iyrin's OSINT capability shows, where the observations come from, and what each status means.",
     privacyTitle: "Privacy",
-    privacyLead: "What this site requests, what it stores, and what it never does with your data.",
+    privacyLead: "What this site requests, what it keeps, and what it never does with your data.",
     back: "Back to the globe",
   },
   sw: {
-    docsTitle: "Nyaraka na marejeleo ya API",
-    docsLead: "Jinsi globu ya moja kwa moja inavyofanya kazi, vyanzo inavyotumia, na maana ya kila hali.",
+    docsTitle: "Jinsi mtazamo huu unavyofanya kazi",
+    docsLead: "Uwezo wa OSINT wa iyrin unaonyesha nini, taarifa zinatoka wapi, na kila hali inamaanisha nini.",
     privacyTitle: "Faragha",
     privacyLead: "Site hii inaomba nini, inahifadhi nini, na hairuhusiwi kufanya nini na data yako.",
     back: "Rudi kwenye globu",
   },
   fr: {
-    docsTitle: "Documentation & référence API",
-    docsLead: "Comment fonctionne le globe en direct, quelles sources il utilise et ce que signifie chaque état.",
+    docsTitle: "Comment fonctionne cette vue",
+    docsLead: "Ce que montre la capacité OSINT d'iyrin, d'où viennent les observations et ce que signifie chaque état.",
     privacyTitle: "Confidentialité",
     privacyLead: "Ce que ce site demande, ce qu'il conserve et ce qu'il ne fait jamais de vos données.",
     back: "Retour au globe",
   },
   es: {
-    docsTitle: "Documentación y referencia de API",
-    docsLead: "Cómo funciona el globo en directo, qué fuentes consume y qué significa cada estado.",
+    docsTitle: "Cómo funciona esta vista",
+    docsLead: "Qué muestra la capacidad OSINT de iyrin, de dónde vienen las observaciones y qué significa cada estado.",
     privacyTitle: "Privacidad",
-    privacyLead: "Qué solicita este sitio, qué almacena y qué nunca hace con sus datos.",
+    privacyLead: "Qué solicita este sitio, qué conserva y qué nunca hace con sus datos.",
     back: "Volver al globo",
   },
   de: {
-    docsTitle: "Dokumentation & API-Referenz",
-    docsLead: "Wie der Live-Globus funktioniert, welche Quellen er nutzt und was jeder Status wirklich bedeutet.",
+    docsTitle: "So funktioniert diese Ansicht",
+    docsLead: "Was iyrins OSINT-Fähigkeit zeigt, woher die Beobachtungen stammen und was jeder Status bedeutet.",
     privacyTitle: "Datenschutz",
     privacyLead: "Was diese Seite anfordert, was sie speichert und was sie niemals mit Ihren Daten tut.",
     back: "Zurück zum Globus",
   },
   ja: {
-    docsTitle: "ドキュメントと API リファレンス",
-    docsLead: "ライブグローブの仕組み、使用するソース、各ステータスの正確な意味。",
+    docsTitle: "この表示の仕組み",
+    docsLead: "iyrin の OSINT 機能が何を示し、観測がどこから来て、各状態が何を意味するか。",
     privacyTitle: "プライバシー",
     privacyLead: "このサイトが要求するもの、保存するもの、そしてあなたのデータで決して行わないこと。",
     back: "グローブに戻る",
   },
   pt: {
-    docsTitle: "Documentação e referência da API",
-    docsLead: "Como funciona o globo em direto, que fontes utiliza e o que significa cada estado.",
+    docsTitle: "Como funciona esta vista",
+    docsLead: "O que a capacidade OSINT da iyrin mostra, de onde vêm as observações e o que significa cada estado.",
     privacyTitle: "Privacidade",
     privacyLead: "O que este site pede, o que guarda e o que nunca faz com os seus dados.",
     back: "Voltar ao globo",

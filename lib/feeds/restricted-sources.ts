@@ -33,7 +33,7 @@ export async function openskyFeed(): Promise<FeedPayload> {
         const body = new URLSearchParams({ grant_type: "client_credentials" }).toString();
         const headers = {
           "Content-Type": "application/x-www-form-urlencoded",
-          "User-Agent": "OpenSourceIntelFramework/1.0 (+https://andrewaliela.com/osint)",
+          "User-Agent": "iyrin-OSINT/1.0 (+https://osint.andrewaliela.com)",
           ...(attempt === 0
             ? {}
             : { Authorization: `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString("base64")}` }),

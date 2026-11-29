@@ -13,7 +13,7 @@ const STREAM_TIMEOUT_MS = 60_000;
 const MAX_URL_LENGTH = 2048;
 
 const USER_AGENT =
-  "OpenSourceIntelFramework/1.0 (+https://andrewaliela.com/osint; hobby project by Andrew Aliela)";
+  "iyrin-OSINT/1.0 (+https://osint.andrewaliela.com; an iyrin capability)";
 
 const BASE_HEADERS: Record<string, string> = {
   "X-Content-Type-Options": "nosniff",
