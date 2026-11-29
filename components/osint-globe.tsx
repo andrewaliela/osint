@@ -1727,7 +1727,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         data-testid="osint-status-bar"
       >
         <span className="flex shrink-0 items-center gap-2 sm:gap-3">
-          <span className="font-semibold text-cyan-300">iyrin<span className="hidden sm:inline"> OSINT</span></span>
+          <span className="font-semibold text-cyan-300">OPEN SOURCE INTELLIGENCE</span>
           <span className="hidden sm:inline-flex">
             <StatusChip kind="summary" text={`${liveCount}/${AGGREGATE_LAYER_IDS.length} ${d.feedSummary}`} />
           </span>
@@ -1747,7 +1747,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       {/* Compact view control: camera presets and an optional coordinate grid.
           These move the camera only — no layer or feed is added or removed. */}
       <div
-        className="osint-view-control glass-panel pointer-events-auto absolute left-1/2 top-14 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-nowrap items-center justify-center gap-0.5 overflow-x-auto p-1 sm:top-16 sm:flex-wrap sm:overflow-visible"
+        className="osint-view-control glass-panel pointer-events-auto hidden absolute left-1/2 top-14 z-20 hidden max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-nowrap items-center justify-center gap-0.5 overflow-x-auto p-1 sm:top-16 sm:flex-wrap sm:overflow-visible"
         role="group"
         aria-label={ui.viewTitle}
         data-testid="osint-view-control"

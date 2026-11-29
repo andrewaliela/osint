@@ -25,8 +25,7 @@ function Section({ id, title, children }: { id: string; title: string; children:
 function AccessNote() {
   return (
     <p className="osint-doc-note">
-      An iyrin key adds further layers in the full platform. Free during beta. No card required.{" "}
-      <a href={iyrinUrl} className="osint-doc-link" rel="noopener noreferrer">About iyrin</a>
+      A public view of open-source intelligence, built by Andrew Aliela.
       {" · "}
       <a href={dashboardUrl} className="osint-doc-link" rel="noopener noreferrer">Dashboard</a>
     </p>
@@ -41,7 +40,7 @@ function PageFrame({ locale, path, title, lead, children }: {
     <SiteShell locale={locale} path={path}>
       <div className="osint-doc-page">
         <header className="osint-doc-header">
-          <p className="hud-mono text-[10px] uppercase tracking-[0.22em] text-cyan-300">iyrin OSINT</p>
+          <p className="hud-mono text-[10px] uppercase tracking-[0.22em] text-cyan-300">OPEN SOURCE INTELLIGENCE</p>
           <h1>{title}</h1>
           <p className="osint-doc-lead">{lead}</p>
           <Link href={localePath(locale)} className="osint-doc-link">← {copy.back}</Link>
@@ -52,7 +51,7 @@ function PageFrame({ locale, path, title, lead, children }: {
           <span aria-hidden="true">·</span>
           <Link href={localePath(locale, "docs")} className="osint-doc-link">{copy.docsTitle}</Link>
           <span aria-hidden="true">·</span>
-          <a href={iyrinUrl} className="osint-doc-link" rel="noopener noreferrer">iyrin</a>
+          <a href={iyrinUrl} className="osint-doc-link" rel="noopener noreferrer">framework</a>
         </footer>
       </div>
     </SiteShell>
@@ -65,7 +64,7 @@ export function DocsContent({ locale }: { locale: Locale }) {
     <PageFrame locale={locale} path="/docs" title={copy.docsTitle} lead={copy.docsLead}>
       <Section id="overview" title="Overview">
         <p>
-          This is an open-source intelligence capability of iyrin, from Raven Innovations Ltd. It shows
+          This is an independent Open Source Intelligence Framework project by Andrew Aliela. It shows
           real observations from public sources. It bundles no observation records of its own: every
           marker comes from a published source and is drawn only when that source reports data. Stars,
           nebula and planets are decoration and carry no observations.
@@ -109,7 +108,7 @@ export function DocsContent({ locale }: { locale: Locale }) {
           The scale strip reports the current zoom and ground distance.
         </p>
       </Section>
-      <Section id="access" title="iyrin access">
+      <Section id="access" title="Framework access">
         <AccessNote />
       </Section>
     </PageFrame>
@@ -151,7 +150,7 @@ export function PrivacyContent({ locale }: { locale: Locale }) {
       <Section id="contact" title="Contact">
         <p>
           For product questions, use the contact routes published on the{" "}
-          <a href={iyrinUrl} className="osint-doc-link" rel="noopener noreferrer">iyrin site</a>.
+          <a href={iyrinUrl} className="osint-doc-link" rel="noopener noreferrer">framework site</a>.
           Data-source and privacy questions can be raised there too.
         </p>
         <AccessNote />

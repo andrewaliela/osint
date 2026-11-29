@@ -8,7 +8,7 @@ import type { SourceSpec } from "./generic";
  * abuse.ch URLhaus/ThreatFox, TeleGeography, ACLED/UCDP) are deliberately
  * absent; see data/local/LICENSES.md and docs/third-party-libraries.md.
  */
-const UA = "iyrin-OSINT/1.0 (+https://osint.andrewaliela.com; an iyrin capability)";
+const UA = "OSINT-FRAMEWORK/1.0 (+https://osint.andrewaliela.com; an independent open-source intelligence project)";
 const agent = { "User-Agent": UA };
 
 const gbfs = (id: string, source: string, base: string): SourceSpec => ({

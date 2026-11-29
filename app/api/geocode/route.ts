@@ -17,7 +17,7 @@ export const maxDuration = 20;
 const ENDPOINT = "https://nominatim.openstreetmap.org/search";
 const ATTRIBUTION = "© OpenStreetMap contributors";
 const USER_AGENT =
-  "iyrin-OSINT/1.0 (+https://osint.andrewaliela.com; an iyrin capability)";
+  "OSINT-FRAMEWORK/1.0 (+https://osint.andrewaliela.com; an independent open-source intelligence project)";
 const MAX_QUERY_LENGTH = 200;
 const RESULT_LIMIT = 6;
 const UPSTREAM_TIMEOUT_MS = 8_000;

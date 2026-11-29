@@ -6,7 +6,7 @@ const base = seoMetadata("en", "/docs");
 export const metadata: Metadata = {
   ...base,
   title: "How this view works",
-  description: "What iyrin's OSINT capability shows, where the observations come from and what each feed status means.",
+  description: "What this open-source intelligence view shows, where the observations come from and what each feed status means.",
   openGraph: { ...base.openGraph, type: "article" },
 };
 

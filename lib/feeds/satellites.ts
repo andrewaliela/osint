@@ -89,7 +89,7 @@ async function tleFeatures(): Promise<{ features: FeedFeature[]; total: number; 
       timeoutMs: 30_000,
       maxBytes: 8 * 1024 * 1024,
       accept: "text/plain",
-      headers: { "User-Agent": "iyrin-OSINT/1.0 TLE proxy (CelesTrak; Dr T.S. Kelso)" },
+      headers: { "User-Agent": "OSINT-FRAMEWORK/1.0 TLE proxy (CelesTrak; Dr T.S. Kelso)" },
     });
     sets = parseTles(text);
     if (sets.length === 0) throw new Error("CelesTrak returned no parseable TLE sets");

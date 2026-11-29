@@ -2,13 +2,13 @@ import { locales, type Locale } from "./i18n";
 
 /** Canonical origin — used for canonical URLs, hreflang, sitemap and JSON-LD. */
 export const site = {
-  name: "iyrin OSINT",
+  name: "Open Source Intelligence",
   origin: process.env.NEXT_PUBLIC_SITE_ORIGIN ?? "https://osint.andrewaliela.com",
   locales,
   defaultLocale: "en" as Locale,
   organization: { name: "Raven Innovations Ltd", url: "https://raven-innovations-ltd.com" },
-  product: { name: "iyrin", url: "https://iyrin.raven-innovations-ltd.com" },
-  dashboard: { name: "iyrin dashboard", url: "https://dashboard.raven-innovations-ltd.com" },
+  product: { name: "Open Source Intelligence", url: "https://Open Source Intelligence.raven-innovations-ltd.com" },
+  dashboard: { name: "Open Source Intelligence dashboard", url: "https://dashboard.raven-innovations-ltd.com" },
   assets: {
     favicon: "/favicon.ico",
     appleTouchIcon: "/apple-touch-icon.png",
