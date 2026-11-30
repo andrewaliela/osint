@@ -1,14 +1,15 @@
 import { locales, type Locale } from "./i18n";
 
+const origin = process.env.NEXT_PUBLIC_SITE_ORIGIN ?? "https://osint.andrewaliela.com";
+
 /** Canonical origin — used for canonical URLs, hreflang, sitemap and JSON-LD. */
 export const site = {
   name: "Open Source Intelligence",
-  origin: process.env.NEXT_PUBLIC_SITE_ORIGIN ?? "https://osint.andrewaliela.com",
+  origin,
   locales,
   defaultLocale: "en" as Locale,
-  organization: { name: "Raven Innovations Ltd", url: "https://raven-innovations-ltd.com" },
-  product: { name: "Open Source Intelligence", url: "https://Open Source Intelligence.raven-innovations-ltd.com" },
-  dashboard: { name: "Open Source Intelligence dashboard", url: "https://dashboard.raven-innovations-ltd.com" },
+  organization: { name: "Andrew Aliela", url: "https://andrewaliela.com" },
+  product: { name: "Open Source Intelligence", url: origin },
   assets: {
     favicon: "/favicon.ico",
     appleTouchIcon: "/apple-touch-icon.png",
@@ -17,9 +18,6 @@ export const site = {
     icon512: "/icon-512.png",
   },
 } as const;
-
-export const iyrinUrl = site.product.url;
-export const dashboardUrl = site.dashboard.url;
 
 /** Locale-aware path: English is unprefixed, other locales carry a prefix. */
 export function localePath(locale: Locale, path = "/"): string {

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Locale } from "@/lib/i18n";
-import { dashboardUrl, iyrinUrl, localePath } from "@/lib/site";
+import { localePath, site } from "@/lib/site";
 import { infoCopy } from "@/lib/info-copy";
 import { SiteShell } from "./site-shell";
 
@@ -26,8 +26,6 @@ function AccessNote() {
   return (
     <p className="osint-doc-note">
       A public view of open-source intelligence, built by Andrew Aliela.
-      {" · "}
-      <a href={dashboardUrl} className="osint-doc-link" rel="noopener noreferrer">Dashboard</a>
     </p>
   );
 }
@@ -50,8 +48,6 @@ function PageFrame({ locale, path, title, lead, children }: {
           <Link href={localePath(locale, "privacy")} className="osint-doc-link">{copy.privacyTitle}</Link>
           <span aria-hidden="true">·</span>
           <Link href={localePath(locale, "docs")} className="osint-doc-link">{copy.docsTitle}</Link>
-          <span aria-hidden="true">·</span>
-          <a href={iyrinUrl} className="osint-doc-link" rel="noopener noreferrer">framework</a>
         </footer>
       </div>
     </SiteShell>
@@ -149,8 +145,8 @@ export function PrivacyContent({ locale }: { locale: Locale }) {
       </Section>
       <Section id="contact" title="Contact">
         <p>
-          For product questions, use the contact routes published on the{" "}
-          <a href={iyrinUrl} className="osint-doc-link" rel="noopener noreferrer">framework site</a>.
+           For questions about this project, use the contact routes published on{" "}
+           <a href={site.organization.url} className="osint-doc-link" rel="noopener noreferrer">Andrew Aliela’s site</a>.
           Data-source and privacy questions can be raised there too.
         </p>
         <AccessNote />

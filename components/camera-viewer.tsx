@@ -241,7 +241,7 @@ export function CameraViewer({
               <p className="text-xs leading-5 text-slate-200">{strings.streamFailed}</p>
             </div>
           ) : showMedia && resolved?.type === "hls" ? (
-            <video id="osint-camera-video" className="osint-camera-media" controls playsInline muted autoPlay />
+            <video id="osint-camera-video" className="osint-camera-media" playsInline muted autoPlay />
           ) : showMedia && resolved ? (
             // MJPEG is a stream of JPEG frames; an <img> consumes the same
             // same-origin frame proxy as a still image and stops on error.
