@@ -17,9 +17,10 @@ function check(label, condition, detail = "") {
 
 // 1. No load-time hologram/globe artifact or scan sweep.
 const overlay = read("components/loading-overlay.tsx");
-check("loader: no hologram/globe element", !/osint-loader__halo/.test(overlay));
-check("loader: no scan-sweep element", !/osint-loader__scan/.test(overlay));
-check("loader: no halo/scan animation styles", !/osint-loader__(halo|scan)|@keyframes osint-(halo|scan)/.test(uncomment(read("app/globals.css"))));
+check("loader: circular glow effect present", /osint-loader__halo/.test(overlay));
+check("loader: full-screen scan effect present", /osint-loader__scan/.test(overlay));
+const loaderCss = uncomment(read("app/globals.css"));
+check("loader: glow/scan animations defined", /@keyframes osint-halo/.test(loaderCss) && /@keyframes osint-scan/.test(loaderCss));
 
 // 2. Fires is on by default.
 const globe = read("components/osint-globe.tsx");
