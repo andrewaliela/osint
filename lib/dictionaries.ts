@@ -50,7 +50,7 @@ export type Dictionary = {
   noteTitle: string;
   noteBody: string;
   /** Crawlable project note retained for older locales. */
-  premium: { note: string; iyrin: string; dashboard: string; beta: string };
+  premium: { note: string; showcase: string; beta: string };
   labels: { language: string; home: string };
   globe: GlobeDictionary;
   footer: string;
@@ -69,8 +69,7 @@ const en: Dictionary = {
   noteBody: "This page shows capability, not permission. Collect and investigate only where you are legally authorised to do so.",
   premium: {
     note: "Explore the framework:",
-    iyrin: "About the project",
-    dashboard: "Dashboard",
+    showcase: "About the project",
     beta: "Free during beta. No card required.",
   },
   labels: { language: "Language", home: "Home" },
@@ -98,7 +97,7 @@ const en: Dictionary = {
       "sat-comms": "Starlink / comms", "sat-military": "Military / intel",
       "sat-navigation": "Navigation", "sat-earth": "Earth observation",
       "sat-science": "Science & stations", "sat-other": "Other objects",
-      "cctv-feeds": "Published feeds", "cctv-locations": "Catalogue locations",
+      "cctv-feeds": "Source-backed feeds", "cctv-locations": "Catalogue-only locations",
       "av-live": "Live ADS-B", "av-military": "Military aircraft", "av-airports": "Airports", "wx-events": "NASA events", "wx-alerts": "Weather alerts", "wx-metar": "METAR stations", "wx-pirep": "Pilot reports", "wx-hazard": "GDACS hazards", "news-reports": "News events", "news-geo": "Geolocated articles", "infra-datacenter": "Data centres", "infra-dam": "Dams", "reg-land": "Physical regions", "reg-marine": "Seas & straits", "reg-city": "Cities (GeoNames)", "osm-hospital": "Hospitals", "osm-education": "Education", "osm-power": "Power infrastructure", "osm-industrial": "Industrial", "osm-other": "Mapped POIs", "malware": "abuse.ch URLhaus", "tr-road": "Road traffic", "tr-bike": "Bike share", "cab-lines": "Cable routes",
     },
     status: {
@@ -149,8 +148,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
     noteBody: "Ukurasa huu unaonyesha uwezo, si ruhusa. Kusanya na uchunguze tu ambapo unaidhinishwa kisheria kufanya hivyo.",
     premium: {
       note: "Ufunguo wa Open Source Intelligence huongeza safu zaidi:",
-      iyrin: "Kuhusu Open Source Intelligence",
-      dashboard: "Dashibodi",
+      showcase: "Kuhusu Open Source Intelligence",
       beta: "Bure wakati wa beta. Hakuna kadi inayohitajika.",
     },
     labels: { language: "Lugha", home: "Nyumbani" },
@@ -226,8 +224,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
     noteBody: "Cette page illustre une capacité, pas une autorisation. Ne collectez et n'enquêtez que là où vous êtes légalement habilité à le faire.",
     premium: {
       note: "Une clé Open Source Intelligence ajoute des couches supplémentaires :",
-      iyrin: "À propos d'iyrin",
-      dashboard: "Tableau de bord",
+      showcase: "À propos du projet",
       beta: "Gratuit pendant la bêta. Aucune carte requise.",
     },
     labels: { language: "Langue", home: "Accueil" },
@@ -303,8 +300,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
     noteBody: "Esta página muestra una capacidad, no un permiso. Recopila e investiga únicamente donde tengas autorización legal para hacerlo.",
     premium: {
       note: "Una clave Open Source Intelligence añade más capas:",
-      iyrin: "Sobre Open Source Intelligence",
-      dashboard: "Panel de control",
+      showcase: "Sobre Open Source Intelligence",
       beta: "Gratis durante la beta. Sin tarjeta.",
     },
     labels: { language: "Idioma", home: "Inicio" },
@@ -380,8 +376,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
     noteBody: "Diese Seite zeigt eine Fähigkeit, keine Erlaubnis. Sammeln und untersuchen Sie Daten nur dort, wo Sie rechtlich dazu berechtigt sind.",
     premium: {
       note: "Ein Open Source Intelligence-Schlüssel ergänzt weitere Ebenen:",
-      iyrin: "Über Open Source Intelligence",
-      dashboard: "Übersicht",
+      showcase: "Über Open Source Intelligence",
       beta: "Während der Beta kostenlos. Keine Karte nötig.",
     },
     labels: { language: "Sprache", home: "Startseite" },
@@ -457,8 +452,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
     noteBody: "このページは機能を示すものであり、許可を与えるものではありません。収集と調査は、法的に認められた範囲内でのみ行ってください。",
     premium: {
       note: "Open Source Intelligence キーがあれば、追加のレイヤーが使えます：",
-      iyrin: "Open Source Intelligence について",
-      dashboard: "ダッシュボード",
+      showcase: "Open Source Intelligence について",
       beta: "ベータ期間中は無料。カードは不要です。",
     },
     labels: { language: "言語", home: "ホーム" },
@@ -534,8 +528,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
     noteBody: "Esta página mostra uma capacidade, não uma permissão. Recolha e investigue apenas onde tiver autorização legal para o fazer.",
     premium: {
       note: "Uma chave Open Source Intelligence acrescenta mais camadas:",
-      iyrin: "Sobre a Open Source Intelligence",
-      dashboard: "Painel",
+      showcase: "Sobre a Open Source Intelligence",
       beta: "Grátis durante a beta. Sem cartão.",
     },
     labels: { language: "Idioma", home: "Início" },

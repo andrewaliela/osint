@@ -22,6 +22,7 @@ import type { Feature, FeatureCollection, LineString, Point, Polygon } from "geo
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { GlobeDictionary } from "@/lib/dictionaries";
 import type { Locale } from "@/lib/i18n";
+import { resolveInitialCenter } from "@/lib/initial-view";
 import { localePath } from "@/lib/site";
 import {
   Activity, Bike, Building2, Cable, Camera as CameraIcon, Circle, CloudLightning, Compass, Crosshair,
@@ -301,7 +302,7 @@ type SatTrack = { lng: number; lat: number; altKm: number; at: number };
 const DEFAULT_ON: LayerId[] = [
   "aviation", "traffic", "satellites", "cctv", "openMeteo", "weather",
   "nuclear", "feodo", "cyber", "malware", "conflict",
-  "netOutages", "attackOrigins",
+  "netOutages", "attackOrigins", "fires",
 ];
 const DEFAULT_ACTIVE = Object.fromEntries(
   LAYER_IDS.map((id) => [id, DEFAULT_ON.includes(id)]),
@@ -430,7 +431,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   const [satellitePoints, setSatellitePoints] = useState(0);
   const [imagery, setImagery] = useState(true);
   const [terrain3d, setTerrain3d] = useState(false);
-  const [mapScale, setMapScale] = useState({ zoom: 2.0, label: "1000 km", width: 80 });
+  const [mapScale, setMapScale] = useState({ zoom: 2.0, label: "2000 km", width: 80 });
   const terrainRef = useRef(false);
   const imageryRef = useRef(true);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -793,6 +794,14 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     // loaded ("Style is not done loading"). The projection is applied from the
     // style-ready handler below, together with all style-dependent layers.
     mapRef.current = map;
+
+    // Open near the visitor without a permission prompt. Reuse the same zoom
+    // 2.0 used by the initial map and the reset control.
+    const initialView = resolveInitialCenter({
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      permissionState: "prompt",
+    });
+    map.flyTo({ center: initialView.center, zoom: 2.0, duration: 0, essential: true });
 
     // Style watchdog: if the keyless basemap cannot be reached, swap to the
     // minimal offline style and mark the state DEGRADED in the HUD.

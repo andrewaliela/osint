@@ -1,0 +1,125 @@
+// Regression checks for the independent OSINT showcase build cycle.
+// Run with: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-build-cycle.mjs
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+
+const read = (path) => readFileSync(path, "utf8");
+const uncomment = (source) => source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+let failures = 0;
+function check(label, condition, detail = "") {
+  if (condition) {
+    console.log(`PASS ${label}`);
+  } else {
+    console.error(`FAIL ${label}${detail ? ` — ${detail}` : ""}`);
+    failures++;
+  }
+}
+
+// 1. No load-time hologram/globe artifact or scan sweep.
+const overlay = read("components/loading-overlay.tsx");
+check("loader: no hologram/globe element", !/osint-loader__halo/.test(overlay));
+check("loader: no scan-sweep element", !/osint-loader__scan/.test(overlay));
+check("loader: no halo/scan animation styles", !/osint-loader__(halo|scan)|@keyframes osint-(halo|scan)/.test(uncomment(read("app/globals.css"))));
+
+// 2. Fires is on by default.
+const globe = read("components/osint-globe.tsx");
+const defaultOn = (globe.match(/const DEFAULT_ON: LayerId\[\] = \[([\s\S]*?)\];/) || [, ""])[1];
+check("default layers: fires enabled", /"fires"/.test(defaultOn), defaultOn.replace(/\s+/g, " ").trim());
+
+// 3. Camera inventory: two honest classes, source-backed vs catalogue-only,
+//    with exactly one matching marker icon per legend row.
+const { LAYERS, SUB_LAYERS } = await import("../lib/osint-data.ts");
+const cctvSubs = SUB_LAYERS.cctv;
+check("cameras: exactly two inventory classes", cctvSubs.length === 2, JSON.stringify(cctvSubs.map((s) => s.id)));
+check(
+  "cameras: source-backed feed class",
+  cctvSubs.some((sub) => sub.id === "cctv-feeds" && sub.media === "feed"),
+);
+check(
+  "cameras: catalogue-only location class",
+  cctvSubs.some((sub) => sub.id === "cctv-locations" && sub.media === "location"),
+);
+const cctvFeed = uncomment(read("lib/feeds/cctv.ts"));
+check("cameras: three real catalogues inventoried", ["api.tfl.gov.uk", "data.austintexas.gov", "cwwp2.dot.ca.gov"].every((h) => cctvFeed.includes(h)));
+check(
+  "cameras: source-backed media hosts declared separately",
+  ["s3-eu-west-1.amazonaws.com", "cctv.austinmobility.io", "wzmedia.dot.ca.gov"].every((h) => cctvFeed.includes(h)),
+);
+const iconFiles = new Set(readdirSync("public/icons").filter((name) => name.endsWith(".png")));
+const expectedIcons = [
+  ...LAYERS.map((layer) => `osint-${layer.id}.png`),
+  ...Object.values(SUB_LAYERS).flat().map((sub) => `sub-${sub.id}.png`),
+];
+const missingIcons = expectedIcons.filter((name) => !iconFiles.has(name));
+check("icons: every legend marker has one map image", missingIcons.length === 0, `missing ${missingIcons.join(", ")}`);
+check("icons: no duplicate layer/sub-layer ids", new Set(expectedIcons).size === expectedIcons.length);
+const dict = read("lib/dictionaries.ts");
+check("cameras: English labels name both classes", /"cctv-feeds":\s*"Source-backed/.test(dict) && /"cctv-locations":\s*"Catalogue-only/.test(dict));
+const localeBlocks = ["sw", "fr", "es", "de", "ja", "pt"].map((l) =>
+  (dict.match(new RegExp(`^  ${l}: \\{([\\s\\S]*?)\\n  \\},`, "m")) || [, ""])[1],
+);
+check("cameras: seven locales label both classes", localeBlocks.every((b) => /"cctv-feeds":\s*"[^"]+"/.test(b) && /"cctv-locations":\s*"[^"]+"/.test(b)));
+
+// 4. Live camera streams have no player controls.
+const camera = read("components/camera-viewer.tsx");
+check("camera stream: no player controls", !/\bcontrols\b/.test(uncomment(camera)));
+check("camera stream: muted autoplay keeps live playback possible", /autoPlay/.test(camera) && /muted/.test(camera) && /playsInline/.test(camera));
+
+// 5. Default view Z 2.0 / 2000 km.
+check("default view: map starts at zoom 2.0", /new maplibregl\.Map\(\{[\s\S]*?zoom:\s*2\.0/.test(globe));
+check("default view: scale strip reads Z 2.0 / 2000 km", /useState\(\{\s*zoom:\s*2\.0,\s*label:\s*"2000 km"/.test(globe));
+check("default view: reset returns to zoom 2.0", /function resetView\(\)[\s\S]*?zoom:\s*2\.0/.test(globe));
+
+// 6. Location load with a privacy-safe random fallback. Pure functions are
+//    unit-tested here, then the globe is checked for their use at zoom 2.0.
+if (!existsSync("lib/initial-view.ts")) {
+  check("location: initial-view module exists", false);
+} else {
+  const view = await import("../lib/initial-view.ts");
+  const precise = view.resolveInitialCenter({ timeZone: "Africa/Nairobi", permissionState: "granted", position: { latitude: -1.29, longitude: 36.82 } });
+  check("location: granted position wins", precise.source === "geolocation" && precise.center[0] === 36.82 && precise.center[1] === -1.29, JSON.stringify(precise));
+  const tz = view.resolveInitialCenter({ timeZone: "Africa/Nairobi", permissionState: "prompt", random: () => 0 });
+  check("location: timezone lands near the user without a prompt", tz.source === "timezone" && tz.center[0] === 18 && tz.center[1] === 2, JSON.stringify(tz));
+  const denied = view.resolveInitialCenter({ timeZone: "Europe/London", permissionState: "denied", random: () => 0.99 });
+  const unknown = view.resolveInitialCenter({ timeZone: "", permissionState: "prompt", random: () => 0.5 });
+  check("location: denial uses random fallback", denied.source === "random" && view.FALLBACK_CENTERS.some((c) => c[0] === denied.center[0] && c[1] === denied.center[1]), JSON.stringify(denied));
+  check("location: unknown timezone uses random fallback", unknown.source === "random" && view.FALLBACK_CENTERS.some((c) => c[0] === unknown.center[0] && c[1] === unknown.center[1]), JSON.stringify(unknown));
+  check("location: fallback pool is distributed and valid", view.FALLBACK_CENTERS.length >= 4 && view.FALLBACK_CENTERS.every(([lng, lat]) => lng >= -180 && lng <= 180 && lat >= -90 && lat <= 90));
+  check("location: globe uses resolver and keeps zoom 2.0", /resolveInitialCenter\(/.test(globe) && /flyTo\(\{[\s\S]*?zoom:\s*2\.0/.test(globe));
+}
+
+// 7. Independent identity: no iyrin self-description and no malformed URL.
+const scanRoots = ["app", "components", "lib", "docs"];
+const scanFiles = [];
+for (const root of scanRoots) {
+  for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
+    const relative = entry.parentPath ? entry.parentPath.slice(root.length + 1) : "";
+    const path = join(root, relative, entry.name);
+    if (entry.isFile() && /\.(ts|tsx|mjs|md|txt)$/.test(entry.name)) scanFiles.push(path);
+  }
+}
+scanFiles.push("README.md");
+const iyrinFiles = scanFiles.filter((path) => /\biyrin\b/i.test(read(path)));
+check("identity: no iyrin self-description in source or docs", iyrinFiles.length === 0, iyrinFiles.join(", "));
+check("identity: no malformed product URL with spaces", !/https:\/\/[^\s"']*\s[^\s"']*\.com/.test(read("lib/site.ts")));
+const siteSource = read("lib/site.ts");
+check("identity: product URL is the independent site", /product:\s*\{[^}]*url:\s*"https:\/\/osint\.andrewaliela\.com"/.test(siteSource));
+check("identity: organization is the author", /organization:\s*\{[^}]*name:\s*"Andrew Aliela"/.test(siteSource));
+check("identity: stale dashboard link removed", !/dashboardUrl/.test(read("components/info-pages.tsx")));
+
+// 7 locales, hreflang, sitemap/robots and security headers remain intact.
+const { locales } = await import("../lib/i18n.ts");
+check("i18n: seven locales intact", JSON.stringify(locales) === JSON.stringify(["en", "sw", "fr", "es", "de", "ja", "pt"]), JSON.stringify(locales));
+check("hreflang: x-default alternate present", /x-default/.test(read("lib/site.ts")));
+check("sitemap: covers all locales", /locales\.map/.test(read("app/sitemap.ts")));
+check("robots: advertises sitemap", /sitemap\.xml/.test(read("app/robots.ts")));
+const config = uncomment(read("next.config.ts"));
+for (const header of ["X-Content-Type-Options", "X-Frame-Options", "Referrer-Policy", "Permissions-Policy", "Strict-Transport-Security", "Content-Security-Policy"]) {
+  check(`security header: ${header}`, config.includes(header));
+}
+
+if (failures) {
+  console.error(`check-build-cycle: ${failures} failure(s)`);
+  process.exit(1);
+}
+console.log("check-build-cycle: all OSINT regressions pass");
