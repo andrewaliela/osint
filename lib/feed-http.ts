@@ -60,7 +60,7 @@ const ALLOWED_HOSTS = new Set([
 const ALLOWED_HOST_PATTERNS = [/^[a-z0-9][a-z0-9-]{0,60}\.api\.radio-browser\.info$/];
 
 const USER_AGENT =
-  "OpenSourceIntelligence/1.0 (+https://osint.andrewaliela.com)";
+  "AndrewAliela-OSINT/1.0 (+https://osint.andrewaliela.com)";
 
 export type SafeFetchOptions = {
   timeoutMs?: number;

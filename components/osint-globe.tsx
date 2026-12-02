@@ -431,7 +431,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   const [satellitePoints, setSatellitePoints] = useState(0);
   const [imagery, setImagery] = useState(true);
   const [terrain3d, setTerrain3d] = useState(false);
-  const [mapScale, setMapScale] = useState({ zoom: 2.0, label: "2000 km", width: 80 });
+  const [mapScale, setMapScale] = useState({ zoom: 2.0, label: "2000 km", width: 102 });
   const terrainRef = useRef(false);
   const imageryRef = useRef(true);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -1184,24 +1184,6 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     applyTerrain(map, terrain3d);
   }, [terrain3d, applyTerrain]);
 
-  // MapLibre's globe radius is derivable from zoom; keep the CSS limb glow
-  // locked to the planet even as the user zooms or resizes.
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    const update = () => {
-      const radius = Math.max(120, Math.min(420, 73 * Math.pow(2, map.getZoom())));
-      rootRef.current?.style.setProperty("--globe-radius", `${radius.toFixed(1)}px`);
-    };
-    map.on("zoom", update);
-    map.on("resize", update);
-    update();
-    return () => {
-      map.off("zoom", update);
-      map.off("resize", update);
-    };
-  }, [ready]);
-
   // Live scale readout: metres/pixel for Web Mercator at the map centre,
   // rounded to a readable round-distance bar. No observation data is involved.
   useEffect(() => {
@@ -1210,7 +1192,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     const update = () => {
       const zoom = map.getZoom();
       const lat = map.getCenter().lat;
-      const metresPerPixel = (156543.03392 * Math.cos((lat * Math.PI) / 180)) / Math.pow(2, zoom);
+      const metresPerPixel = (78271.51696 * Math.cos((lat * Math.PI) / 180)) / Math.pow(2, zoom);
       const targetPx = 84;
       const raw = metresPerPixel * targetPx;
       const pow = Math.pow(10, Math.floor(Math.log10(raw)));
@@ -1250,13 +1232,16 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     }
     queueMicrotask(() => setViewPreset(continent));
     const target = VIEW_PRESETS[continent];
-    mapRef.current?.flyTo({ center: target.center, zoom: target.zoom, duration: 900, essential: true });
+    mapRef.current?.jumpTo({ center: target.center });
     if (navigator.permissions?.query) {
       navigator.permissions.query({ name: "geolocation" as PermissionName }).then((result) => {
         if (result.state !== "granted") return;
         navigator.geolocation.getCurrentPosition((position) => {
           const { latitude, longitude } = position.coords;
-          mapRef.current?.flyTo({ center: [longitude, latitude], zoom: 6, duration: 1200, essential: true });
+          const map = mapRef.current;
+          if (map?.getZoom() === 2 && map.getCenter().lng === target.center[0] && map.getCenter().lat === target.center[1]) {
+            map.jumpTo({ center: [longitude, latitude] });
+          }
         }, () => undefined, { maximumAge: 600_000, timeout: 5_000 });
       }).catch(() => undefined);
     }
@@ -1685,7 +1670,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     <div
       ref={rootRef}
       className="osint-globe fixed inset-0 z-0 overflow-hidden bg-[#04040A]"
-      style={{ position: "fixed", inset: 0, width: "100vw", height: "100dvh", "--globe-radius": "240px" } as React.CSSProperties}
+      style={{ position: "fixed", inset: 0, width: "100vw", height: "100dvh" }}
       data-testid="osint-globe"
       data-satellites-3d={sat3dInstalled ? "installed" : "pending"}
       data-satellite-points={satellitePoints}
