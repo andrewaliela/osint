@@ -85,9 +85,12 @@ async function main() {
   const features = previous?.features ?? [];
   const failures = previous?.failures ?? [];
   const regionEndpoints = previous?.regionEndpoints ?? {};
-  const done = previous?.done ?? new Set();
+  const refresh = process.env.BULK_REFRESH === "1";
+  const done = refresh ? new Set() : (previous?.done ?? new Set());
+  const knownIds = new Set(features.map((feature) => feature.id));
   const resumed = done.size > 0;
   if (resumed) process.stdout.write(`resuming: ${done.size} regions already recorded, ${features.length} features\n`);
+  if (refresh) process.stdout.write(`refresh: re-attempting all regions, ${features.length} existing features kept, dedupe by id\n`);
 
   for (const region of REGIONS) {
     const name = region[0];
@@ -101,7 +104,10 @@ async function main() {
           const lat = el.lat ?? el.center?.lat;
           const lon = el.lon ?? el.center?.lon;
           if (typeof lat !== "number" || typeof lon !== "number") continue;
-          features.push({ id: `osm-${el.type}-${el.id}`, lat, lon, tags: el.tags ?? {}, region: name });
+          const id = `osm-${el.type}-${el.id}`;
+          if (knownIds.has(id)) continue;
+          knownIds.add(id);
+          features.push({ id, lat, lon, tags: el.tags ?? {}, region: name });
           if (features.length >= MAX_FEATURES) break;
         }
         ok = true;

@@ -27,6 +27,14 @@ const globe = read("components/osint-globe.tsx");
 const defaultOn = (globe.match(/const DEFAULT_ON: LayerId\[\] = \[([\s\S]*?)\];/) || [, ""])[1];
 check("default layers: fires enabled", /"fires"/.test(defaultOn), defaultOn.replace(/\s+/g, " ").trim());
 
+// 2b. Only enabled intelligence layers draw markers: no ghosted layer icons.
+const ghostIcon = /"icon-opacity"\s*:\s*layer\.id\s*===\s*"satellites"\s*\?\s*0\s*:\s*SUB_LAYERS\[layer\.id\]\.length\s*\?\s*0\.25/.test(globe);
+check("markers: no ghosted icons for disabled layers", !ghostIcon);
+check(
+  "markers: sub-layer icons carry the display",
+  /"icon-opacity"\s*:\s*layer\.id\s*===\s*"satellites"\s*\|\|\s*SUB_LAYERS\[layer\.id\]\.length\s*>\s*0\s*\?\s*0\s*:\s*0\.98/.test(globe),
+);
+
 // 3. Camera inventory: two honest classes, source-backed vs catalogue-only,
 //    with exactly one matching marker icon per legend row.
 const { LAYERS, SUB_LAYERS } = await import("../lib/osint-data.ts");

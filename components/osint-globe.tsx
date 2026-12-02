@@ -956,9 +956,11 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
               "icon-allow-overlap": true,
             },
             paint: {
-              // Satellites stay a zero-opacity carrier: the altitude-lifted
-              // custom layer below is the visible marker and owns click picking.
-              "icon-opacity": layer.id === "satellites" ? 0 : SUB_LAYERS[layer.id].length ? 0.25 : 0.98,
+              // Only enabled intelligence layers may draw markers. Layers with
+              // sub-layers are carried by the filtered `sub-*` symbol layers;
+              // a second ghosted marker set at 0.25 opacity would leave blurred
+              // icons visible for disabled sub-layers, so it is removed entirely.
+              "icon-opacity": layer.id === "satellites" || SUB_LAYERS[layer.id].length > 0 ? 0 : 0.98,
             },
           });
         }
