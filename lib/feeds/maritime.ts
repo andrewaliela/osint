@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { collection, emptyPayload, pointFeature, type FeedFeature, type FeedPayload } from "../feed-contract";
+import { fetchJson } from "../feed-http";
 
 const WS_URL = "wss://stream.aisstream.io/v0/stream";
 const WINDOW_MS = 30 * 60_000;
@@ -7,6 +8,24 @@ const MAX_VESSELS = 500;
 const RECONNECT_BASE_MS = 5_000;
 const RECONNECT_MAX_MS = 60_000;
 const SOURCE = "AISStream.io — live AIS position reports (API key required)";
+
+/**
+ * Keyless fallback: Fintraffic's open Digitraffic AIS REST feed. It is
+ * reachable from cloud/serverless egress (where long-lived WebSockets are
+ * unreliable) and licensed CC BY 4.0. Coverage is Finnish waters only, so it
+ * supplements — never replaces — the global AISStream subscription.
+ */
+const DIGITRAFFIC_URL = "https://meri.digitraffic.fi/api/ais/v1/locations";
+const DIGITRAFFIC_SOURCE = "Fintraffic Digitraffic AIS — Finnish waters (CC BY 4.0)";
+const DIGITRAFFIC_MAX = 400;
+
+type DigitrafficResponse = {
+  features?: Array<{
+    mmsi?: number;
+    geometry?: { coordinates?: unknown[] };
+    properties?: { mmsi?: number; sog?: number; cog?: number; heading?: number };
+  }>;
+};
 
 /**
  * Chokepoint subscription areas, each [[south, west], [north, east]].
@@ -154,16 +173,8 @@ function ensureConnection(): boolean {
 }
 
 export async function maritimeFeed(): Promise<FeedPayload> {
-  const key = process.env.AISSTREAM_API_KEY;
-  if (!key) {
-    return emptyPayload(
-      "maritime",
-      SOURCE,
-      "key_missing",
-      "AISSTREAM_API_KEY is not set. No vessels are shown; positions are never simulated.",
-    );
-  }
-  const connected = ensureConnection();
+  const key = process.env.AISSTREAM_API_KEY ?? "";
+  const connected = key ? ensureConnection() : false;
   const cutoff = Date.now() - WINDOW_MS;
   for (const [id, position] of positions) {
     if (position.seenAt < cutoff) {
@@ -172,9 +183,11 @@ export async function maritimeFeed(): Promise<FeedPayload> {
     }
   }
   const features: FeedFeature[] = [];
+  const seen = new Set<string>();
   for (const [id, position] of [...positions.entries()].slice(0, MAX_VESSELS)) {
     const sog = position.sog !== undefined ? `${(position.sog * 1.852).toFixed(1)} km/h` : "speed n/a";
     const cog = position.cog !== undefined ? `course ${Math.round(position.cog)}°` : "course n/a";
+    seen.add(id);
     features.push(
       pointFeature(
         `ais-${id}`,
@@ -186,23 +199,66 @@ export async function maritimeFeed(): Promise<FeedPayload> {
       ),
     );
   }
-  const status = statusText(key);
+
+  // Keyless supplement so the layer stays real even when the WebSocket is cold,
+  // blocked or has no key. Only genuine upstream positions are ever rendered.
+  let digitrafficCount = 0;
+  let digitrafficFailed = false;
+  if (features.length < MAX_VESSELS) {
+    try {
+      const data = await fetchJson<DigitrafficResponse>(DIGITRAFFIC_URL, {
+        timeoutMs: 20_000,
+        maxBytes: 8 * 1024 * 1024,
+      });
+      for (const feature of (data.features ?? []).slice(0, DIGITRAFFIC_MAX)) {
+        const coords = feature.geometry?.coordinates;
+        const lng = Array.isArray(coords) ? Number(coords[0]) : Number.NaN;
+        const lat = Array.isArray(coords) ? Number(coords[1]) : Number.NaN;
+        if (!Number.isFinite(lng) || !Number.isFinite(lat)) continue;
+        if (Math.abs(lat) > 90 || Math.abs(lng) > 180) continue;
+        const mmsi = String(feature.mmsi ?? feature.properties?.mmsi ?? "");
+        if (!mmsi || seen.has(mmsi)) continue;
+        seen.add(mmsi);
+        const sog = typeof feature.properties?.sog === "number" ? `${(feature.properties.sog * 1.852).toFixed(1)} km/h` : "speed n/a";
+        const cog = typeof feature.properties?.cog === "number" ? `course ${Math.round(feature.properties.cog)}°` : "course n/a";
+        features.push(
+          pointFeature(
+            `ais-${mmsi}`,
+            `MMSI ${mmsi}`,
+            `Digitraffic AIS position · MMSI ${mmsi} · ${sog} · ${cog} · Finnish waters (CC BY 4.0)`,
+            lng,
+            lat,
+            "maritime",
+          ),
+        );
+        digitrafficCount += 1;
+      }
+    } catch {
+      digitrafficFailed = true;
+    }
+  }
+
   if (features.length === 0) {
     return emptyPayload(
       "maritime",
-      SOURCE,
+      `${SOURCE} · ${DIGITRAFFIC_SOURCE}`,
       connected ? "degraded" : "unavailable",
       connected
-        ? `AIS stream connected; no position reports from the chokepoint boxes in the last 5 minutes. No vessels are shown until a real report arrives. ${status}`
-        : `AIS stream could not be opened. No vessels are shown; positions are never simulated. ${status}`,
+        ? `AIS stream connected but no position reports arrived, and the keyless Digitraffic feed returned none${digitrafficFailed ? " (request failed)" : ""}. No vessels are shown; positions are never simulated. ${key ? statusText(key) : ""}`.trim()
+        : `No AIS source returned positions.${key ? "" : " AISSTREAM_API_KEY is not set."}${digitrafficFailed ? " The keyless Digitraffic request also failed." : ""} No vessels are shown; positions are never simulated.`,
     );
   }
+
+  const parts = [`${features.length} real AIS position reports`];
+  if (digitrafficCount > 0) parts.push(`${digitrafficCount} from the keyless Finnish Digitraffic feed`);
+  if (features.length - digitrafficCount > 0) parts.push(`${features.length - digitrafficCount} from AISStream`);
+  if (key) parts.push(statusText(key));
   return {
     id: "maritime",
-    state: connected ? "live" : "degraded",
-    source: SOURCE,
+    state: "live",
+    source: `${SOURCE} · ${DIGITRAFFIC_SOURCE}`,
     fetchedAt: new Date().toISOString(),
-    reason: `Showing ${features.length} vessels with real AIS position reports from the last 5 minutes (in-memory, per serverless instance). ${status}`,
+    reason: `Showing ${parts.join("; ")}.`,
     features: collection(features),
   };
 }

@@ -127,6 +127,37 @@ for (const header of ["X-Content-Type-Options", "X-Frame-Options", "Referrer-Pol
   check(`security header: ${header}`, config.includes(header));
 }
 
+// 8. Feed resilience and transfer control (verified live 2026-12-03).
+const feedRoute = read("app/api/feeds/[id]/route.ts");
+check("feeds: edge cache headers set", /s-maxage=/.test(feedRoute) && /stale-while-revalidate=/.test(feedRoute));
+check("feeds: Vercel CDN cache header set", /Vercel-CDN-Cache-Control/.test(feedRoute));
+check("feeds: heavy layers cached for a day", /osmPois:\s*86_400/.test(feedRoute) && /regions:\s*86_400/.test(feedRoute));
+check("feeds: unhealthy responses cached briefly", /UNHEALTHY_TTL_SECONDS\s*=\s*30/.test(feedRoute));
+
+const gdelt = uncomment(read("lib/feeds/gdelt-events.ts"));
+check("gdelt: export-slot staircase fallback present", /shiftExportSlots/.test(gdelt) && /MAX_BACKSTEP_SLOTS/.test(gdelt));
+const { shiftExportSlots } = await import("../lib/feeds/gdelt-slots.ts");
+check(
+  "gdelt: staircase steps back 15 minutes",
+  shiftExportSlots("20261203001500.export.CSV.zip", 1) === "20261203000000.export.CSV.zip",
+  String(shiftExportSlots("20261203001500.export.CSV.zip", 1)),
+);
+check(
+  "gdelt: staircase rejects malformed names",
+  shiftExportSlots("latest.export.CSV.zip", 1) === null,
+);
+
+const maritime = uncomment(read("lib/feeds/maritime.ts"));
+check("maritime: keyless Digitraffic fallback used", /meri\.digitraffic\.fi/.test(maritime));
+check("maritime: layer does not require the AISStream key", !/if \(!key\) \{\s*return emptyPayload/.test(maritime));
+const http = read("lib/feed-http.ts");
+check("maritime: Digitraffic host allowlisted", /"meri\.digitraffic\.fi"/.test(http));
+
+const opensky = uncomment(read("lib/feeds/restricted-sources.ts"));
+check("opensky: ADS-B sample fallback present", /adsbSample/.test(opensky) && /api\.adsb\.lol/.test(opensky));
+check("opensky: unreachable state is remembered", /openSkyUnreachableUntil/.test(opensky));
+check("opensky: source names the real provider", /adsb\.lol community ADS-B network/.test(opensky));
+
 if (failures) {
   console.error(`check-build-cycle: ${failures} failure(s)`);
   process.exit(1);

@@ -12,82 +12,153 @@ import { centroidFor } from "./net-outages";
 
 type OpenSkyState = unknown[];
 
-export async function openskyFeed(): Promise<FeedPayload> {
-  const clientId = process.env.OPENSKY_CLIENT_ID;
-  const clientSecret = process.env.OPENSKY_CLIENT_SECRET;
-  if (!clientId || !clientSecret) {
-    return {
-      id: "opensky",
-      state: "key_missing",
-      source: "OpenSky Network (OAuth client credentials)",
-      fetchedAt: new Date().toISOString(),
-      reason: "OPENSKY_CLIENT_ID / OPENSKY_CLIENT_SECRET are not configured. No aircraft are simulated.",
-      features: collection([]),
-    };
-  }
-  const value = await getCached("opensky:states", 5 * 60_000, async () => {
-    let token: { access_token?: string } | undefined;
-    for (let attempt = 0; attempt < 2; attempt++) {
-      try {
-        const url = "https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token";
-        const body = new URLSearchParams({ grant_type: "client_credentials" }).toString();
-        const headers = {
-          "Content-Type": "application/x-www-form-urlencoded",
-          "User-Agent": "OSINT-FRAMEWORK/1.0 (+https://osint.andrewaliela.com)",
-          ...(attempt === 0
-            ? {}
-            : { Authorization: `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString("base64")}` }),
-        };
-        const payload = attempt === 0
-          ? new URLSearchParams({ grant_type: "client_credentials", client_id: clientId, client_secret: clientSecret }).toString()
-          : body;
-        const tokenResponse = await fetch(url, { method: "POST", headers, body: payload, signal: AbortSignal.timeout(25_000) });
-        if (!tokenResponse.ok) throw new Error(`auth status ${tokenResponse.status}`);
-        const parsed = (await tokenResponse.json()) as { access_token?: string };
-        if (!parsed.access_token) throw new Error("token response invalid");
-        token = parsed;
-        break;
-      } catch {
-        // try the next authentication form
-      }
-    }
-    // If OAuth egress is blocked, fall through to the keyless anonymous tier.
-    const authenticated = Boolean(token);
-    let data: { time?: number; states?: OpenSkyState[] | null };
-    try {
-      data = await fetchJson<{ time?: number; states?: OpenSkyState[] | null }>(
-        "https://opensky-network.org/api/states/all?extended=1",
-        { timeoutMs: 45_000, maxBytes: 32 * 1024 * 1024,
-          ...(authenticated ? { headers: { Authorization: `Bearer ${token!.access_token}` } } : {}) },
-      );
-    } catch {
-      // Keycloak egress can be blocked on serverless platforms; the keyless
-      // anonymous OpenSky tier still serves real state vectors.
-      data = await fetchJson<{ time?: number; states?: OpenSkyState[] | null }>(
-        "https://opensky-network.org/api/states/all?extended=1",
-        { timeoutMs: 45_000, maxBytes: 32 * 1024 * 1024 },
-      );
-    }
-    const features: FeedFeature[] = [];
-    for (const state of data.states ?? []) {
-      const lng = Number(state[5]);
-      const lat = Number(state[6]);
-      if (!Number.isFinite(lng) || !Number.isFinite(lat)) continue;
-      const icao = String(state[0] ?? "unknown");
+/** ADS-B windows used only when the OpenSky network is unreachable. */
+const ADSB_SAMPLE_CENTRES: ReadonlyArray<readonly [number, number]> = [
+  [51.5, -0.1], [40.7, -74.0], [33.9, -84.4], [37.8, -122.4],
+  [49.0, 2.5], [52.5, 13.4], [41.0, 28.9], [55.7, 37.6],
+  [25.2, 55.3], [19.1, 72.9], [1.35, 103.8], [22.3, 114.2],
+  [35.7, 139.7], [-33.9, 151.2], [-26.2, 28.0], [6.5, 3.4],
+  [-1.3, 36.8], [19.4, -99.1], [-23.5, -46.6], [30.0, 31.2],
+];
+const ADSB_RADIUS_NM = 250;
+const ADSB_MAX = 4000;
+const ADSB_SOURCE = "adsb.lol community ADS-B network (ODbL, data © ADS-B contributors)";
+
+type AdsbAircraft = { hex?: string; flight?: string; lat?: number; lon?: number; alt_baro?: number | string; gs?: number; track?: number };
+type AdsbResponse = { ac?: AdsbAircraft[] };
+
+/**
+ * OpenSky is unreachable from datacenter egress (connection attempts time out
+ * from AWS and Vercel alike), so a live aircraft layer cannot depend on it.
+ * After a failed attempt the layer serves a real global ADS-B sample from the
+ * keyless adsb.lol network for a while instead of timing out on every request.
+ */
+let openSkyUnreachableUntil = 0;
+const OPENSKY_RETRY_MS = 30 * 60_000;
+
+async function adsbSample(): Promise<{ features: FeedFeature[]; windows: number }> {
+  const results = await Promise.allSettled(
+    ADSB_SAMPLE_CENTRES.map(([lat, lng]) =>
+      fetchJson<AdsbResponse>(`https://api.adsb.lol/v2/lat/${lat}/lon/${lng}/dist/${ADSB_RADIUS_NM}`, {
+        timeoutMs: 20_000,
+        maxBytes: 4 * 1024 * 1024,
+      }),
+    ),
+  );
+  const features: FeedFeature[] = [];
+  const seen = new Set<string>();
+  let windows = 0;
+  for (const result of results) {
+    if (result.status !== "fulfilled") continue;
+    windows += 1;
+    for (const aircraft of result.value.ac ?? []) {
+      const lat = Number(aircraft.lat);
+      const lng = Number(aircraft.lon);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+      if (Math.abs(lat) > 90 || Math.abs(lng) > 180) continue;
+      const icao = String(aircraft.hex ?? "").toUpperCase();
+      if (!icao || seen.has(icao)) continue;
+      seen.add(icao);
+      const callsign = String(aircraft.flight ?? "").trim();
+      const altitude = Number(aircraft.alt_baro);
+      const speed = Number(aircraft.gs);
+      const parts = [callsign || icao];
+      if (Number.isFinite(altitude)) parts.push(`${altitude.toFixed(0)} ft`);
+      if (Number.isFinite(speed)) parts.push(`${speed.toFixed(0)} kt`);
       features.push(pointFeature(
         `opensky-${icao}`,
-        String(state[1] || icao).trim() || icao,
-        `OpenSky live state vector · ${String(state[2] ?? "origin n/a")} · ${Number(state[7] ?? 0).toFixed(0)} m · NonCommercial research licence`,
+        callsign || icao,
+        `ADS-B position · ${parts.join(" · ")} · adsb.lol (ODbL)`,
         lng,
         lat,
         "opensky-aircraft",
       ));
+      if (features.length >= ADSB_MAX) break;
     }
-    if (!features.length) throw new Error("OpenSky returned no positioned state vectors");
+    if (features.length >= ADSB_MAX) break;
+  }
+  return { features, windows };
+}
+
+export async function openskyFeed(): Promise<FeedPayload> {
+  const clientId = process.env.OPENSKY_CLIENT_ID ?? "";
+  const clientSecret = process.env.OPENSKY_CLIENT_SECRET ?? "";
+  const configured = Boolean(clientId && clientSecret);
+  const value = await getCached("opensky:states", 5 * 60_000, async () => {
+    if (configured && Date.now() >= openSkyUnreachableUntil) {
+      let token: { access_token?: string } | undefined;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const url = "https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token";
+          const body = new URLSearchParams({ grant_type: "client_credentials" }).toString();
+          const headers = {
+            "Content-Type": "application/x-www-form-urlencoded",
+            "User-Agent": "OSINT-FRAMEWORK/1.0 (+https://osint.andrewaliela.com)",
+            ...(attempt === 0
+              ? {}
+              : { Authorization: `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString("base64")}` }),
+          };
+          const payload = attempt === 0
+            ? new URLSearchParams({ grant_type: "client_credentials", client_id: clientId, client_secret: clientSecret }).toString()
+            : body;
+          const tokenResponse = await fetch(url, { method: "POST", headers, body: payload, signal: AbortSignal.timeout(8_000) });
+          if (!tokenResponse.ok) throw new Error(`auth status ${tokenResponse.status}`);
+          const parsed = (await tokenResponse.json()) as { access_token?: string };
+          if (!parsed.access_token) throw new Error("token response invalid");
+          token = parsed;
+          break;
+        } catch (error) {
+          // A network-level failure is not fixed by changing the auth form.
+          if (error instanceof TypeError) break;
+        }
+      }
+      const authenticated = Boolean(token);
+      try {
+        const data = await fetchJson<{ time?: number; states?: OpenSkyState[] | null }>(
+          "https://opensky-network.org/api/states/all?extended=1",
+          {
+            timeoutMs: 12_000,
+            maxBytes: 32 * 1024 * 1024,
+            ...(authenticated ? { headers: { Authorization: `Bearer ${token!.access_token}` } } : {}),
+          },
+        );
+        const features: FeedFeature[] = [];
+        for (const state of data.states ?? []) {
+          const lng = Number(state[5]);
+          const lat = Number(state[6]);
+          if (!Number.isFinite(lng) || !Number.isFinite(lat)) continue;
+          const icao = String(state[0] ?? "unknown");
+          features.push(pointFeature(
+            `opensky-${icao}`,
+            String(state[1] || icao).trim() || icao,
+            `OpenSky live state vector · ${String(state[2] ?? "origin n/a")} · ${Number(state[7] ?? 0).toFixed(0)} m · NonCommercial research licence`,
+            lng,
+            lat,
+            "opensky-aircraft",
+          ));
+        }
+        if (!features.length) throw new Error("OpenSky returned no positioned state vectors");
+        return {
+          features: collection(features),
+          source: "OpenSky Network OAuth state vectors (research use)",
+          fetchedAt: new Date().toISOString(),
+        };
+      } catch {
+        // Network-level failure: remember it and use the keyless ADS-B sample.
+        openSkyUnreachableUntil = Date.now() + OPENSKY_RETRY_MS;
+      }
+    }
+
+    const sample = await adsbSample();
+    if (!sample.features.length) throw new Error("ADS-B sample returned no positioned aircraft");
+    const why = configured
+      ? "OpenSky Network is unreachable from this host's network"
+      : "OpenSky credentials are not configured for this deployment";
     return {
-      features: collection(features),
-      source: "OpenSky Network OAuth state vectors (research use)",
+      features: collection(sample.features),
+      source: ADSB_SOURCE,
       fetchedAt: new Date().toISOString(),
+      reason: `${why}; showing a live global ADS-B sample (${sample.features.length} aircraft across ${sample.windows} regional windows).`,
     };
   });
   return payloadFrom("opensky", { ...value, state: "live" });
