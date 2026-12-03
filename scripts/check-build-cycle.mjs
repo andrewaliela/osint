@@ -153,6 +153,17 @@ check("maritime: layer does not require the AISStream key", !/if \(!key\) \{\s*r
 const http = read("lib/feed-http.ts");
 check("maritime: Digitraffic host allowlisted", /"meri\.digitraffic\.fi"/.test(http));
 
+const cyber = uncomment(read("lib/feeds/cyber.ts"));
+check("cyber: mappable country-level source present", /api\.ransomware\.live/.test(cyber) && /centroidFor/.test(cyber));
+check("cyber: KEV context kept without fabricated coordinates", /KEV is non-geospatial/.test(cyber));
+
+const malware = uncomment(read("lib/feeds/restricted-sources.ts"));
+check("malware: ThreatFox fallback for IP indicators", /threatfox-api\.abuse\.ch/.test(malware));
+check("malware: bounded geolocation sample", /slice\(0, 8\)/.test(malware));
+check("malware: no invented locations when none resolve", /no locations are invented/.test(malware));
+check("http: POST allowed only through the allowlisted wrapper", /method\?: "GET" \| "POST"/.test(http));
+check("http: ransomware feed host allowlisted", /"api\.ransomware\.live"/.test(http));
+
 const opensky = uncomment(read("lib/feeds/restricted-sources.ts"));
 check("opensky: ADS-B sample fallback present", /adsbSample/.test(opensky) && /api\.adsb\.lol/.test(opensky));
 check("opensky: unreachable state is remembered", /openSkyUnreachableUntil/.test(opensky));

@@ -232,65 +232,117 @@ type Urlhaus = {
   urls?: Array<{ url?: string; host?: string; ip?: string; threat?: string; date_added?: string }>;
 };
 
-/** Live malicious-URL IOCs. IPs are geolocated with the keyless ipapi.co
- *  service, paced at ~1 req/s; sources without a locatable IP are skipped. */
+/** Live malicious indicators from URLhaus, with ThreatFox IP IOCs as a
+ *  fallback when a batch carries no IP hosts. A bounded sample is geolocated
+ *  through the keyless ipapi.co/ipwho.is resolvers; nothing is invented. */
 export async function malwareFeed(): Promise<FeedPayload> {
   const key = process.env.ABUSECH_AUTH_KEY;
   if (!key) {
     return {
       id: "malware", state: "key_missing",
-      source: "abuse.ch URLhaus (Auth-Key required)",
+      source: "abuse.ch URLhaus + ThreatFox (Auth-Key required)",
       fetchedAt: new Date().toISOString(),
       reason: "ABUSECH_AUTH_KEY is not configured. No IOCs are simulated.",
       features: collection([]),
     };
   }
   const value = await getCached("malware:urlhaus", 30 * 60_000, async () => {
-    const data = await fetchJson<Urlhaus>("https://urlhaus-api.abuse.ch/v1/urls/recent/limit/100/", {
-      timeoutMs: 30_000, maxBytes: 8 * 1024 * 1024, headers: { "Auth-Key": key },
-    });
-    const rows = data.urls ?? [];
-    const ips = [...new Set(rows.map((row) => String(row.ip ?? "")).filter((ip) => /^\d{1,3}(\.\d{1,3}){3}$/.test(ip)))].slice(0, 30);
-    const geo = new Map<string, { lat: number; lng: number; country?: string }>();
-    for (const ip of ips) {
+    const ipPattern = /^\d{1,3}(?:\.\d{1,3}){3}$/;
+    const candidates: Array<{ ip: string; label: string; provider: string }> = [];
+
+    try {
+      const data = await fetchJson<Urlhaus>("https://urlhaus-api.abuse.ch/v1/urls/recent/limit/100/", {
+        timeoutMs: 30_000, maxBytes: 8 * 1024 * 1024, headers: { "Auth-Key": key },
+      });
+      for (const row of data.urls ?? []) {
+        const host = String(row.host ?? "");
+        if (!ipPattern.test(host)) continue;
+        candidates.push({ ip: host, label: String(row.threat ?? "URLhaus IOC"), provider: "URLhaus" });
+      }
+    } catch {
+      // ThreatFox below can still supply IP indicators.
+    }
+
+    if (candidates.length === 0) {
+      try {
+        const body = JSON.stringify({ query: "get_iocs", days: 1 });
+        const data = await fetchJson<{ data?: Array<{ ioc?: unknown; ioc_type?: unknown; malware_printable?: unknown }> }>(
+          "https://threatfox-api.abuse.ch/api/v1/",
+          {
+            timeoutMs: 30_000, maxBytes: 8 * 1024 * 1024,
+            method: "POST", body,
+            headers: { "Auth-Key": key, "Content-Type": "application/json" },
+          },
+        );
+        for (const row of data.data ?? []) {
+          const ioc = String(row.ioc ?? "");
+          const ip = ioc.split(":")[0];
+          if (!ipPattern.test(ip)) continue;
+          candidates.push({
+            ip,
+            label: `${String(row.malware_printable ?? "malware")} IOC`,
+            provider: "ThreatFox",
+          });
+        }
+      } catch {
+        // No indicator source was reachable; reported honestly below.
+      }
+    }
+
+    const unique = new Map<string, { ip: string; label: string; provider: string }>();
+    for (const row of candidates) if (!unique.has(row.ip)) unique.set(row.ip, row);
+
+    // Geolocation is rate-limited by the free resolvers, so a bounded sample of
+    // real indicators is resolved per refresh rather than the whole feed.
+    const sample = [...unique.values()].slice(0, 8);
+    const features: FeedFeature[] = [];
+    for (const row of sample) {
       try {
         let lat: number | undefined;
         let lng: number | undefined;
         let country: string | undefined;
         try {
           const response = await fetchJson<{ latitude?: number; longitude?: number; country_name?: string; error?: boolean }>(
-            `https://ipapi.co/${ip}/json/`, { timeoutMs: 12_000, maxBytes: 64 * 1024 },
+            `https://ipapi.co/${row.ip}/json/`, { timeoutMs: 10_000, maxBytes: 64 * 1024 },
           );
           if (!response.error) { lat = response.latitude; lng = response.longitude; country = response.country_name; }
         } catch { /* try the next resolver */ }
         if (typeof lat !== "number" || typeof lng !== "number") {
           const response = await fetchJson<{ success?: boolean; latitude?: number; longitude?: number; country?: string }>(
-            `https://ipwho.is/${ip}`, { timeoutMs: 12_000, maxBytes: 64 * 1024 },
+            `https://ipwho.is/${row.ip}`, { timeoutMs: 10_000, maxBytes: 64 * 1024 },
           );
           if (response.success) { lat = response.latitude; lng = response.longitude; country = response.country; }
         }
-        if (typeof lat === "number" && typeof lng === "number") geo.set(ip, { lat, lng, country });
-      } catch { /* one failed geolocation never blocks the rest */ }
-      await new Promise((resolve) => setTimeout(resolve, 1100));
+        if (typeof lat !== "number" || typeof lng !== "number") continue;
+        features.push(pointFeature(
+          `malware-${row.ip}`,
+          `${row.label} · ${row.ip}`,
+          `abuse.ch ${row.provider} live malicious indicator · IP ${row.ip} · ${country ?? "country n/a"} · geolocated at the resolver's approximate position · CC0/research terms`,
+          lng, lat, "malware-ioc",
+        ));
+      } catch {
+        // One failed geolocation never blocks the rest.
+      }
+      await new Promise((resolve) => setTimeout(resolve, 900));
     }
-    const features: FeedFeature[] = [];
-    for (const [index, row] of rows.entries()) {
-      const ip = String(row.ip ?? "");
-      const point = geo.get(ip);
-      if (!point) continue;
-      features.push(pointFeature(
-        `urlhaus-${index}`,
-        String(row.host ?? row.url ?? `IOC ${index}`).slice(0, 120),
-        `abuse.ch URLhaus live malicious URL · threat ${String(row.threat ?? "n/a")} · IP ${ip} · ${point.country ?? "country n/a"} · CC0/research terms`,
-        point.lng, point.lat, "malware-ioc",
-      ));
+
+    const source = "abuse.ch URLhaus + ThreatFox live IOCs (Auth-Key) + ipapi.co/ipwho.is geolocation";
+    if (!features.length) {
+      return {
+        features: collection([]),
+        source,
+        fetchedAt: new Date().toISOString(),
+        state: "degraded" as const,
+        reason: `${unique.size} live indicators were published in this window but none could be geolocated; no locations are invented.`,
+      };
     }
-    if (!features.length) throw new Error("URLhaus returned no geolocatable IOCs");
     return {
       features: collection(features),
-      source: "abuse.ch URLhaus live IOCs (Auth-Key) + ipapi.co geolocation",
+      source,
       fetchedAt: new Date().toISOString(),
+      state: "live" as const,
+      reason: `Showing ${features.length} of ${unique.size} live IP indicators resolved to approximate coordinates.`,
     };
   });
-  return payloadFrom("malware", { ...value, state: "live", reason: "IP coordinates resolved at request time; locations are approximate." });
+  return payloadFrom("malware", value);
 }

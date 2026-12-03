@@ -49,7 +49,7 @@ const ALLOWED_HOSTS = new Set([
   "tie.digitraffic.fi",
   "511on.ca", "traffic.ottawa.ca", "www.livetraffic.com", "www.dgt.es",
   "gagnaveita.vegagerdin.is", "thbapp.thb.gov.tw", "prod-ut.ibi511.com", "mdotjboss.state.mi.us",
-  "overpass-api.de", "urlhaus-api.abuse.ch", "ipapi.co", "ipwho.is",
+  "overpass-api.de", "urlhaus-api.abuse.ch", "threatfox-api.abuse.ch", "api.ransomware.live", "ipapi.co", "ipwho.is",
   "meri.digitraffic.fi",
   "auth.opensky-network.org",
   "opensky-network.org",
@@ -68,6 +68,9 @@ export type SafeFetchOptions = {
   maxBytes?: number;
   headers?: Record<string, string>;
   accept?: string;
+  /** Allowlisted POST is used only for abuse.ch ThreatFox IOC queries. */
+  method?: "GET" | "POST";
+  body?: string;
 };
 
 function assertAllowed(rawUrl: string): URL {
@@ -107,7 +110,8 @@ export async function fetchBytes(url: string, options: SafeFetchOptions = {}): P
 
   try {
     const response = await fetch(url, {
-      method: "GET",
+      method: options.method ?? "GET",
+      ...(options.body !== undefined ? { body: options.body } : {}),
       redirect: "error",
       cache: "no-store",
       signal: controller.signal,
