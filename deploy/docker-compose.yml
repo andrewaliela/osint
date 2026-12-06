@@ -1,0 +1,23 @@
+# Release compose: image-only (built by the host deploy agent) so
+# /opt/infra/deploy-project.sh can bring it up without any source tree.
+# The Traefik host rule comes from SITE_HOST in the host-managed .env.
+services:
+  web:
+    image: ${SITE_IMAGE:-osint-website:local}
+    container_name: osint-website
+    restart: unless-stopped
+    networks:
+      - raven-edge
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=raven-edge"
+      - "traefik.http.routers.osint-website.rule=Host(`${SITE_HOST:-osint.andrewaliela.com}`)"
+      - "traefik.http.routers.osint-website.entrypoints=websecure"
+      - "traefik.http.routers.osint-website.tls=true"
+      - "traefik.http.routers.osint-website.tls.certresolver=letsencrypt"
+      - "traefik.http.services.osint-website.loadbalancer.server.port=8080"
+
+networks:
+  raven-edge:
+    name: raven-edge
+    external: true

@@ -22,7 +22,7 @@ import type { Feature, FeatureCollection, LineString, Point, Polygon } from "geo
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { GlobeDictionary } from "@/lib/dictionaries";
 import type { Locale } from "@/lib/i18n";
-import { resolveInitialCenter } from "@/lib/initial-view";
+import { requestVisitorCenter, resolveInitialCenter } from "@/lib/initial-view";
 import { localePath } from "@/lib/site";
 import {
   Activity, Bike, Building2, Cable, Camera as CameraIcon, Circle, CloudLightning, Compass, Crosshair,
@@ -300,7 +300,7 @@ type SatVisual = SatPoint & { entity: Entity };
 type SatTrack = { lng: number; lat: number; altKm: number; at: number };
 
 const DEFAULT_ON: LayerId[] = [
-  "aviation", "traffic", "satellites", "cctv", "openMeteo", "weather",
+  "aviation", "maritime", "traffic", "satellites", "cctv", "openMeteo", "weather",
   "nuclear", "feodo", "cyber", "malware", "conflict",
   "netOutages", "attackOrigins", "fires",
 ];
@@ -403,7 +403,9 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   const [mapPaintReady, setMapPaintReady] = useState(false);
   const [loaderState, setLoaderState] = useState<LoaderState>("loading");
   const [panelOpen, setPanelOpen] = useState(false);
-  const [railCollapsed, setRailCollapsed] = useState(true);
+  // The desktop layer rail opens expanded; the mobile drawer stays closed
+  // until the visitor taps the layers button.
+  const [railCollapsed, setRailCollapsed] = useState(false);
   const [showUnavailable, setShowUnavailable] = useState(false);
   const [showDegraded, setShowDegraded] = useState(false);
   const [mapUnavailable, setMapUnavailable] = useState(false);
@@ -802,6 +804,13 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       permissionState: "prompt",
     });
     map.flyTo({ center: initialView.center, zoom: 2.0, duration: 0, essential: true });
+
+    // Prefer the visitor's own position over the timezone guess: ask once the
+    // map is up, and re-centre only if the browser grants it.
+    void requestVisitorCenter().then((visitor) => {
+      if (!visitor || cancelled) return;
+      map.flyTo({ center: visitor.center, zoom: 2.0, duration: 1200, essential: true });
+    });
 
     // Style watchdog: if the keyless basemap cannot be reached, swap to the
     // minimal offline style and mark the state DEGRADED in the HUD.

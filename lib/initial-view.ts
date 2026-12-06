@@ -83,3 +83,36 @@ export function resolveInitialCenter(input: InitialCenterInput): InitialCenter {
 
   return { center: randomCenter(input.random ?? Math.random), source: "random" };
 }
+
+/**
+ * Ask the browser for the visitor's own position and return it when granted.
+ *
+ * The globe opens near the visitor on first paint (timezone-derived, no
+ * prompt); this runs once afterwards so a granted position — or an accepted
+ * prompt — re-centres the map on the visitor. It resolves to `null` when
+ * geolocation is unavailable, denied or times out, leaving the first centre in
+ * place. Nothing is stored or sent anywhere.
+ */
+export function requestVisitorCenter(
+  options: { timeoutMs?: number; maximumAgeMs?: number } = {},
+): Promise<InitialCenter | null> {
+  if (typeof navigator === "undefined" || !navigator.geolocation) {
+    return Promise.resolve(null);
+  }
+  const timeout = options.timeoutMs ?? 8000;
+  const maximumAge = options.maximumAgeMs ?? 10 * 60 * 1000;
+  return new Promise((resolve) => {
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const { latitude, longitude } = position.coords;
+        if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+          resolve(null);
+          return;
+        }
+        resolve({ center: [longitude, latitude], source: "geolocation" });
+      },
+      () => resolve(null),
+      { enableHighAccuracy: false, timeout, maximumAge },
+    );
+  });
+}

@@ -10,4 +10,4 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Hosting
 
-This is a Next.js application hosted on Vercel, not a self-hosted container deployment. Local work uses `npm run dev` for development and `npm run build` followed by `npm run start` for the production build. Vercel builds and deploys the same source; keep the seven locales, SEO metadata and the security headers in `next.config.ts` intact.
+This is a Next.js server application served from `raven-production` behind Traefik at `osint.andrewaliela.com` (staging: `staging.invalid`). It is not a static export: `/api/geocode`, `/api/feeds/[id]`, `/api/cctv/frame` and the security.txt route are request-time handlers, so the container runs `next start`. Local work uses `npm run dev`; `npm run build` then `npm run start` reproduces the production build. Pushing `staging` or `production` is what deploys — the host-side agent builds `osint-website:local` and restarts the Compose project. Keep the seven locales, SEO metadata and the security headers in `next.config.ts` intact.
