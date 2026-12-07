@@ -300,7 +300,7 @@ type SatVisual = SatPoint & { entity: Entity };
 type SatTrack = { lng: number; lat: number; altKm: number; at: number };
 
 const DEFAULT_ON: LayerId[] = [
-  "aviation", "maritime", "traffic", "satellites", "cctv", "openMeteo", "weather",
+  "aviation", "opensky", "maritime", "traffic", "satellites", "cctv", "openMeteo", "weather",
   "nuclear", "feodo", "cyber", "malware", "conflict",
   "netOutages", "attackOrigins", "fires",
 ];
@@ -1186,10 +1186,9 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     terrainRef.current = terrain3d;
     const map = mapRef.current;
     if (!map || !map.isStyleLoaded()) return;
-    if (terrain3d && map.getProjection()?.type !== "mercator") {
-      map.setProjection({ type: "mercator" });
-      setProjection("mercator");
-    }
+    // MapLibre renders terrain only in mercator. Do not silently switch the
+    // projection here: that is what made the 2D/3D control impossible to win
+    // back. The projection is owned by chooseProjection alone.
     applyTerrain(map, terrain3d);
   }, [terrain3d, applyTerrain]);
 
@@ -1527,10 +1526,20 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   }
 
   function chooseProjection(mode: "2d" | "3d") {
-    setProjection(mode === "2d" ? "mercator" : "globe");
+    const next = mode === "2d" ? "mercator" : "globe";
+    setProjection(next);
     setTerrain3d(mode === "3d");
     const map = mapRef.current;
-    if (map) map.easeTo({ pitch: 0, bearing: mode === "3d" ? 0 : map.getBearing(), duration: 600 });
+    if (map) {
+      try {
+        // Apply immediately: waiting for a state-driven effect leaves the
+        // control unresponsive if the style is mid-swap.
+        if (map.isStyleLoaded()) map.setProjection({ type: next });
+      } catch {
+        // The style-ready handler reapplies the projection.
+      }
+      map.easeTo({ pitch: 0, bearing: mode === "3d" ? 0 : map.getBearing(), duration: 600 });
+    }
     pushFeed(`View · ${mode.toUpperCase()}`);
   }
 
