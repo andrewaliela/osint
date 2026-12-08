@@ -1870,9 +1870,9 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
                   kind="snapshot"
                   text={snapshotMeta?.capturedAt ? `SNAPSHOT · ${utcStamp(snapshotMeta.capturedAt)}` : d.status.snapshot}
                 />
-              ) : (
+              ) : overallState !== "loading" ? (
                 <StatusChip kind="summary" text={`${liveCount}/${AGGREGATE_LAYER_IDS.length} ${d.feedSummary}`} />
-              )}
+              ) : null}
             </span>
             <button
               type="button"
