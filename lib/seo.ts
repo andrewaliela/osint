@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { dictionary } from "./dictionaries";
-import { ogLocales, type Locale } from "./i18n";
+import { locales, ogLocales, type Locale } from "./i18n";
 import { alternateLanguages, localePath, site } from "./site";
 
 /**
@@ -13,7 +13,10 @@ import { alternateLanguages, localePath, site } from "./site";
 export function seoMetadata(locale: Locale, path = "/"): Metadata {
   const d = dictionary(locale);
   const url = localePath(locale, path);
-  const imageAlt = `${site.product.name} OSINT, ${d.heroTitle}`;
+  const imageAlt = `${site.product.name}, ${d.heroTitle}`;
+  const alternateLocale = locales
+    .filter((other) => other !== locale)
+    .map((other) => ogLocales[other]);
 
   return {
     title: d.siteName,
@@ -35,15 +38,24 @@ export function seoMetadata(locale: Locale, path = "/"): Metadata {
     icons: {
       icon: [
         site.assets.favicon,
-        { url: site.assets.icon192, sizes: "192x192", type: "image/png" },
-        { url: site.assets.icon512, sizes: "512x512", type: "image/png" },
+        site.assets.favicon32,
+        site.assets.favicon16,
+        site.assets.faviconSvg,
       ],
       apple: site.assets.appleTouchIcon,
     },
+    manifest: site.assets.manifest,
+    appleWebApp: {
+      title: `${site.product.name} OSINT`,
+      capable: true,
+      statusBarStyle: "black-translucent",
+    },
+    formatDetection: { telephone: false },
     openGraph: {
       type: "website",
       siteName: d.siteName,
       locale: ogLocales[locale],
+      alternateLocale,
       title: d.siteName,
       description: d.siteDescription,
       url,

@@ -12,7 +12,11 @@ export const site = {
   product: { name: "Open Source Intelligence", url: "https://osint.andrewaliela.com" },
   assets: {
     favicon: "/favicon.ico",
+    favicon16: "/favicon-16.png",
+    favicon32: "/favicon-32.png",
+    faviconSvg: "/favicon.svg",
     appleTouchIcon: "/apple-touch-icon.png",
+    manifest: "/manifest.webmanifest",
     socialImage: "/og-image.png",
     icon192: "/icon-192.png",
     icon512: "/icon-512.png",
