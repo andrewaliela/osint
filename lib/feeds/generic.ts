@@ -141,7 +141,7 @@ function parseRss(text: string): Row[] {
 }
 
 async function rowsFor(spec: SourceSpec): Promise<Row[]> {
-  const limit = spec.limit ?? 20_000;
+  const limit = spec.limit ?? 200_000;
   if (spec.format === "rss") {
     const text = await fetchText(spec.url, { timeoutMs: 30_000, maxBytes: 8 * 1024 * 1024, headers: spec.headers });
     return parseRss(text).slice(0, limit);

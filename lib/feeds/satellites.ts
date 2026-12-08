@@ -22,7 +22,7 @@ const LAUNCH_URL = "https://ll.thespacedevs.com/2.3.0/launches/?limit=10&orderin
 /** Target the whole active CelesTrak catalogue (~15k objects) for a dense
  *  shell of real positions. A larger upstream catalogue is capped with an
  *  explicit reason instead of being silently truncated. */
-const MAX_SATELLITES = 15_000;
+const MAX_SATELLITES = 200_000;
 const SOURCE = "CelesTrak / Dr T.S. Kelso (active TLE, SGP4) — optional LL2 launch schedule";
 
 /**

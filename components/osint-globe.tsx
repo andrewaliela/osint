@@ -301,6 +301,7 @@ type SatTrack = { lng: number; lat: number; altKm: number; at: number };
 
 const DEFAULT_ON: LayerId[] = [
   "aviation", "opensky", "maritime", "traffic", "satellites", "cctv", "openMeteo", "weather",
+  "news", "radio",
   "nuclear", "feodo", "cyber", "malware", "conflict",
   "netOutages", "attackOrigins", "fires",
 ];
@@ -805,12 +806,6 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     });
     map.flyTo({ center: initialView.center, zoom: 2.0, duration: 0, essential: true });
 
-    // Prefer the visitor's own position over the timezone guess: ask once the
-    // map is up, and re-centre only if the browser grants it.
-    void requestVisitorCenter().then((visitor) => {
-      if (!visitor || cancelled) return;
-      map.flyTo({ center: visitor.center, zoom: 2.0, duration: 1200, essential: true });
-    });
 
     // Style watchdog: if the keyless basemap cannot be reached, swap to the
     // minimal offline style and mark the state DEGRADED in the HUD.
@@ -1241,17 +1236,36 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     queueMicrotask(() => setViewPreset(continent));
     const target = VIEW_PRESETS[continent];
     mapRef.current?.jumpTo({ center: target.center });
+    // Centre on the visitor when we can, but never after they have moved the
+    // map themselves. A granted permission uses the position immediately; a
+    // prompt asks once; a denial leaves the timezone centre in place.
+    const centreOnVisitor = (latitude: number, longitude: number) => {
+      if (lastInteractionRef.current) return;
+      mapRef.current?.flyTo({ center: [longitude, latitude], zoom: 3.2, duration: 1200, essential: true });
+    };
+    const askVisitor = () => {
+      void requestVisitorCenter().then((visitor) => {
+        if (visitor) centreOnVisitor(visitor.center[1], visitor.center[0]);
+      });
+    };
     if (navigator.permissions?.query) {
-      navigator.permissions.query({ name: "geolocation" as PermissionName }).then((result) => {
-        if (result.state !== "granted") return;
-        navigator.geolocation.getCurrentPosition((position) => {
-          const { latitude, longitude } = position.coords;
-          const map = mapRef.current;
-          if (map?.getZoom() === 2 && map.getCenter().lng === target.center[0] && map.getCenter().lat === target.center[1]) {
-            map.jumpTo({ center: [longitude, latitude] });
+      navigator.permissions
+        .query({ name: "geolocation" as PermissionName })
+        .then((result) => {
+          if (result.state === "denied") return;
+          if (result.state === "granted") {
+            navigator.geolocation.getCurrentPosition(
+              (position) => centreOnVisitor(position.coords.latitude, position.coords.longitude),
+              askVisitor,
+              { maximumAge: 300_000, timeout: 6_000 },
+            );
+            return;
           }
-        }, () => undefined, { maximumAge: 600_000, timeout: 5_000 });
-      }).catch(() => undefined);
+          askVisitor();
+        })
+        .catch(askVisitor);
+    } else {
+      askVisitor();
     }
   }, [ready]);
 
@@ -1386,7 +1400,13 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready || !map.isStyleLoaded()) return;
-    if (map.getProjection()?.type !== projection) map.setProjection({ type: projection });
+    try {
+      if (map.isStyleLoaded() && map.getProjection()?.type !== projection) {
+        map.setProjection({ type: projection });
+      }
+    } catch {
+      // The style-ready handler applies the current choice.
+    }
   }, [projection, ready]);
 
   useEffect(() => {

@@ -1,7 +1,7 @@
 import { collection, pointFeature, type FeedFeature, type FeedPayload, type FeedState } from "../feed-contract";
 import { latestGdeltEvents } from "./gdelt-events";
 
-const MAX_LOCATIONS = 300;
+const MAX_LOCATIONS = 20_000;
 const SOURCE = "GDELT 2.0 event export — QuadClass 3/4, real ActionGeo coordinates";
 
 export async function conflictFeed(): Promise<FeedPayload> {
