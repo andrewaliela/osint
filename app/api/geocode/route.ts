@@ -10,7 +10,7 @@ export const maxDuration = 20;
  *
  * Server-side Nominatim search for the OSINT globe. The host is fixed in code,
  * so caller input can never steer the upstream request. Every failure returns
- * HTTP 200 with an empty `results` array and a short, generic `error` code —
+ * HTTP 200 with an empty `results` array and a short, generic `error` code ,
  * never an invented coordinate. The response always carries the OSM attribution.
  */
 

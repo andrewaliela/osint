@@ -7,16 +7,16 @@ const WINDOW_MS = 30 * 60_000;
 const MAX_VESSELS = 500;
 const RECONNECT_BASE_MS = 5_000;
 const RECONNECT_MAX_MS = 60_000;
-const SOURCE = "AISStream.io — live AIS position reports (API key required)";
+const SOURCE = "AISStream.io, live AIS position reports (API key required)";
 
 /**
  * Keyless fallback: Fintraffic's open Digitraffic AIS REST feed. It is
  * reachable from cloud/serverless egress (where long-lived WebSockets are
  * unreliable) and licensed CC BY 4.0. Coverage is Finnish waters only, so it
- * supplements — never replaces — the global AISStream subscription.
+ * supplements, never replaces, the global AISStream subscription.
  */
 const DIGITRAFFIC_URL = "https://meri.digitraffic.fi/api/ais/v1/locations";
-const DIGITRAFFIC_SOURCE = "Fintraffic Digitraffic AIS — Finnish waters (CC BY 4.0)";
+const DIGITRAFFIC_SOURCE = "Fintraffic Digitraffic AIS, Finnish waters (CC BY 4.0)";
 const DIGITRAFFIC_MAX = 400;
 
 type DigitrafficResponse = {

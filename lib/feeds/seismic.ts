@@ -4,7 +4,7 @@ import { fetchJson } from "../feed-http";
 
 const URL = "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson";
 const TTL_MS = 5 * 60_000;
-const SOURCE = "USGS Earthquake Hazards Program — M2.5+ past 24h (public domain)";
+const SOURCE = "USGS Earthquake Hazards Program, M2.5+ past 24h (public domain)";
 
 type UsgsFeed = {
   features?: Array<{

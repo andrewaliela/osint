@@ -23,7 +23,7 @@ const LAUNCH_URL = "https://ll.thespacedevs.com/2.3.0/launches/?limit=10&orderin
  *  shell of real positions. A larger upstream catalogue is capped with an
  *  explicit reason instead of being silently truncated. */
 const MAX_SATELLITES = 200_000;
-const SOURCE = "CelesTrak / Dr T.S. Kelso (active TLE, SGP4) — optional LL2 launch schedule";
+const SOURCE = "CelesTrak / Dr T.S. Kelso (active TLE, SGP4), optional LL2 launch schedule";
 
 /**
  * High-level satellite categories. These are the exact `properties.category`
@@ -103,7 +103,7 @@ async function tleFeatures(): Promise<{ features: FeedFeature[]; total: number; 
       .filter((row) => typeof row.tle1 === "string" && typeof row.tle2 === "string")
       .map((row) => ({ name: String(row.tle0 ?? "SatNOGS object").replace(/^0\s*/, ""), line1: row.tle1 as string, line2: row.tle2 as string }));
     if (sets.length === 0) throw new Error("No parseable TLE sets from CelesTrak or SatNOGS");
-    source = "SatNOGS TLE catalogue (keyless fallback) — SGP4 positions; CelesTrak unavailable";
+    source = "SatNOGS TLE catalogue (keyless fallback), SGP4 positions; CelesTrak unavailable";
   }
   const now = new Date();
   const gmst = gstime(now);
@@ -116,7 +116,7 @@ async function tleFeatures(): Promise<{ features: FeedFeature[]; total: number; 
       if (!pv) continue;
       const geo = eciToGeodetic(pv.position, gmst);
       // satellite.js returns geodetic longitude/latitude in RADIANS. GeoJSON
-      // requires degrees — without this conversion every satellite collapses
+      // requires degrees, without this conversion every satellite collapses
       // near (0, 0) and appears detached from the globe.
       const lng = (geo.longitude * 180) / Math.PI;
       const lat = (geo.latitude * 180) / Math.PI;

@@ -13,7 +13,7 @@ import { alternateLanguages, localePath, site } from "./site";
 export function seoMetadata(locale: Locale, path = "/"): Metadata {
   const d = dictionary(locale);
   const url = localePath(locale, path);
-  const imageAlt = `${site.product.name} OSINT — ${d.heroTitle}`;
+  const imageAlt = `${site.product.name} OSINT, ${d.heroTitle}`;
 
   return {
     title: d.siteName,

@@ -5,7 +5,7 @@ import { fetchJson, isAllowedHost } from "../feed-http";
 const DIRECTORY_URL = "https://all.api.radio-browser.info/json/servers";
 const TTL_MS = 45 * 60_000;
 const MAX_STATIONS = 300;
-const SOURCE = "Radio Browser directory — station locations (PDDL; credit Radio Browser)";
+const SOURCE = "Radio Browser directory, station locations (PDDL; credit Radio Browser)";
 
 type Server = { name?: unknown };
 type Station = {

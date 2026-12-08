@@ -120,7 +120,7 @@ function rewritePlaylist(text: string, playlistUrl: URL): string {
  * Same-origin bytes for a camera frame or stream from the strict catalogue
  * allowlist. Images and HLS playlists are capped and short-cached; MJPEG and
  * video segments are streamed with a byte/time bound. Failures are honest 502
- * JSON — a broken camera never becomes a placeholder image.
+ * JSON, a broken camera never becomes a placeholder image.
  */
 export async function GET(request: Request): Promise<Response> {
   let url: URL;

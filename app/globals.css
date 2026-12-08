@@ -349,7 +349,7 @@ body {
 /* ---------------------------------------------------------------------------
    Deep-space context. Distant planets drift on very slow elliptical paths far
    behind the globe. They are decorative, blurred, non-interactive and carry
-   no observations — the data layers remain the only source of truth.
+   no observations, the data layers remain the only source of truth.
 ---------------------------------------------------------------------------- */
 .osint-solar-system {
   position: absolute;
@@ -513,3 +513,15 @@ html:has(.osint-doc-page), body:has(.osint-doc-page) {
   100% { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .osint-meteor { animation: none; } }
+
+/* Language select, matching the documentation site. */
+.osint-lang { display: inline-flex; }
+.osint-lang-select {
+  padding: 0.3rem 0.5rem;
+  border: 1px solid rgb(63 63 70 / 60%);
+  border-radius: 0.4rem;
+  background: #0b0b0d;
+  color: #d4d4d8;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.75rem;
+}

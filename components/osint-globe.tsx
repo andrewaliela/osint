@@ -10,7 +10,7 @@
  * MapLibre GL JS is BSD-3-Clause. The dark basemap is CARTO Dark Matter
  * (CARTO basemap + OpenStreetMap contributors); its attribution control stays
  * enabled. The day/night terminator and the altitude-lifted satellite
- * custom layer are adapted from MIT-licensed reference code — see
+ * custom layer are adapted from MIT-licensed reference code, see
  * docs/third-party-libraries.md for attribution.
  * see components/satellite-layer.ts.
  */
@@ -173,7 +173,7 @@ const VIEW_PRESETS: Record<ViewPreset, { center: [number, number]; zoom: number 
   global: { center: [18, 2], zoom: 2.0 },
 };
 
-/** The seven continents only — no other destinations in this navigation strip. */
+/** The seven continents only, no other destinations in this navigation strip. */
 const CONTINENT_IDS: ViewPreset[] = [
   "africa", "asia", "europe", "northAmerica", "southAmerica", "oceania", "antarctica",
 ];
@@ -1272,7 +1272,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   // Feed client -----------------------------------------------------------
   // One generic fetch per layer. Every request has its own AbortController
   // deadline, an in-flight guard against duplicate polls, and a last-good
-  // fallback that is always marked degraded/unavailable — never live.
+  // fallback that is always marked degraded/unavailable, never live.
   useEffect(() => {
     let cancelled = false;
     const controllers = new Map<LayerId, AbortController>();
@@ -1779,7 +1779,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       </div>
 
       {/* Compact view control: camera presets and an optional coordinate grid.
-          These move the camera only — no layer or feed is added or removed. */}
+          These move the camera only, no layer or feed is added or removed. */}
       <div
         className="osint-view-control glass-panel pointer-events-auto hidden absolute left-1/2 top-14 z-20 hidden max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-nowrap items-center justify-center gap-0.5 overflow-x-auto p-1 sm:top-16 sm:flex-wrap sm:overflow-visible"
         role="group"

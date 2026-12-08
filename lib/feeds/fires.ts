@@ -222,7 +222,7 @@ export async function firesFeed(): Promise<FeedPayload> {
 
     return {
       features: collection(features),
-      source: `${SOURCE_PREFIX} — ${chosenLabel}`,
+      source: `${SOURCE_PREFIX}, ${chosenLabel}`,
       fetchedAt: new Date(now).toISOString(),
       state: features.length > 0 ? ("live" as const) : ("degraded" as const),
       reason,

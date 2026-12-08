@@ -10,7 +10,7 @@ import type { Feature, FeatureCollection, LineString, Point } from "geojson";
  * the client can never present them as a live observation.
  *
  * Submarine cable routes are a licensed-excluded source (TeleGeography). They
- * are listed in the HUD but reported as unavailable — licensing rather than
+ * are listed in the HUD but reported as unavailable, licensing rather than
  * drawn from an unverified or substituted dataset. No data from God's Eye View
  * or World Monitor is included.
  */
@@ -214,7 +214,7 @@ export function subLayerMatches(sub: SubLayer, feature: { properties?: { categor
  * Per-layer refresh cadence. Fast-moving transport and seismic feeds are
  * polled every 60–90s; slower event and imagery layers every 5–15 minutes.
  * The licensed-excluded cable layer keeps a slow cadence only so its honest
- * "unavailable — licensing" state can be refreshed if that ever changes.
+ * "unavailable, licensing" state can be refreshed if that ever changes.
  */
 export const FEED_INTERVAL_MS: Record<LayerId, number> = {
   aviation: 90_000,

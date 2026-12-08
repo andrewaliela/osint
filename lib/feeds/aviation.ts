@@ -26,7 +26,7 @@ const CENTRES = [
 const DISTANCE_NM = 250;
 const TTL_MS = 2 * 60_000;
 const MAX_AIRCRAFT = 50_000;
-const SOURCE = "adsb.lol — live ADS-B (ODbL, data © ADS-B contributors)";
+const SOURCE = "adsb.lol, live ADS-B (ODbL, data © ADS-B contributors)";
 
 type Aircraft = {
   // adsb.lol returns dump1090-style fields.

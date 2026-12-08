@@ -13,11 +13,11 @@
  * correct thing to do is feed its own prelude, `projectTileFor3D`, with the
  * three values it expects:
  *
- *   1. `a_pos.xy` — base Web Mercator coordinates in [0..1], produced by
+ *   1. `a_pos.xy`, base Web Mercator coordinates in [0..1], produced by
  *      `MercatorCoordinate.fromLngLat(lngLat, 0)`. MapLibre hands custom
  *      layers `tileMercatorCoords = [0, 0, 1, 1]`, so [0..1] is the contract;
  *      feeding tile-local or screen coordinates puts points beside the globe.
- *   2. `a_pos.z`  — elevation in METRES (never kilometres, never Earth radii).
+ *   2. `a_pos.z` , elevation in METRES (never kilometres, never Earth radii).
  *      The globe prelude lifts the sphere by `1 + z / 6371008.8`.
  *   3. The five projection uniforms, copied verbatim from
  *      `args.defaultProjectionData` every frame. They are never bound for a
@@ -26,8 +26,8 @@
  *
  * The real SGP4 sub-satellite point is the input position. Only height is a
  * labelled display transform (`displayElevation`); no position is invented.
- * The longitude/latitude must already be DEGREES — `satellite.js` emits
- * radians — otherwise every satellite collapses onto a tiny patch of the
+ * The longitude/latitude must already be DEGREES, `satellite.js` emits
+ * radians, otherwise every satellite collapses onto a tiny patch of the
  * globe. That conversion belongs to the feed and is validated there.
  *
  * Programs are compiled per prelude (not just per variant name) and the
@@ -47,7 +47,7 @@ const KM_TO_M = 1000;
  * Values and rationale come from the MIT reference: below the floor a marker
  * z-fights the globe; at true scale GEO leaves the frustum. The sqrt curve
  * spreads the crowded LEO shell. This is a display transform, not a
- * measurement — the honest altitude (when the source publishes one) is shown
+ * measurement, the honest altitude (when the source publishes one) is shown
  * in the selection card / popup.
  */
 export const FLOOR_KM = 620;
@@ -70,7 +70,7 @@ export interface SatPoint {
   lat: number;
   /** Altitude in km (real when published, otherwise a labelled visual value). */
   altKm: number;
-  /** Packed 0xRRGGBB — the consumer maps the six real TLE categories to colour. */
+  /** Packed 0xRRGGBB, the consumer maps the six real TLE categories to colour. */
   color: number;
   /** Point size multiplier. */
   size: number;
@@ -250,7 +250,7 @@ export function createSatelliteLayer(id: string): SatelliteLayer {
     const key = `${shader.variantName}\0${preludeHash(shader.vertexShaderPrelude)}\0${shader.define ?? ""}`;
     if (key !== activeKey) {
       // The camera matrices belonging to the old prelude must never be reused
-      // for the new one — that is the stale-matrix failure after a toggle.
+      // for the new one, that is the stale-matrix failure after a toggle.
       lastProjection = null;
       activeKey = key;
     }
@@ -339,7 +339,7 @@ export function createSatelliteLayer(id: string): SatelliteLayer {
     const out = new Float32Array(points.length * STRIDE);
     for (let i = 0; i < points.length; i++) {
       const p = points[i];
-      // Degrees in, base-mercator [0..1] out — the custom-layer contract.
+      // Degrees in, base-mercator [0..1] out, the custom-layer contract.
       const m = MercatorCoordinate.fromLngLat({ lng: p.lng, lat: p.lat }, 0);
       const o = i * STRIDE;
       out[o] = m.x;

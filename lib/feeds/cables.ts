@@ -11,6 +11,6 @@ export async function cablesFeed(): Promise<FeedPayload> {
     "cables",
     "TeleGeography submarine cable data (excluded)",
     "unavailable",
-    "licensing — TeleGeography data is CC BY-NC-SA (NonCommercial); no cable dataset is shipped or proxied by this service.",
+    "licensing, TeleGeography data is CC BY-NC-SA (NonCommercial); no cable dataset is shipped or proxied by this service.",
   );
 }

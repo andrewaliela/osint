@@ -23,7 +23,7 @@ export function SiteHome({ locale }: { locale: Locale }) {
           <p>{d.featureIntro}</p>
           <ul>
             {d.features.map((feature) => (
-              <li key={feature.title}><strong>{feature.title}</strong> — {feature.body}</li>
+              <li key={feature.title}><strong>{feature.title}</strong>, {feature.body}</li>
             ))}
           </ul>
           <h2>{d.noteTitle}</h2>

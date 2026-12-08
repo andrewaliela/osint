@@ -2,7 +2,7 @@ import { locales, type Locale } from "./i18n";
 
 const origin = process.env.NEXT_PUBLIC_SITE_ORIGIN ?? "https://osint.andrewaliela.com";
 
-/** Canonical origin — used for canonical URLs, hreflang, sitemap and JSON-LD. */
+/** Canonical origin, used for canonical URLs, hreflang, sitemap and JSON-LD. */
 export const site = {
   name: "Open Source Intelligence",
   origin,

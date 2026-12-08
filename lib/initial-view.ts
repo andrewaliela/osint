@@ -88,8 +88,8 @@ export function resolveInitialCenter(input: InitialCenterInput): InitialCenter {
  * Ask the browser for the visitor's own position and return it when granted.
  *
  * The globe opens near the visitor on first paint (timezone-derived, no
- * prompt); this runs once afterwards so a granted position — or an accepted
- * prompt — re-centres the map on the visitor. It resolves to `null` when
+ * prompt); this runs once afterwards so a granted position, or an accepted
+ * prompt, re-centres the map on the visitor. It resolves to `null` when
  * geolocation is unavailable, denied or times out, leaving the first centre in
  * place. Nothing is stored or sent anywhere.
  */

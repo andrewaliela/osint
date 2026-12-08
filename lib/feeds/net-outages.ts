@@ -13,7 +13,7 @@ import { fetchJson } from "../feed-http";
 const OUTAGES_URL = "https://api.cloudflare.com/client/v4/radar/annotations/outages?limit=50&format=json";
 const TTL_MS = 5 * 60_000;
 const MAX_FEATURES = 50;
-const SOURCE = "Cloudflare Radar — reported internet outage annotations (country-level)";
+const SOURCE = "Cloudflare Radar, reported internet outage annotations (country-level)";
 
 /**
  * Approximate ISO 3166-1 alpha-2 country centroids as [lng, lat], used only

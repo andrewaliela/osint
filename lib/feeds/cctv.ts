@@ -19,7 +19,7 @@ const AUSTIN_URL = "https://data.austintexas.gov/api/views/b4k4-adkb/rows.json?a
 const CALTRANS_DISTRICTS = [3, 4, 7, 8, 10, 11, 12];
 const MAX_PER_SOURCE = 300;
 const TFL_ATTRIBUTION = "Powered by TfL Open Data. Contains OS data © Crown copyright and database rights";
-const SOURCE = `Public camera catalogues — ${TFL_ATTRIBUTION}; City of Austin; Caltrans District CCTV`;
+const SOURCE = `Public camera catalogues, ${TFL_ATTRIBUTION}; City of Austin; Caltrans District CCTV`;
 
 /**
  * Hosts that actually appear as camera frame/stream origins in the three
