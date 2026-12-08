@@ -105,6 +105,9 @@ export function AboutPanel({
             <a href="mailto:andrew@andrewaliela.com" className="mt-1 inline-block text-cyan-300 underline underline-offset-2">
               andrew@andrewaliela.com
             </a>
+            <a href="https://github.com/andrewaliela/osint" className="ml-3 mt-1 inline-block text-cyan-300 underline underline-offset-2" target="_blank" rel="noreferrer noopener">
+              GitHub
+            </a>
           </section>
 
           <section className="mb-5">
