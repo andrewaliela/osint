@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Locale } from "@/lib/i18n";
-import { localePath, site } from "@/lib/site";
+import { localePath } from "@/lib/site";
 import { infoCopy } from "@/lib/info-copy";
 import { SiteShell } from "./site-shell";
 
@@ -11,6 +11,7 @@ const STATE_ROWS = [
   ["unavailable", "No data could be obtained. Nothing is drawn from a substitute dataset."],
   ["key_missing", "The source is not configured here. No records are simulated."],
   ["loading", "A request is in flight; no observations are shown until it resolves."],
+  ["snapshot", "A bundled capture from the same public sources, labelled and time-stamped. Replaced layer by layer as live answers arrive."],
 ];
 
 function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
@@ -60,11 +61,23 @@ export function DocsContent({ locale }: { locale: Locale }) {
     <PageFrame locale={locale} path="/docs" title={copy.docsTitle} lead={copy.docsLead}>
       <Section id="overview" title="Overview">
         <p>
-          This is an independent Open Source Intelligence Framework project by Andrew Aliela. It shows
-          real observations from public sources. It bundles no observation records of its own: every
-          marker comes from a published source and is drawn only when that source reports data. Stars,
-          nebula and planets are decoration and carry no observations.
+          This is an independent Open Source Intelligence platform, built and maintained by
+          Andrew Aliela. It shows real observations from public sources. It bundles no observation
+          records of its own: every marker comes from a published source and is drawn only when that
+          source reports data. Stars, nebula and planets are decoration and carry no observations.
         </p>
+        <p>
+          The first thing you see is the globe. Anything that explains, qualifies or credits it,
+          including the authorisation note, lives in the About and method drawer opened from the
+          status bar.
+        </p>
+      </Section>
+      <Section id="use-cases" title="What it is used for">
+        <ul className="osint-doc-list">
+          <li>Investigative journalism and source verification, checking where an event is reported and keeping provider and collection time attached.</li>
+          <li>Humanitarian logistics and situational awareness, reading hazards, outages and transport activity together before planning.</li>
+          <li>Supply chain and infrastructure risk monitoring, watching mapped infrastructure and transport against disruption reports.</li>
+        </ul>
       </Section>
       <Section id="coverage" title="What is shown">
         <p>
@@ -72,6 +85,23 @@ export function DocsContent({ locale }: { locale: Locale }) {
           satellites, seismic events, fires, severe weather, public cameras, cyber and conflict
           reporting, mapped infrastructure and physical regions. Each layer names its provider and
           the count you see is the number of observations that provider returned.
+        </p>
+      </Section>
+      <Section id="snapshot" title="Demonstration snapshot">
+        <p>
+          A normal page load would start with every layer empty until a provider answers. Instead,
+          this build bundles one capture taken from the same public sources, with a real collection
+          time for every layer. It is labelled SNAPSHOT and never presented as a live reading. Live
+          answers replace it layer by layer as they arrive. If a build has no capture, layers stay
+          empty and no observation is invented.
+        </p>
+      </Section>
+      <Section id="health" title="Health">
+        <p>
+          The health strip separates integration health from observation availability. Integration
+          health asks whether a provider answered. Observation availability asks whether it returned
+          data. The About panel lists every layer with its provider, state, observation count and
+          last successful collection. One unreachable provider is not reported as a platform outage.
         </p>
       </Section>
       <Section id="states" title="Feed states">
@@ -86,8 +116,10 @@ export function DocsContent({ locale }: { locale: Locale }) {
       </Section>
       <Section id="limits" title="Known limits">
         <p>
-          OpenSky aircraft can be reported as unavailable when the provider blocks requests from this
-          site. Maritime AIS can show zero vessels even while a stream is connected. URLhaus indicators
+          Aircraft can be reported as unavailable when a provider blocks requests from this site. The
+          OpenSky Network&apos;s terms do not allow public operational relay without a written licence, so
+          the live aircraft layer uses the keyless adsb.lol network and OpenSky state vectors stay
+          disabled unless a licensed deployment sets OPENSKY_LICENSED=1. Maritime AIS can show zero vessels even while a stream is connected. URLhaus indicators
           can arrive without coordinates, so no marker is placed for them. Submarine cable routes are
           not published. Satellite positions are derived from propagated orbital elements, and the
           height shown for them is a labelled display scale rather than a measured altitude.
@@ -104,8 +136,26 @@ export function DocsContent({ locale }: { locale: Locale }) {
           The scale strip reports the current zoom and ground distance.
         </p>
       </Section>
-      <Section id="access" title="Framework access">
+      <Section id="data" title="Data handling">
+        <p>
+          Feeds are requested by this site&apos;s server and passed to the browser. Provider credentials
+          stay on the server. Nothing is stored in a database: feed responses live in a short
+          in-memory cache per layer and disappear when the process restarts. No account, tracking
+          cookie or advertising identifier is created. The language choice is kept in the browser.
+        </p>
+        <p>
+          The web server and application may keep standard request logs (address, user agent, path
+          and status) under the host&apos;s log rotation for operation and abuse handling. Only public
+          observations are shown; camera frames are relayed and not recorded. Optional analytics
+          stay off unless the build supplies an identifier.
+        </p>
+      </Section>
+      <Section id="access" title="About and contact">
         <AccessNote />
+        <p>
+          Corrections, source suggestions and privacy questions:{" "}
+          <a href="mailto:andrew@andrewaliela.com" className="osint-doc-link">andrew@andrewaliela.com</a>.
+        </p>
       </Section>
     </PageFrame>
   );
@@ -125,9 +175,16 @@ export function PrivacyContent({ locale }: { locale: Locale }) {
       </Section>
       <Section id="storage" title="What is kept">
         <p>
-          Your language choice is kept in the browser. Feed responses are held briefly so upstream
-          rate limits are respected. This site creates no account, profile, advertising identifier or
-          session record.
+          Nothing is stored in a database. Feed responses are held briefly in memory, per layer, so
+          upstream rate limits are respected, and they disappear when the server process restarts.
+          The demonstration snapshot served at <code>/api/snapshot</code> is a fixed file bundled with
+          the build and contains only public observations. It is read, never written.
+        </p>
+        <p>
+          Your language choice is kept in the browser. This site creates no account, profile,
+          advertising identifier or session record. The web server and application may keep standard
+          request logs (address, user agent, path and status) under the host&apos;s log rotation for
+          operation and abuse handling; they are not used to profile visitors.
         </p>
       </Section>
       <Section id="analytics" title="Analytics">
@@ -138,16 +195,16 @@ export function PrivacyContent({ locale }: { locale: Locale }) {
       </Section>
       <Section id="third-parties" title="Third parties">
         <p>
-          Basemap tiles come from CARTO and OpenStreetMap contributors, satellite imagery from Esri,
-          terrain from Mapzen, and observations from the sources named on each layer. Their terms and
-          attribution stay with those providers. Nothing is sold or shared for advertising.
+          Basemap tiles come from OpenFreeMap and OpenMapTiles on OpenStreetMap data through a keyless public style,
+          satellite imagery from Esri, terrain from Mapzen, and observations from the sources named on
+          each layer. Their terms and attribution stay with those providers. Nothing is sold or shared
+          for advertising.
         </p>
       </Section>
       <Section id="contact" title="Contact">
         <p>
-           For questions about this project, use the contact routes published on{" "}
-           <a href={site.organization.url} className="osint-doc-link" rel="noopener noreferrer">Andrew Aliela’s site</a>.
-          Data-source and privacy questions can be raised there too.
+          Questions about this project, corrections, source suggestions and data-handling requests:{" "}
+          <a href="mailto:andrew@andrewaliela.com" className="osint-doc-link">andrew@andrewaliela.com</a>.
         </p>
         <AccessNote />
       </Section>

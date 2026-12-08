@@ -7,9 +7,9 @@
  * reports its source and state (live, degraded, stale, unavailable, key
  * missing or loading). Nothing is labelled live unless the API says so.
  *
- * MapLibre GL JS is BSD-3-Clause. The dark basemap is CARTO Dark Matter
- * (CARTO basemap + OpenStreetMap contributors); its attribution control stays
- * enabled. The day/night terminator and the altitude-lifted satellite
+ * MapLibre GL JS is BSD-3-Clause. The dark basemap is the keyless OpenFreeMap
+ * Dark style (OpenFreeMap / OpenMapTiles, data from OpenStreetMap contributors);
+ * its attribution control stays enabled. The day/night terminator and the altitude-lifted satellite
  * custom layer are adapted from MIT-licensed reference code, see
  * docs/third-party-libraries.md for attribution.
  * see components/satellite-layer.ts.
@@ -35,6 +35,10 @@ import { searchStrings, type SearchStrings } from "./osint-search-strings";
 import { LoadingOverlay, type LoaderState } from "./loading-overlay";
 import { CameraViewer, type CameraTarget, type MediaType } from "./camera-viewer";
 import { globeUi } from "./osint-ui-strings";
+import { aboutStrings } from "./osint-about-strings";
+import { AboutPanel, type SnapshotMeta } from "./about-panel";
+import { summariseHealth } from "@/lib/health";
+import type { SnapshotLayer } from "@/lib/snapshot";
 import {
   createSatelliteLayer,
   type SatPoint,
@@ -61,7 +65,7 @@ import {
   type OsintProperties,
 } from "@/lib/osint-data";
 
-const ONLINE_STYLE_URL = "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json";
+const ONLINE_STYLE_URL = "https://tiles.openfreemap.org/styles/dark";
 
 /** Minimal keyless style used when the basemap CDN cannot be reached. */
 const OFFLINE_STYLE = {
@@ -353,12 +357,23 @@ function chipKind(state: FeedState): string {
   return state === "key_missing" ? "key-missing" : state;
 }
 
-/** Aggregate chip ignores licensing exclusions, which are an expected state. */
+/** Short UTC stamp. `includeDate` is used where a capture may be older than today. */
+function utcStamp(value?: string | null, includeDate = false): string {
+  const at = Date.parse(value ?? "");
+  if (!Number.isFinite(at)) return "";
+  const iso = new Date(at).toISOString();
+  return includeDate ? `${iso.slice(0, 10)} ${iso.slice(11, 16)}Z` : `${iso.slice(11, 16)}Z`;
+}
+
+/**
+ * Aggregate chip. A bundled demonstration capture is reported as SNAPSHOT for
+ * as long as any layer still depends on it, so the page never opens claiming a
+ * live feed it does not have. Once every layer has a live answer the normal
+ * live/degraded summary returns.
+ */
 function aggregateState(feeds: Record<LayerId, LayerFeed>): FeedState {
   const states = AGGREGATE_LAYER_IDS.map((id) => feeds[id].state);
-  // OSIRIS-style: the HUD chip reports whether the platform has any live feed,
-  // not the worst failure among dozens of independent sources. Per-feed states
-  // and the "n/m feeds live" chip carry the detail.
+  if (states.includes("snapshot")) return "snapshot";
   if (states.includes("live")) return "live";
   if (states.includes("loading")) return "loading";
   if (states.includes("degraded") || states.includes("stale")) return "degraded";
@@ -425,6 +440,9 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   const [selected, setSelected] = useState<Entity | null>(null);
   const [feeds, setFeeds] = useState<Record<LayerId, LayerFeed>>(initialFeeds);
   const feedsRef = useRef(feeds);
+  const liveResolvedRef = useRef<Set<LayerId>>(new Set());
+  const [snapshotMeta, setSnapshotMeta] = useState<SnapshotMeta | null>(null);
+  const [aboutOpen, setAboutOpen] = useState(false);
   // MapLibre re-layouts symbol markers on every setData call, which makes
   // icons blink even when a poll returns exactly the same points.
   const dataSignaturesRef = useRef<Record<string, string>>({});
@@ -440,6 +458,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const [sat3dInstalled, setSat3dInstalled] = useState(false);
   const ui = globeUi[locale] ?? globeUi.en;
+  const about = aboutStrings[locale] ?? aboutStrings.en;
   // Deterministic on the server: the real clock starts only after hydration,
   // otherwise the prerendered second and the browser's second differ and React
   // reports a hydration mismatch (#418).
@@ -562,7 +581,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   );
 
   const hiddenUnavailable = useMemo(
-    () => LAYER_IDS.filter((id) => ["unavailable", "key_missing", "loading"].includes(feeds[id].state)),
+    () => LAYER_IDS.filter((id) => ["unavailable", "key_missing"].includes(feeds[id].state)),
     [feeds],
   );
   const hiddenDegraded = useMemo(
@@ -580,6 +599,17 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     [feeds],
   );
   const overallState = useMemo(() => aggregateState(feeds), [feeds]);
+  const health = useMemo(() => summariseHealth(LAYER_IDS, feeds), [feeds]);
+  /** Layers still drawing the bundled capture, not a live answer. */
+  const snapshotLayers = useMemo(
+    () => LAYER_IDS.filter((id) => feeds[id].state === "snapshot").length,
+    [feeds],
+  );
+  /** No layer is still waiting for its first answer. */
+  const settled = useMemo(
+    () => LAYER_IDS.every((id) => feeds[id].state !== "loading" && feeds[id].state !== "snapshot"),
+    [feeds],
+  );
 
   const applyVisibility = useCallback((map: maplibregl.Map, active: Record<LayerId, boolean>) => {
     for (const id of LAYER_IDS) {
@@ -748,6 +778,64 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       satelliteLayerRef.current?.setOrbit(null);
     }
   }, []);
+
+  /**
+   * Apply one feed result to state and the map. Shared by the live poller and
+   * the bundled demonstration snapshot so both follow the same rules. A live
+   * answer with no features normally keeps the last good markers; a snapshot is
+   * not last-good live data, so it is replaced rather than relabelled as
+   * degraded.
+   */
+  const commit = useCallback((id: LayerId, incoming: LayerFeed, notify = true) => {
+    const previous = feedsRef.current[id];
+    let next = incoming;
+    if (
+      incoming.collection.features.length === 0 &&
+      previous.collection.features.length > 0 &&
+      previous.state !== "snapshot" &&
+      !LICENSING_EXCLUDED.has(id) &&
+      (incoming.state === "unavailable" || incoming.state === "degraded" || incoming.state === "stale")
+    ) {
+      next = {
+        ...incoming,
+        state: "degraded",
+        collection: previous.collection,
+        reason: `${incoming.reason ?? "Upstream returned no features."} Showing last-good positions from ${previous.fetchedAt ?? "the previous poll"}; not a live reading.`,
+      };
+    }
+    feedsRef.current = { ...feedsRef.current, [id]: next };
+    setFeeds(feedsRef.current);
+    const visible = filterBySubLayers(id, next.collection, activeSubLayersRef.current);
+    const signature = collectionSignature(visible);
+    if (dataSignaturesRef.current[id] !== signature) {
+      dataSignaturesRef.current[id] = signature;
+      const map = mapRef.current;
+      if (map) applyLayerData(map, id, visible);
+    }
+    if (id === "satellites") syncSatelliteLayer(buildSatVisuals(visible), activeRef.current.satellites);
+    if (notify && previous.state !== next.state) {
+      pushFeed(`${dictionaryRef.current.layerNames[id]} · ${dictionaryRef.current.status[next.state]}`);
+    }
+  }, [applyLayerData, buildSatVisuals, pushFeed, syncSatelliteLayer]);
+
+  /** Draw one bundled snapshot layer until a live answer arrives for it. */
+  const applySnapshotLayer = useCallback((id: LayerId, row: SnapshotLayer) => {
+    if (liveResolvedRef.current.has(id)) return;
+    const normalized = normalizeFeed(id, {
+      state: "live",
+      source: row.source,
+      fetchedAt: row.fetchedAt,
+      features: row.features,
+    });
+    if (normalized.collection.features.length === 0) return;
+    commit(id, {
+      ...normalized,
+      state: "snapshot",
+      reason: "demonstration snapshot, not live",
+      reasonKey: "snapshot",
+      fetchedAt: row.fetchedAt,
+    }, false);
+  }, [commit]);
 
   // Assigned by installLayers so the circle layers and the custom satellite
   // layer use exactly the same selection/popup path.
@@ -1280,40 +1368,6 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     const timeouts: number[] = [];
     const intervals: number[] = [];
 
-    function commit(id: LayerId, incoming: LayerFeed) {
-      const previous = feedsRef.current[id];
-      let next = incoming;
-      // A successful response that briefly reports no features (cold starts,
-      // empty upstream windows) must not wipe real markers from the globe.
-      // Keep last-good positions but downgrade the state and say so honestly.
-      if (
-        incoming.collection.features.length === 0 &&
-        previous.collection.features.length > 0 &&
-        !LICENSING_EXCLUDED.has(id) &&
-        (incoming.state === "unavailable" || incoming.state === "degraded" || incoming.state === "stale")
-      ) {
-        next = {
-          ...incoming,
-          state: "degraded",
-          collection: previous.collection,
-          reason: `${incoming.reason ?? "Upstream returned no features."} Showing last-good positions from ${previous.fetchedAt ?? "the previous poll"}; not a live reading.`,
-        };
-      }
-      feedsRef.current = { ...feedsRef.current, [id]: next };
-      setFeeds(feedsRef.current);
-      const visible = filterBySubLayers(id, next.collection, activeSubLayersRef.current);
-      const signature = collectionSignature(visible);
-      if (dataSignaturesRef.current[id] !== signature) {
-        dataSignaturesRef.current[id] = signature;
-        const map = mapRef.current;
-        if (map) applyLayerData(map, id, visible);
-      }
-      if (id === "satellites") syncSatelliteLayer(buildSatVisuals(visible), activeRef.current.satellites);
-      if (previous.state !== next.state) {
-        pushFeed(`${dictionaryRef.current.layerNames[id]} · ${dictionaryRef.current.status[next.state]}`);
-      }
-    }
-
     async function load(id: LayerId) {
       if (inFlight.has(id)) return;
       inFlight.add(id);
@@ -1331,6 +1385,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const normalized = normalizeFeed(id, await response.json());
         if (cancelled) return;
+        liveResolvedRef.current.add(id);
         commit(
           id,
           LICENSING_EXCLUDED.has(id)
@@ -1346,6 +1401,9 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       } catch (error) {
         if (cancelled) return;
         const previous = feedsRef.current[id];
+        // The bundled capture is labelled as such; a failed live request does
+        // not turn it into "degraded last-good live data".
+        if (previous.state === "snapshot") return;
         const timedOut = error instanceof Error && error.name === "AbortError";
         const hasLastGood = previous.collection.features.length > 0;
         commit(id, {
@@ -1375,7 +1433,48 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       controllers.clear();
       inFlight.clear();
     };
-  }, [applyLayerData, buildSatVisuals, pushFeed, syncSatelliteLayer]);
+  }, [commit]);
+
+  // Demonstration capture --------------------------------------------------
+  // A real, time-stamped capture bundled with this build. It is requested once
+  // per visit and applied only to layers that have not answered live yet, so a
+  // fast provider is never replaced by older demonstration data.
+  useEffect(() => {
+    let cancelled = false;
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const response = await fetch("/api/snapshot", {
+          signal: controller.signal,
+          headers: { Accept: "application/json" },
+        });
+        if (!response.ok) return;
+        const data = await response.json() as {
+          capturedAt?: string | null;
+          observations?: number;
+          layers?: Record<string, SnapshotLayer>;
+        };
+        if (cancelled || !data?.capturedAt || !data.layers) return;
+        const rows = Object.entries(data.layers)
+          .filter(([id, row]) => (LAYER_IDS as readonly string[]).includes(id) && (row?.features?.features?.length ?? 0) > 0)
+          .map(([id, row]) => [id as LayerId, row] as const);
+        if (!rows.length) return;
+        setSnapshotMeta({
+          capturedAt: data.capturedAt,
+          layers: rows.length,
+          observations: Number(data.observations) || rows.reduce((sum, [, row]) => sum + row.features.features.length, 0),
+        });
+        for (const [id, row] of rows) applySnapshotLayer(id, row);
+      } catch {
+        // No capture or no network: the honest layer catalogue and health panel
+        // remain, and no observation is invented.
+      }
+    })();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [applySnapshotLayer]);
 
   useEffect(() => {
     const tick = () => setZulu(new Date().toISOString().slice(11, 19));
@@ -1599,7 +1698,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   // One layer list and one intel feed, shared by the desktop rail and the
   // small-screen sheet so toggles behave identically in both.
   function layerList() {
-    const unavailable = (id: LayerId) => ["unavailable", "key_missing", "loading"].includes(feeds[id].state);
+    const unavailable = (id: LayerId) => ["unavailable", "key_missing"].includes(feeds[id].state);
     const degraded = (id: LayerId) => feeds[id].state === "degraded";
     return (
       <>
@@ -1690,7 +1789,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
             {showDegraded ? "Hide degraded" : `Show ${hiddenDegraded.length} degraded`}
           </button>
         ) : null}
-        {hiddenUnavailable.length > 0 ? (
+        {hiddenUnavailable.length > 0 && settled ? (
           <button
             type="button"
             data-testid="osint-unavailable-toggle"
@@ -1754,34 +1853,73 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         </div>
       ) : null}
 
-      {/* Top status bar: one row at every width. The right edge reserves room
-          for the language control so the two never overlap. */}
+      {/* Top status bar: two rows on desktop. The first row carries identity,
+          freshness and the whole-platform state; the second is the health strip,
+          which keeps integration health and observation availability apart. The
+          right edge reserves room for the language control. */}
       <div
-        className="glass-panel hud-mono pointer-events-none absolute left-3 right-28 top-3 z-20 flex flex-nowrap items-center justify-between gap-2 whitespace-nowrap px-3 py-2 text-[9px] text-slate-300 sm:left-6 sm:right-36 sm:gap-4 sm:px-4 sm:text-[10px] sm:tracking-[0.14em]"
+        className="glass-panel hud-mono pointer-events-none absolute left-3 right-28 top-3 z-20 flex flex-col gap-1 px-3 py-2 text-[9px] text-slate-300 sm:left-6 sm:right-36 sm:gap-1.5 sm:px-4 sm:text-[10px]"
         data-testid="osint-status-bar"
       >
-        <span className="flex shrink-0 items-center gap-2 sm:gap-3">
-          <span className="font-semibold text-cyan-300">OPEN SOURCE INTELLIGENCE</span>
-          <span className="hidden sm:inline-flex">
-            <StatusChip kind="summary" text={`${liveCount}/${AGGREGATE_LAYER_IDS.length} ${d.feedSummary}`} />
+        <div className="flex flex-nowrap items-center justify-between gap-2 whitespace-nowrap sm:gap-4 sm:tracking-[0.14em]">
+          <span className="flex min-w-0 shrink items-center gap-2 sm:gap-3">
+            <span className="shrink-0 font-semibold text-cyan-300">OPEN SOURCE INTELLIGENCE</span>
+            <span className="hidden shrink-0 sm:inline-flex">
+              {snapshotLayers > 0 ? (
+                <StatusChip
+                  kind="snapshot"
+                  text={snapshotMeta?.capturedAt ? `SNAPSHOT · ${utcStamp(snapshotMeta.capturedAt)}` : d.status.snapshot}
+                />
+              ) : (
+                <StatusChip kind="summary" text={`${liveCount}/${AGGREGATE_LAYER_IDS.length} ${d.feedSummary}`} />
+              )}
+            </span>
+            <button
+              type="button"
+              data-testid="osint-about-open"
+              aria-label={about.open}
+              title={about.open}
+              onClick={() => setAboutOpen(true)}
+              className="pointer-events-auto shrink-0 rounded border border-cyan-400/25 px-1.5 py-0.5 text-[8px] uppercase tracking-[0.12em] text-cyan-200 hover:border-cyan-300/60 hover:text-white"
+            >
+              <span className="sm:hidden" aria-hidden="true">ⓘ</span>
+              <span className="hidden sm:inline">{about.open}</span>
+            </button>
           </span>
-        </span>
-        <span className="flex shrink-0 items-center gap-2 sm:gap-4">
-          <span>{d.zulu} {zulu || "--:--:--"}</span>
-          <span className="hidden sm:inline">{visibleTotal} {d.entities}</span>
-          <span title={`${liveCount}/${AGGREGATE_LAYER_IDS.length} feeds live; per-layer states are listed on the intelligence panel`}>
-            <StatusChip
-              kind={offlineStyle ? "degraded" : chipKind(overallState)}
-              text={offlineStyle ? d.status.degraded : d.status[overallState]}
-            />
+          <span className="flex shrink-0 items-center gap-2 sm:gap-4">
+            <span className="hidden sm:inline">{d.zulu} {zulu || "--:--:--"}</span>
+            <span className="hidden sm:inline">{visibleTotal} {d.entities}</span>
+            <span title={`${liveCount}/${AGGREGATE_LAYER_IDS.length} feeds live; per-layer states are listed on the intelligence panel`}>
+              <StatusChip
+                kind={offlineStyle ? "degraded" : chipKind(overallState)}
+                text={offlineStyle ? d.status.degraded : d.status[overallState]}
+              />
+            </span>
           </span>
-        </span>
+        </div>
+        <div
+          className="flex items-center justify-between gap-3 border-t border-white/10 pt-1 text-[7px] font-normal tracking-[0.06em] text-slate-400 sm:text-[8px]"
+          data-testid="osint-health-strip"
+        >
+          <span className="min-w-0 truncate" title={`${about.healthReachable} ${health.reachable}, ${about.healthFailing} ${health.failing}, ${about.healthUnconfigured} ${health.unconfigured}, ${about.healthExcluded} ${health.excluded}, ${about.healthPending} ${health.pending}`}>
+            <span className="text-cyan-300/80">{about.healthIntegration}</span> {health.reachable}/{LAYER_IDS.length} ·{" "}
+            <span className="text-cyan-300/80">{about.healthObservations}</span> {health.withObservations}/{LAYER_IDS.length} ·{" "}
+            {health.observations.toLocaleString()}
+          </span>
+          <span className="hidden shrink-0 sm:inline">
+            {snapshotLayers > 0 && snapshotMeta?.capturedAt ? (
+              <span className="text-amber-300/90">{about.snapshotTitle}: {utcStamp(snapshotMeta.capturedAt, true)}</span>
+            ) : (
+              <span>{about.healthLast}: {utcStamp(health.lastSuccess, true) || about.healthNone}</span>
+            )}
+          </span>
+        </div>
       </div>
 
       {/* Compact view control: camera presets and an optional coordinate grid.
           These move the camera only, no layer or feed is added or removed. */}
       <div
-        className="osint-view-control glass-panel pointer-events-auto hidden absolute left-1/2 top-14 z-20 hidden max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-nowrap items-center justify-center gap-0.5 overflow-x-auto p-1 sm:top-16 sm:flex-wrap sm:overflow-visible"
+        className="osint-view-control glass-panel pointer-events-auto hidden absolute left-1/2 top-14 z-20 hidden max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-nowrap items-center justify-center gap-0.5 overflow-x-auto p-1 sm:top-[7.4rem] sm:flex-wrap sm:overflow-visible"
         role="group"
         aria-label={ui.viewTitle}
         data-testid="osint-view-control"
@@ -1803,7 +1941,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       </div>
 
       {/* Layered place search. Results are real geocoder/coordinate data. */}
-      <div className="osint-search glass-panel pointer-events-auto absolute left-1/2 top-14 z-30 w-[min(90vw,32rem)] -translate-x-1/2 sm:top-16" data-testid="osint-search">
+      <div className="osint-search glass-panel pointer-events-auto absolute left-1/2 top-14 z-30 w-[min(90vw,32rem)] -translate-x-1/2 sm:top-[4.7rem]" data-testid="osint-search">
         <div className="flex items-center gap-2 px-3 py-2">
           <SearchIcon size={14} className="shrink-0 text-cyan-300" aria-hidden="true" />
           <input
@@ -1882,7 +2020,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
 
       {/* Desktop left rail: collapsible, padded at the foot now that the feed is gone. */}
       <div
-        className={`pointer-events-none absolute bottom-10 left-6 top-16 z-10 hidden flex-col gap-2 sm:flex ${railCollapsed ? "w-12" : "w-64"}`}
+        className={`pointer-events-none absolute bottom-10 left-6 top-[3.8rem] z-10 hidden flex-col gap-2 sm:top-[5.2rem] sm:flex ${railCollapsed ? "w-12" : "w-64"}`}
         data-testid="osint-layer-rail"
       >
         {railCollapsed ? (
@@ -2063,7 +2201,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
                 <span className="text-slate-300">{d.feedTitle}</span>
                 <span className="truncate text-slate-500">{feed[0]?.text ?? d.feedHint}</span>
               </span>
-              {LAYERS.filter((layer) => feeds[layer.id].state === "live" || feeds[layer.id].state === "degraded").map((layer) => (
+              {LAYERS.filter((layer) => ["live", "degraded", "snapshot"].includes(feeds[layer.id].state)).map((layer) => (
                 <span key={`${copy}-${layer.id}`} className="mx-4 flex items-center gap-2">
                   <span style={{ color: layer.color }}>◆</span>
                   <span className="text-slate-300">{d.layerNames[layer.id]}</span>
@@ -2078,6 +2216,18 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       </div>
 
       <LoadingOverlay state={loaderState} strings={d.loading} />
+
+      <AboutPanel
+        open={aboutOpen}
+        onClose={() => setAboutOpen(false)}
+        strings={about}
+        globe={d}
+        locale={locale}
+        layerIds={LAYER_IDS}
+        feeds={feeds}
+        health={health}
+        snapshot={snapshotMeta}
+      />
     </div>
   );
 }

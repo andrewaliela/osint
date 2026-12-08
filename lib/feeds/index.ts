@@ -92,7 +92,7 @@ export async function getFeed(rawId: string): Promise<FeedPayload> {
   if (!isFeedId(id)) {
     return emptyPayload(
       rawId.slice(0, 64),
-      "Open Source Intelligence Framework API",
+      "Open Source Intelligence platform",
       "unavailable",
       "Unknown feed id.",
     );
@@ -118,7 +118,7 @@ export async function getFeed(rawId: string): Promise<FeedPayload> {
     return presentRealData(mergePayloads(id, [base, extra]));
   } catch (error) {
     if (base.features.features.length) return presentRealData(base);
-    return emptyPayload(id, "Open Source Intelligence Framework API", "unavailable",
+    return emptyPayload(id, "Open Source Intelligence platform", "unavailable",
       `${baseError ? `${baseError} ` : ""}${safeError(error)}`);
   }
 }

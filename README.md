@@ -1,14 +1,33 @@
-# raven-osint-website
+# osint-website
 
-An independent Open Source Intelligence showcase by Andrew Aliela: real geospatial and OSINT data on a globe, with each source and feed state shown honestly.
+An independent Open Source Intelligence platform by Andrew Aliela: public observations from open sources on a globe, with the source, state and freshness of every layer shown honestly.
 
-This is a Next.js 16.4.6 website with seven locales (`en`, `sw`, `fr`, `es`, `de`, `ja`, `pt`), complete translated copy in every locale, SEO metadata (canonical, hreflang, JSON-LD, sitemap, robots), server-only feed handlers at `/api/feeds/*` and no database. Pages are prerenderable; only the feed API is request-time. The root path detects the browser language on first visit; a compact language control in the header lets visitors switch manually, and that choice is remembered.
+This is a Next.js 16.4.6 website with seven locales (`en`, `sw`, `fr`, `es`, `de`, `ja`, `pt`), SEO metadata (canonical, hreflang, JSON-LD, sitemap, robots), request-time handlers at `/api/feeds/*`, `/api/geocode`, `/api/cctv/frame` and `/api/snapshot`, and no database. Pages are prerendered; only the feed, geocode, camera and snapshot handlers are request-time. The root path detects the browser language on first visit; a compact language select in the header lets visitors switch manually, and that choice is remembered.
 
-The home page **is** a fullscreen MapLibre GL JS globe: the map canvas is fixed to the entire viewport and there is no page scroll. The only persistent HUD is the top status bar, the left layer panel with its intel feed, the right tool rail, the map attribution and the language control; on small screens the layer panel collapses behind a toggle into a bottom sheet. It renders **live data** across eleven toggleable layers sourced through server-side `/api/feeds/*` routes: USGS earthquakes, NASA FIRMS fires, CelesTrak satellites, adsb.lol aviation, GDELT news and conflict events, CISA KEV cyber advisories, keyless CCTV catalogues (TfL/Austin/Caltrans), NOAA space weather and Radio Browser stations. Keyed sources (AISStream vessels, TomTom traffic) report `key_missing` until keys are supplied; licence-excluded sources report `unavailable`. Provider keys never reach the browser. Feed states are honest: `live` (fresh upstream response), `degraded` (a lower-fidelity fallback was used), `stale` (refresh failed; last good observation served with its original timestamp), `unavailable` (no data and no cached value) and `key_missing` (keyed source has no key). No substitute records are fabricated, and nothing is presented as live collection unless a live source supplied it. If the CARTO basemap CDN is unreachable, the map falls back to a minimal offline style and the status chip reads **DEGRADED**; if WebGL is unavailable a readable **DEGRADED** panel replaces the map.
+## What the home page is
 
-A minimal boot overlay shows a localized progress bar; it has no holographic or scan-sweep artifact. It fades out once the map has loaded a style and painted a frame, and a 15-second deadline plus the WebGL/offline fallbacks guarantee it never becomes a permanent screen.
+The home page **is** a fullscreen MapLibre GL JS globe: the map canvas is fixed to the viewport and there is no page scroll. The persistent HUD is the top status bar and health strip, the left layer rail, the right tool rail, the map attribution, the language select and the intel ticker; on small screens the layer rail collapses behind a toggle into a bottom sheet. The globe comes first and is not preceded by a visible disclaimer.
 
-The introductory copy and authorisation notice are not displayed as a section. Their localized text remains in the exported HTML in a visually hidden (`sr-only`) block, alongside the title, description, canonical/hreflang, Open Graph, Twitter, JSON-LD, robots and icon metadata, so crawlers still see meaningful page content in all seven locales. The visible authorization note is shown without linking to any product or dashboard.
+About, methodology, limitations, data handling, use cases and contact live in the **About and method drawer**, opened from the status bar (`About & method`, a compact `i` on small screens). The same copy remains in the prerendered HTML as screen-reader-only content so crawlers still read meaningful, localized page copy in all seven routes.
+
+It renders live data across 25 toggleable layers sourced through server-side `/api/feeds/*` routes: adsb.lol and OpenSky-linked aviation, AISStream vessels, CelesTrak satellites, USGS earthquakes, NASA FIRMS fires, GDELT news and conflict events, CISA KEV cyber advisories, keyless CCTV catalogues (TfL/Austin/Caltrans), NASA EONET and NOAA space weather, Radio Browser stations, OpenStreetMap reference data and more. Keyed sources (AISStream vessels, TomTom traffic, Cloudflare Radar) report `key_missing` until keys are supplied. Provider keys never reach the browser.
+
+Feed states are honest: `live` (fresh upstream response), `degraded` (a lower-fidelity fallback or last-good data was used), `stale` (refresh failed; last good observation served with its original timestamp), `unavailable` (no data and no cached value) and `key_missing` (keyed source has no key). A client-only `loading` state means no answer yet, and `snapshot` marks the bundled demonstration capture. No substitute records are fabricated, and nothing is presented as live collection unless a live source supplied it.
+
+## Demonstration snapshot and health
+
+A cold load used to show every layer empty until a provider answered, which read as a total outage. The build now bundles one real capture:
+
+- `scripts/capture-snapshot.mjs` requests each layer from the same feed API and stores bounded responses in `data/snapshot/demonstration-snapshot.json` with a real `capturedAt` and each layer's original `fetchedAt`.
+- `prebuild` runs the script in reuse-if-recent mode: a snapshot younger than 14 days is bundled unchanged; an older or missing one triggers one real capture. A capture only replaces the file when at least five layers return observations, so a broken upstream cannot wipe the demo.
+- `npm run snapshot` forces a fresh capture. `SNAPSHOT_BASE_URL` selects the server to capture from; use the local production build to include the static reference layers.
+- `/api/snapshot` serves the file. The client applies it only to layers that have not already answered live, labels them `SNAPSHOT` with the capture time, and replaces them layer by layer as live answers arrive. A build with no capture serves `{ layers: {} }` and draws nothing extra.
+
+The **health strip** separates integration health (did the provider answer?) from observation availability (did it return data?) and shows the latest successful collection. The About drawer repeats this as a per-layer table with provider, state, observation count and last collection. One unreachable provider is never presented as a platform outage.
+
+## Basemap
+
+The dark basemap is the keyless OpenFreeMap `dark` style at `https://tiles.openfreemap.org/styles/dark`. CARTO now documents an API key for its basemaps, so it was replaced on 2026-12-09 by OpenFreeMap, which is free, requires no key and allows commercial use. Attribution `OpenFreeMap © OpenMapTiles, data © OpenStreetMap contributors` stays in the MapLibre attribution control plus the project attribution line. If the CDN is unreachable, the map falls back to a minimal offline style and the status chip reads **DEGRADED**; if WebGL is unavailable a readable **DEGRADED** panel replaces the map.
 
 ## Local development
 
@@ -17,11 +36,11 @@ npm ci
 npm run dev
 ```
 
-`npm run prebuild` (also run automatically by `npm run dev` and `npm run build`) copies the pinned MapLibre worker and its shared module into `public/vendor/maplibre/6.7.0/`. These files are committed so a build that skips lifecycle scripts still serves a working map. The client calls `maplibregl.setWorkerUrl()` against that local path; no CDN worker and no API key are used.
+`npm run predev`/`prebuild` copy the pinned MapLibre worker and its shared module into `public/vendor/maplibre/6.7.0/`. These files are committed so a build that skips lifecycle scripts still serves a working map. The client calls `maplibregl.setWorkerUrl()` against that local path; no CDN worker and no API key are used.
 
-`npm run build && npm run start` serves the production build locally on port 3000; use `npm run dev` for development. Vercel runs the same build for deployments.
+`npm run build && npm run start` serves the production build locally on port 3000. The production image runs `next start` behind Traefik.
 
-The security policy in `next.config.ts` keeps the existing hardening and adds a narrow `connect-src` allowlist for `basemaps.cartocdn.com` (basemap tiles/style) and `earthquake.usgs.gov` (optional feed), plus an explicit `worker-src 'self'`. No other origin is granted script, style, font or network access.
+The security policy in `next.config.ts` keeps the existing hardening and a narrow `connect-src` allowlist for the basemap, satellite imagery, terrain and the optional USGS feed, plus an explicit `worker-src 'self'`. No other origin is granted script, style, font or network access.
 
 ## Environment variables
 
@@ -29,7 +48,7 @@ Two classes of configuration exist and must not be mixed.
 
 ### Build-time public values (`NEXT_PUBLIC_*`)
 
-All values in this class are optional and read at **build time** (Next.js inlines `NEXT_PUBLIC_*` into client JavaScript). Unset or blank values are no-ops: no placeholder IDs, fake tokens or third-party script URLs appear in the built HTML. Rebuild after changing any value; a single build cannot carry different values to different environments.
+All values in this class are optional and read at **build time** (Next.js inlines `NEXT_PUBLIC_*` into client JavaScript). Unset or blank values are no-ops: no placeholder IDs, fake tokens or third-party script URLs appear in the built HTML. Rebuild after changing any value.
 
 | Variable | Purpose | Behaviour when set |
 | --- | --- | --- |
@@ -38,11 +57,11 @@ All values in this class are optional and read at **build time** (Next.js inline
 | `NEXT_PUBLIC_GA_MEASUREMENT_ID` | Google Analytics 4 measurement ID | Injects `gtag.js` and sends a `config` event after hydration |
 | `NEXT_PUBLIC_GSC_VERIFICATION_TOKEN` | Google Search Console HTML verification token | Emits `<meta name="google-site-verification">` in the static `<head>` of all seven locales |
 
-The two analytics scripts are client-side only and never appear in the exported HTML. Supply real values through the build environment (local shell or CI secrets); do not commit them.
+The two analytics scripts are client-side only and never appear in the exported HTML. Supply real values through the build environment; do not commit them.
 
 ### Server-side feed keys (never `NEXT_PUBLIC_*`)
 
-The live feed handlers read these at runtime from the process environment, not from client JavaScript. All are optional; licences, attribution and commercial verdicts are recorded in `docs/third-party-libraries.md`.
+The feed handlers read these at runtime from the process environment. All are optional; licences, attribution and verdicts are recorded in `docs/third-party-libraries.md`.
 
 | Variable | Feed | Value needed |
 | --- | --- | --- |
@@ -53,9 +72,9 @@ The live feed handlers read these at runtime from the process environment, not f
 | `CLOUDFLARE_API_TOKEN` | Cloudflare Radar signals | Required to enable that layer |
 | `TFL_APP_KEY` | TfL CCTV cameras | Optional; raises the rate limit |
 
-Locally, copy the names from `.env.example` into an untracked `.env.local` at the project root (or export them in the shell) before `npm run dev`; `.env.local` is gitignored. In Vercel, use **Project → Settings → Environment Variables**, add each name and value for the environments that need it (Preview and/or Production), then redeploy so the handlers pick up the change. Never commit real values.
+Locally, copy the names from `.env.example` into an untracked `.env.local` (or export them in the shell) before `npm run dev`; `.env.local` is gitignored. In production, supply them to the Compose service environment. Never commit real values.
 
-Do **not** add a `NEXT_PUBLIC_` prefix to any of these keys: that prefix embeds the value in client JavaScript at build time, publishing it and breaking server-only WebSocket/REST calls. A missing or blank key is safe: that layer reports **`key_missing`** and shows no fake data. Feed states are `live`, `degraded`, `stale`, `unavailable` and `key_missing`. No substitute records are fabricated and no layer is presented as live unless a live source supplied it.
+Do **not** add a `NEXT_PUBLIC_` prefix to any of these keys. A missing or blank key is safe: that layer reports `key_missing` and shows no fake data.
 
 ## Verification
 
@@ -64,16 +83,13 @@ node scripts/check-secrets.mjs
 node scripts/check-i18n.mjs
 npm run lint
 npm run build
-# After a build, confirm seven locales, emitted globe CSS/JS and no stale copy:
-npm run build   # expect prerendered locale pages + ƒ /api/feeds/[id] + ƒ /health
-grep -riE 'placeholder|coming soon' app components lib out --exclude-dir=_next # must be empty
 ```
 
-The build prerenders all seven locale pages and emits the serverless `/api/feeds/*` and `/health` handlers. The globe is a client component hydrated into each locale's HTML, so hidden crawlable copy and layer labels remain available without JavaScript; the WebGL map and live feed requests start after hydration. Browser verification uses `next start` and headless Chrome at 1440×900, 1280×720 and 390×844, checking for page/console errors, overlay removal, fullscreen geometry, language control visibility, panel overlap and honest feed-state chips. See `docs/testing-plan.md` for what is and is not verified.
+The build prerenders all seven locale pages and emits the request-time `/api/feeds/*`, `/api/geocode`, `/api/cctv/frame`, `/api/snapshot` and `/health` handlers. Browser verification uses `next start` and headless Chrome at 1440x900, 1280x720 and 390x844, checking page and console errors, fullscreen geometry, language control visibility, the About drawer, the health strip, honest feed-state chips and the snapshot label.
 
 ## Deployment
 
-This is a Next.js application hosted on Vercel at `osint.andrewaliela.com`. Vercel builds and deploys production from `main` and creates preview deployments for pull requests; the GitHub Actions workflow validates the source and performs the production deployment using the Vercel CLI. The deploy step needs `VERCEL_TOKEN`, `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID` as repository secrets. Feed keys and public `NEXT_PUBLIC_*` values are configured in the Vercel project settings (see Environment variables above).
+The public site is hosted at `osint.andrewaliela.com`.
 
 ## Documentation
 

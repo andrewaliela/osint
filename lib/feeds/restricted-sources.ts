@@ -83,7 +83,13 @@ async function adsbSample(): Promise<{ features: FeedFeature[]; windows: number 
 export async function openskyFeed(): Promise<FeedPayload> {
   const clientId = process.env.OPENSKY_CLIENT_ID ?? "";
   const clientSecret = process.env.OPENSKY_CLIENT_SECRET ?? "";
-  const configured = Boolean(clientId && clientSecret);
+  // OpenSky's terms grant non-profit research and education use only. Use of
+  // the REST API in a live product or service, and redistribution of its data,
+  // require a written licence. The state-vector path is therefore off unless a
+  // deployment explicitly holds that agreement; the keyless adsb.lol network
+  // (ODbL) supplies the live aircraft layer otherwise.
+  const licensed = process.env.OPENSKY_LICENSED === "1";
+  const configured = licensed && Boolean(clientId && clientSecret);
   const value = await getCached("opensky:states", 5 * 60_000, async () => {
     if (configured && Date.now() >= openSkyUnreachableUntil) {
       let token: { access_token?: string } | undefined;
@@ -153,7 +159,9 @@ export async function openskyFeed(): Promise<FeedPayload> {
     if (!sample.features.length) throw new Error("ADS-B sample returned no positioned aircraft");
     const why = configured
       ? "OpenSky Network is unreachable from this host's network"
-      : "OpenSky credentials are not configured for this deployment";
+      : licensed
+        ? "OpenSky credentials are not configured for this deployment"
+        : "OpenSky is not licensed for public operational use here; using the keyless adsb.lol ADS-B network (ODbL)";
     return {
       features: collection(sample.features),
       source: ADSB_SOURCE,

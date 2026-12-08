@@ -6,7 +6,8 @@
     "predev": "node scripts/prepare-map-worker.mjs",
     "dev": "next dev",
     "build:bulk": "node scripts/build-bulk-geodata.mjs",
-    "prebuild": "node scripts/prepare-map-worker.mjs",
+    "prebuild": "node scripts/prepare-map-worker.mjs && node scripts/capture-snapshot.mjs",
+    "snapshot": "node scripts/capture-snapshot.mjs --force",
     "build": "next build",
     "start": "next start",
     "lint": "eslint"

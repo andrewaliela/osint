@@ -3,6 +3,7 @@ import path from "node:path";
 import { getCached } from "../feed-cache";
 import {
   collection,
+  emptyPayload,
   lineFeature,
   pointFeature,
   type FeedFeature,
@@ -138,7 +139,15 @@ export async function cablesFeed(): Promise<FeedPayload> {
       source: "TeleGeography Submarine Cable Map (CC BY-NC-SA 3.0, non-commercial use)",
       fetchedAt: new Date().toISOString(),
     };
-  });
+  }).catch(() => null);
+  if (!value) {
+    return emptyPayload(
+      "cables",
+      "TeleGeography Submarine Cable Map (CC BY-NC-SA 3.0)",
+      "unavailable",
+      "Submarine cable route data is not distributed in this build; the CC BY-NC-SA licence is under review.",
+    );
+  }
   return payloadFrom("cables", { ...value, state: "live" });
 }
 
@@ -154,7 +163,15 @@ export async function cableLandingsFeed(): Promise<FeedPayload> {
       source: "TeleGeography Submarine Cable Map landing points (CC BY-NC-SA 3.0)",
       fetchedAt: new Date().toISOString(),
     };
-  });
+  }).catch(() => null);
+  if (!value) {
+    return emptyPayload(
+      "cableLandings",
+      "TeleGeography Submarine Cable Map landing points (CC BY-NC-SA 3.0)",
+      "unavailable",
+      "Cable landing point data is not distributed in this build; the CC BY-NC-SA licence is under review.",
+    );
+  }
   return payloadFrom("cableLandings", { ...value, state: "live" });
 }
 

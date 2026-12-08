@@ -97,7 +97,7 @@ body {
 .tool-button:focus-visible { outline: 2px solid #67e8f9; }
 .tool-button:disabled { opacity: 0.4; }
 
-/* MapLibre's attribution control stays visible (CARTO + OSM credit). */
+/* MapLibre's attribution control stays visible (OpenFreeMap + OSM credit). */
 .osint-globe .maplibregl-ctrl-attrib {
   background: rgba(4, 4, 10, 0.75);
   color: #94a3b8;
@@ -525,3 +525,6 @@ html:has(.osint-doc-page), body:has(.osint-doc-page) {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.75rem;
 }
+
+/* Bundled demonstration capture: real data, explicitly not live. */
+.hud-chip--snapshot { color: #e8c15a; }

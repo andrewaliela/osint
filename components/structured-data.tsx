@@ -19,10 +19,10 @@ export function StructuredData({ locale, path }: { locale: Locale; path: string 
         "@type": "SoftwareApplication",
         "@id": `${site.product.url}#application`,
         name: site.product.name,
-        applicationCategory: "SecurityApplication",
+        applicationCategory: "Open-source intelligence platform",
         operatingSystem: "Web",
         url: site.product.url,
-        description: "Penetration testing and security intelligence platform.",
+        description: "An independent open-source intelligence platform by Andrew Aliela. Public observations on a globe, with the source, state and freshness of every layer.",
         publisher: { "@id": `${site.origin}#publisher` },
       },
       {

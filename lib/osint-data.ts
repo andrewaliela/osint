@@ -58,10 +58,15 @@ export type LayerGroup =
   | "geodata";
 export type LayerKind = "point" | "line";
 
-/** Wire states returned by `GET /api/feeds/{id}`. `loading` is client-only. */
-export type FeedState = "live" | "degraded" | "stale" | "unavailable" | "key_missing" | "loading";
+/**
+ * Wire states returned by `GET /api/feeds/{id}` plus two client-only states:
+ * `loading` (no response yet) and `snapshot` (a bundled, time-stamped
+ * demonstration capture is shown because this visit has not received live data
+ * for that layer yet).
+ */
+export type FeedState = "live" | "degraded" | "stale" | "unavailable" | "key_missing" | "loading" | "snapshot";
 
-export const REASON_KEYS = ["licensing", "keyRequired", "timeout", "upstream", "empty", "unknown"] as const;
+export const REASON_KEYS = ["licensing", "keyRequired", "timeout", "upstream", "empty", "unknown", "snapshot"] as const;
 export type ReasonKey = (typeof REASON_KEYS)[number];
 
 export type LayerDefinition = {
