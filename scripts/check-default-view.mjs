@@ -1,0 +1,26 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+
+const source = (name) => readFileSync(new URL(`../components/${name}.tsx`, import.meta.url), "utf8");
+
+test("independent showcase does not link to the product dashboard or a malformed product origin", () => {
+  const site = readFileSync(new URL("../lib/site.ts", import.meta.url), "utf8");
+  assert.ok(!site.includes("https://Open Source Intelligence."));
+  assert.ok(!source("info-pages").includes("iyrinUrl"));
+});
+
+test("default globe enables Fires and its initial location preserves the base zoom", () => {
+  const globe = source("osint-globe");
+  const defaults = globe.match(/const DEFAULT_ON[^=]*= \[([^\]]*)\]/)?.[1];
+  assert.ok(defaults?.includes('"fires"'), "Fires is missing from the default layers");
+  const startup = globe.split("// Land on the user's own continent")[1]?.split("// Feed client")[0];
+  assert.ok(startup?.includes("jumpTo({ center: target.center })"), "startup must preserve the base zoom");
+  assert.ok(startup?.includes("jumpTo({ center: [longitude, latitude] })"), "geolocation must preserve the base zoom");
+});
+
+test("boot screen has no halo or scan sweep and live video has no playback controls", () => {
+  const loader = source("loading-overlay");
+  assert.ok(!loader.includes("osint-loader__halo") && !loader.includes("osint-loader__scan"));
+  assert.ok(!/<video\b[^>]*\bcontrols\b/.test(source("camera-viewer")));
+});
