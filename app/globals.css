@@ -1,0 +1,530 @@
+@import "tailwindcss";
+
+:root { color-scheme: dark; }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+body {
+  background: #04040a;
+  color: #f8fafc;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+/* The globe is the page. No document flow, no scroll, no content behind it. */
+.osint-viewport { position: fixed; inset: 0; width: 100vw; height: 100dvh; overflow: hidden; }
+
+/* Language control floats above the status bar's reserved right edge. */
+.osint-language { position: fixed; top: 0.75rem; right: 0.75rem; z-index: 40; }
+.osint-language button { padding: 0.4rem 0.55rem; font-size: 0.6875rem; }
+@media (min-width: 640px) {
+  .osint-language { right: 1.5rem; }
+  .osint-language button { padding: 0.5rem 0.75rem; font-size: 0.75rem; }
+}
+
+/* Quiet product note just above the ticker. It stays readable and clickable
+   without competing with the map, the layer rail or the map attribution. */
+.osint-premium {
+  position: absolute;
+  bottom: 2.25rem;
+  left: 50%;
+  z-index: 20;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem 0.45rem;
+  max-width: min(92vw, 34rem);
+  padding: 0.35rem 0.7rem;
+  border: 1px solid rgba(0, 229, 255, 0.14);
+  border-radius: 999px;
+  background: rgba(4, 8, 18, 0.66);
+  color: rgb(148 163 184);
+  font-size: 0.625rem;
+  line-height: 1.4;
+  text-align: center;
+}
+.osint-premium a { color: rgb(103 232 249); text-decoration: underline; text-underline-offset: 2px; }
+.osint-premium a:hover { color: #ffffff; }
+.osint-premium__beta { color: rgb(148 163 184); }
+@media (min-width: 640px) {
+  .osint-premium { bottom: 2.5rem; font-size: 0.6875rem; }
+}
+
+/* Subtle, self-contained scrollbar for the bounded layer list. */
+.osint-layer-scroll { scrollbar-width: thin; scrollbar-color: rgba(0, 229, 255, 0.35) transparent; }
+.osint-layer-scroll::-webkit-scrollbar { width: 5px; }
+.osint-layer-scroll::-webkit-scrollbar-track { background: transparent; }
+.osint-layer-scroll::-webkit-scrollbar-thumb { background: rgba(0, 229, 255, 0.3); border-radius: 999px; }
+
+/* Dark operations HUD: cyan/gold on near-black, no external font requests.
+   JetBrains Mono / Inter are preferred when installed locally; the system
+   monospace and sans-serif stacks are the keyless fallback. */
+.hud-mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.glass-panel {
+  background: rgba(4, 8, 18, 0.72);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(0, 229, 255, 0.18);
+  border-radius: 14px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+}
+.hud-chip {
+  display: inline-block;
+  flex-shrink: 0;
+  border-radius: 4px;
+  border: 1px solid currentColor;
+  padding: 0 5px;
+  font-size: 8px;
+  line-height: 15px;
+  letter-spacing: 0.1em;
+  font-weight: 600;
+}
+.hud-chip--live { color: #00e5ff; }
+.hud-chip--degraded { color: #fb923c; }
+.hud-chip--stale { color: #fbbf24; }
+.hud-chip--unavailable { color: #f87171; }
+.hud-chip--key-missing { color: #f472b6; }
+.hud-chip--loading { color: #94a3b8; }
+.hud-chip--summary { color: #d4af37; }
+.tool-button {
+  height: 2rem;
+  width: 2rem;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 0.875rem;
+  color: #a5f3fc;
+}
+.tool-button:hover { border-color: rgba(0, 229, 255, 0.6); background: rgba(255, 255, 255, 0.05); }
+.tool-button:focus-visible { outline: 2px solid #67e8f9; }
+.tool-button:disabled { opacity: 0.4; }
+
+/* MapLibre's attribution control stays visible (OpenFreeMap + OSM credit). */
+.osint-globe .maplibregl-ctrl-attrib {
+  background: rgba(4, 4, 10, 0.75);
+  color: #94a3b8;
+  font-size: 9px;
+}
+.osint-globe .maplibregl-ctrl-attrib a { color: #7dd3fc; }
+.osint-popup .maplibregl-popup-content {
+  background: rgba(4, 8, 18, 0.94);
+  border: 1px solid rgba(0, 229, 255, 0.28);
+  border-radius: 10px;
+  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.45);
+  padding: 10px 12px;
+  color: #e2e8f0;
+}
+.osint-popup .maplibregl-popup-tip { border-top-color: rgba(0, 229, 255, 0.28); border-bottom-color: rgba(0, 229, 255, 0.28); }
+.osint-popup-content { font-family: "JetBrains Mono", ui-monospace, monospace; }
+.osint-popup-heading { color: #00e5ff; font-size: 9px; letter-spacing: 0.16em; text-transform: uppercase; }
+.osint-popup-title { margin-top: 5px; color: #fff; font-size: 12px; font-weight: 600; }
+.osint-popup-detail { margin-top: 4px; color: #cbd5e1; font-size: 10px; line-height: 1.5; }
+.osint-popup-source { margin-top: 6px; color: #7dd3fc; font-size: 9px; letter-spacing: 0.06em; }
+.osint-popup-reason { margin-top: 3px; color: #fb923c; font-size: 9px; line-height: 1.4; }
+.osint-popup-content .hud-chip { margin-top: 8px; }
+
+/* ---------------------------------------------------------------------------
+   Boot overlay styling; see
+   docs/third-party-libraries.md. The overlay is
+   removed by OsintGlobe after MapLibre paints a frame (or after a hard
+   deadline), so it can never become a permanent screen.
+--------------------------------------------------------------------------- */
+.osint-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.85rem;
+  padding: 1.5rem;
+  text-align: center;
+  background: radial-gradient(circle at 50% 42%, #0b1b2e 0%, #050811 46%, #04040a 100%);
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 700ms ease, visibility 700ms ease;
+}
+.osint-loader--leaving { opacity: 0; visibility: hidden; pointer-events: none; }
+.osint-loader__infographic {
+  position: relative;
+  width: min(62vmin, 440px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+}
+
+
+.osint-loader__center {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.35rem;
+  width: 100%;
+  padding: 1rem 1.25rem;
+  line-height: 1.6;
+}
+.osint-loader__halo {
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgba(0, 229, 255, 0.18);
+  border-radius: 50%;
+  box-shadow: 0 0 60px rgba(0, 229, 255, 0.07), inset 0 0 60px rgba(0, 229, 255, 0.05);
+  animation: osint-halo 3.4s ease-in-out infinite;
+}
+.osint-loader__halo::after {
+  content: "";
+  position: absolute;
+  inset: 14%;
+  border: 1px dashed rgba(212, 175, 55, 0.22);
+  border-radius: 50%;
+}
+
+
+.osint-loader__scan {
+  position: absolute;
+  z-index: 2;
+  left: 0; right: 0;
+  top: -20%; height: 20%;
+  background: linear-gradient(180deg, transparent, rgba(0, 229, 255, 0.18), transparent);
+  pointer-events: none;
+  animation: osint-scan 2.6s linear infinite;
+}
+@keyframes osint-halo {
+  0%, 100% { transform: scale(0.96); opacity: 0.55; }
+  50% { transform: scale(1.04); opacity: 1; }
+}
+@keyframes osint-scan {
+  0% { top: -20%; }
+  100% { top: 100%; }
+}
+.osint-loader__brand { font-size: 10px; letter-spacing: 0.22em; color: #d4af37; text-align: center; }
+.osint-loader__track { width: min(64vw, 230px); height: 2px; overflow: hidden; background: rgba(255, 255, 255, 0.12); }
+.osint-loader__bar {
+  display: block;
+  height: 100%;
+  width: 38%;
+  background: linear-gradient(90deg, #d4af37, #00e5ff);
+  animation: osint-progress 1.9s ease-in-out infinite;
+}
+.osint-loader__status { min-height: 1.2em; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: #7dd3fc; }
+
+@keyframes osint-progress {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(300%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .osint-loader__halo, .osint-loader__scan, .osint-loader__bar { animation: none; }
+  .osint-loader__bar { width: 100%; }
+}
+
+/* ---------------------------------------------------------------------------
+   View control: camera presets + coordinate grid. Kept compact enough to sit
+   between the status bar and the globe at 390px without covering the HUD.
+--------------------------------------------------------------------------- */
+.osint-view-control { max-width: calc(100vw - 1rem); overflow: hidden; }
+.osint-view-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 0.26rem 0.36rem;
+  border-radius: 5px;
+  color: #94a3b8;
+  font-size: 9px;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.osint-view-chip:hover { color: #e2e8f0; background: rgba(255, 255, 255, 0.06); }
+.osint-view-chip:focus-visible { outline: 2px solid #67e8f9; outline-offset: 1px; }
+.osint-view-chip--active {
+  color: #a5f3fc;
+  background: rgba(0, 229, 255, 0.13);
+  box-shadow: inset 0 0 0 1px rgba(0, 229, 255, 0.35);
+}
+.osint-view-chip--icon { padding: 0.26rem 0.3rem; }
+@media (min-width: 640px) {
+  .osint-view-chip { padding: 0.32rem 0.55rem; font-size: 10px; letter-spacing: 0.08em; }
+}
+
+/* Layer rows carry a distinct icon per intelligence layer. The label column
+   stays min-width:0 so icons, counts and state chips never push the row wide
+   on a 390px screen. */
+.osint-layer-row { min-width: 0; }
+
+/* ---------------------------------------------------------------------------
+   Camera viewer. The globe stays rendered underneath; only a translucent
+   backdrop covers it. Failed or missing media is replaced by an honest error,
+   never by a placeholder presented as a working stream.
+--------------------------------------------------------------------------- */
+.osint-camera-backdrop { background: rgba(2, 4, 10, 0.74); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.osint-camera-panel { max-height: min(86dvh, 42rem); }
+.osint-camera-stage { min-height: 9rem; max-height: 52dvh; }
+.osint-camera-media {
+  display: block;
+  width: 100%;
+  max-height: min(48dvh, 30rem);
+  object-fit: contain;
+  background: #000;
+}
+
+/* Subtle animated universe backdrop: distant stars, a faint galactic band and
+   slow nebula drift. Pure CSS, non-interactive, behind every map layer. */
+.osint-starfield {
+  position: absolute;
+  inset: -12%;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 42% 30% at 76% 6%, rgba(126, 152, 255, 0.17), transparent 72%),
+    radial-gradient(ellipse 36% 28% at 16% 80%, rgba(78, 116, 224, 0.14), transparent 74%),
+    radial-gradient(ellipse 22% 18% at 7% 33%, rgba(180, 132, 255, 0.08), transparent 76%),
+    linear-gradient(112deg, transparent 32%, rgba(150, 180, 255, 0.04) 44%, rgba(214, 228, 255, 0.08) 50%, rgba(150, 180, 255, 0.04) 56%, transparent 68%);
+}
+.osint-starfield::before,
+.osint-starfield::after {
+  content: "";
+  position: absolute;
+  inset: -6%;
+  pointer-events: none;
+}
+.osint-starfield::before {
+  background-image:
+    radial-gradient(1px 1px at 12% 22%, rgba(255, 255, 255, 0.72) 50%, transparent 60%),
+    radial-gradient(1px 1px at 72% 14%, rgba(160, 210, 255, 0.62) 50%, transparent 60%),
+    radial-gradient(1px 1px at 38% 74%, rgba(255, 255, 255, 0.52) 50%, transparent 60%),
+    radial-gradient(1px 1px at 88% 62%, rgba(212, 225, 255, 0.5) 50%, transparent 60%),
+    radial-gradient(1px 1px at 54% 42%, rgba(255, 255, 255, 0.4) 50%, transparent 60%),
+    radial-gradient(1px 1px at 27% 91%, rgba(190, 205, 255, 0.45) 50%, transparent 60%);
+  background-size: 340px 300px, 520px 420px, 280px 380px, 620px 540px, 760px 680px, 430px 510px;
+  animation: osint-star-drift 140s linear infinite alternate, osint-star-twinkle 9s ease-in-out infinite alternate;
+}
+.osint-starfield::after {
+  background-image:
+    radial-gradient(2px 2px at 18% 38%, rgba(220, 235, 255, 0.5) 50%, transparent 62%),
+    radial-gradient(2px 2px at 82% 72%, rgba(180, 200, 255, 0.42) 50%, transparent 62%),
+    radial-gradient(1.5px 1.5px at 63% 19%, rgba(255, 255, 255, 0.42) 50%, transparent 62%),
+    radial-gradient(1.5px 1.5px at 44% 86%, rgba(200, 220, 255, 0.38) 50%, transparent 62%);
+  background-size: 870px 760px, 1120px 940px, 690px 810px, 980px 720px;
+  animation: osint-star-drift-deep 190s linear infinite alternate, osint-star-twinkle 13s ease-in-out infinite alternate-reverse;
+}
+@keyframes osint-star-drift {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-2.5%, 1.5%, 0); }
+}
+@keyframes osint-star-drift-deep {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to { transform: translate3d(1.8%, -1.2%, 0) scale(1.04); }
+}
+@keyframes osint-star-twinkle {
+  from { opacity: 0.55; }
+  to { opacity: 0.95; }
+}
+
+/* Bottom intel stream: real feed summaries, steady left-to-right motion. */
+.osint-ticker-track {
+  animation: osint-ticker-scroll 240s linear infinite;
+}
+.osint-ticker:hover .osint-ticker-track,
+.osint-ticker:focus-within .osint-ticker-track {
+  animation-play-state: paused;
+}
+@keyframes osint-ticker-scroll {
+  from { transform: translateX(-50%); }
+  to { transform: translateX(0); }
+}
+/* Keep the basemap attribution visible above the ticker strip. MapLibre sets
+   an inline `bottom: 0` on this container, so the override must be important. */
+.maplibregl-ctrl-bottom-right { bottom: 28px !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .osint-starfield, .osint-starfield::before, .osint-starfield::after,
+  .osint-ticker-track { animation: none; }
+}
+
+/* ---------------------------------------------------------------------------
+   Deep-space context. Distant planets drift on very slow elliptical paths far
+   behind the globe. They are decorative, blurred, non-interactive and carry
+   no observations, the data layers remain the only source of truth.
+---------------------------------------------------------------------------- */
+.osint-solar-system {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.osint-solar-orbit {
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  border-radius: 50%;
+}
+.osint-solar-orbit--a {
+  width: 46vmax; height: 18vmax; margin-left: -23vmax; margin-top: -9vmax;
+  animation: osint-planet-orbit 220s linear infinite;
+}
+.osint-solar-orbit--b {
+  width: 56vmax; height: 22vmax; margin-left: -28vmax; margin-top: -11vmax;
+  animation: osint-planet-orbit 300s linear infinite reverse;
+}
+.osint-solar-orbit--c {
+  width: 40vmax; height: 16vmax; margin-left: -20vmax; margin-top: -8vmax;
+  animation: osint-planet-orbit 190s linear infinite;
+}
+.osint-solar-orbit--d {
+  width: 52vmax; height: 20vmax; margin-left: -26vmax; margin-top: -10vmax;
+  animation: osint-planet-orbit 340s linear infinite reverse;
+}
+.osint-planet {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  filter: blur(1.1px);
+  opacity: 0.58;
+  box-shadow: inset -7px -5px 13px rgba(0, 0, 0, 0.85), 0 0 24px rgba(120, 170, 255, 0.16);
+}
+.osint-planet--jupiter {
+  right: 4%; top: 47%; width: 52px; height: 52px;
+  background: repeating-linear-gradient(174deg, #c9a77e 0 5px, #9a7355 5px 9px, #d8bd97 9px 13px);
+}
+.osint-planet--saturn {
+  left: 22%; top: 48%; width: 36px; height: 36px;
+  background: linear-gradient(#d9c79e, #8f7954);
+}
+.osint-planet--saturn::after {
+  content: ""; position: absolute; left: -42%; top: 37%;
+  width: 184%; height: 26%; border: 2px solid rgba(220, 200, 160, 0.5);
+  border-radius: 50%; transform: rotate(-18deg);
+}
+.osint-planet--mars {
+  left: 49%; top: 4%; width: 19px; height: 19px;
+  background: radial-gradient(circle at 35% 30%, #e08b62, #8c3b2a);
+}
+.osint-planet--neptune {
+  left: 51%; bottom: 8%; width: 28px; height: 28px;
+  background: radial-gradient(circle at 35% 30%, #6aa7e8, #1d3f8c);
+}
+@keyframes osint-planet-orbit {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .osint-solar-orbit { animation: none; }
+}
+
+/* A distinct but soft milky-way texture. It sits behind the map, moves very
+   slowly, and never receives pointer events or carries observations. */
+.osint-nebula {
+  position: absolute;
+  inset: -12%;
+  z-index: 0;
+  pointer-events: none;
+  background-image: url("/nebula.jpg");
+  background-size: cover;
+  background-position: center;
+  opacity: 0.07;
+  filter: blur(1.2px) saturate(0.7) brightness(0.72);
+  mix-blend-mode: screen;
+  animation: osint-nebula-drift 120s ease-in-out infinite alternate;
+}
+@keyframes osint-nebula-drift {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to { transform: translate3d(-2.5%, 1.5%, 0) scale(1.06); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .osint-nebula { animation: none; }
+}
+
+/* Static information pages: documentation and privacy. */
+.osint-doc-page {
+  position: relative;
+  min-height: 100dvh;
+  overflow-y: auto;
+  background: radial-gradient(circle at 70% 0%, rgba(24, 52, 96, 0.5), transparent 55%), #04040a;
+  color: #cbd5e1;
+  padding: 5rem 1.25rem 3rem;
+}
+.osint-doc-header,
+.osint-doc-body,
+.osint-doc-footer { max-width: 58rem; margin: 0 auto; }
+.osint-doc-header h1 { margin: 0.6rem 0 0.4rem; font-size: clamp(1.6rem, 4vw, 2.4rem); font-weight: 600; color: #f8fafc; }
+.osint-doc-lead { max-width: 46rem; color: #94a3b8; line-height: 1.7; }
+.osint-doc-link { color: #67e8f9; text-decoration: underline; text-underline-offset: 3px; }
+.osint-doc-header .osint-doc-link { display: inline-block; margin-top: 1rem; font-size: 0.75rem; }
+.osint-doc-body { margin-top: 2rem; }
+.osint-doc-section { margin-bottom: 2.25rem; scroll-margin-top: 5rem; }
+.osint-doc-section h2 { margin-bottom: 0.7rem; font-size: 1.05rem; font-weight: 600; color: #e2e8f0; }
+.osint-doc-section p { margin-bottom: 0.7rem; line-height: 1.75; font-size: 0.9rem; }
+.osint-doc-list { display: flex; flex-wrap: wrap; gap: 0.4rem 1.25rem; padding-left: 1rem; line-height: 1.8; font-size: 0.85rem; }
+.osint-doc-note { color: #94a3b8; font-size: 0.8rem; }
+.osint-doc-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+.osint-doc-table th, .osint-doc-table td { border-bottom: 1px solid rgba(255,255,255,0.08); padding: 0.55rem 0.6rem; text-align: left; vertical-align: top; }
+.osint-doc-table th { color: #67e8f9; font-weight: 500; }
+.osint-doc-page code { font-family: ui-monospace, monospace; font-size: 0.8em; color: #a5f3fc; }
+.osint-doc-footer { display: flex; gap: 0.6rem; align-items: center; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 1.25rem; font-size: 0.8rem; color: #64748b; }
+
+html:has(.osint-doc-page), body:has(.osint-doc-page) {
+  height: auto;
+  min-height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: auto;
+}
+.osint-doc-page { overflow: visible; padding-bottom: 4rem; }
+
+/* Clear, pulsing affordance for the collapsed layer rail. */
+.osint-rail-cta {
+  border: 1px solid rgba(0, 229, 255, 0.35);
+  color: #67e8f9;
+  animation: osint-rail-heartbeat 1.9s ease-in-out infinite;
+}
+@keyframes osint-rail-heartbeat {
+  0%, 100% { box-shadow: 0 0 0 rgba(0, 229, 255, 0); transform: scale(1); }
+  50% { box-shadow: 0 0 18px rgba(0, 229, 255, 0.3); transform: scale(1.06); }
+}
+@media (prefers-reduced-motion: reduce) { .osint-rail-cta { animation: none; } }
+
+/* Periodic meteors: brief, subtle streaks across the night sky. */
+.osint-meteor {
+  position: absolute; z-index: 0; pointer-events: none;
+  width: 92px; height: 2px; border-radius: 2px;
+  background: linear-gradient(90deg, transparent 0%, rgba(120, 180, 255, 0.12) 45%, rgba(225, 240, 255, 0.85) 100%);
+  opacity: 0; transform-origin: right center; transform: rotate(-35deg);
+  animation: osint-meteor 17s linear infinite;
+}
+.osint-meteor::after {
+  content: ""; position: absolute; right: -2px; top: -2px;
+  width: 6px; height: 6px; border-radius: 50%;
+  background: #f4faff; box-shadow: 0 0 10px 3px rgba(150, 200, 255, 0.65);
+}
+.osint-meteor--a { left: 12%; top: 16%; animation-delay: 2s; }
+.osint-meteor--b { left: 58%; top: 8%; animation-delay: 9s; animation-duration: 23s; }
+.osint-meteor--c { left: 78%; top: 38%; animation-delay: 15s; animation-duration: 29s; }
+@keyframes osint-meteor {
+  0%, 72% { opacity: 0; transform: translate3d(0, 0, 0) rotate(-35deg); }
+  73% { opacity: 0.9; }
+  82% { opacity: 0; transform: translate3d(320px, -224px, 0) rotate(-35deg); }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .osint-meteor { animation: none; } }
+
+/* Language select, matching the documentation site. */
+.osint-lang { display: inline-flex; align-items: center; gap: 0.35rem; }
+.osint-lang-select {
+  padding: 0.3rem 0.5rem;
+  border: 1px solid rgb(63 63 70 / 60%);
+  border-radius: 0.4rem;
+  background: #0b0b0d;
+  color: #d4d4d8;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.75rem;
+}
+
+/* Bundled demonstration capture: real data, explicitly not live. */
+.hud-chip--snapshot { color: #e8c15a; }
