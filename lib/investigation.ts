@@ -40,7 +40,7 @@ export function confidenceForState(state: FeedState): CaseConfidence {
       return "high";
     case "degraded":
     case "stale":
-      // Real data, but partial or last-good; keep it, label it honestly.
+      // Real data, but partial or last-good; keep it and label it as partial.
       return "medium";
     case "snapshot":
       // A bundled demonstration capture, not a live reading.

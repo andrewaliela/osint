@@ -218,7 +218,7 @@ export function subLayerMatches(sub: SubLayer, feature: { properties?: { categor
 /**
  * Per-layer refresh cadence. Fast-moving transport and seismic feeds are
  * polled every 60–90s; slower event and imagery layers every 5–15 minutes.
- * The licensed-excluded cable layer keeps a slow cadence only so its honest
+ * The licensed-excluded cable layer keeps a slow cadence only so its
  * "unavailable, licensing" state can be refreshed if that ever changes.
  */
 export const FEED_INTERVAL_MS: Record<LayerId, number> = {

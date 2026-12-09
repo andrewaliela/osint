@@ -47,7 +47,7 @@ const UNHEALTHY_TTL_SECONDS = 30;
  *
  * Always HTTP 200 with `{ id, state, source, fetchedAt, reason?, features }`.
  * `state` is one of live | degraded | stale | unavailable | key_missing.
- * Transport/provider failures are reported honestly in the body; upstream
+ * Transport/provider failures are reported in the body; upstream
  * errors and credentials are never returned.
  */
 export async function GET(_request: Request, context: RouteContext): Promise<Response> {
