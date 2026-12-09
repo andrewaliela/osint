@@ -1,5 +1,8 @@
 import { dictionary } from "@/lib/dictionaries";
 import type { Locale } from "@/lib/i18n";
+import { localePath } from "@/lib/site";
+import type { LayerId } from "@/lib/osint-data";
+import type { SnapshotSummary } from "@/lib/snapshot";
 import { aboutStrings } from "./osint-about-strings";
 import { OsintGlobe } from "./osint-globe";
 import { SiteShell } from "./site-shell";
@@ -11,9 +14,28 @@ import { SiteShell } from "./site-shell";
  * same copy stays in the prerendered HTML as screen-reader-only content so
  * crawlers still read meaningful, localized page copy in all seven routes.
  */
-export function SiteHome({ locale }: { locale: Locale }) {
+function timestamp(value: string): string {
+  const time = Date.parse(value);
+  if (!Number.isFinite(time)) return value;
+  return new Date(time).toISOString().replace("T", " ").slice(0, 16);
+}
+
+export function SiteHome({ locale, snapshot = null }: { locale: Locale; snapshot?: SnapshotSummary | null }) {
   const d = dictionary(locale);
   const about = aboutStrings[locale] ?? aboutStrings.en;
+  const snapshotNote = snapshot
+    ? d.snapshotText.note
+        .replace("{date}", timestamp(snapshot.capturedAt))
+        .replace("{observations}", String(snapshot.observations))
+        .replace("{layers}", String(snapshot.layers.length))
+    : "";
+  const snapshotLayers = snapshot?.layers.map((layer) => (
+    <li key={layer.id}>
+      {(d.globe.layerNames[layer.id as LayerId] ?? layer.id)}: {layer.count}
+      {layer.source ? ` · ${layer.source}` : ""}
+      {layer.fetchedAt ? ` · ${timestamp(layer.fetchedAt)}` : ""}
+    </li>
+  )) ?? null;
   return (
     <SiteShell locale={locale} path="/">
       <main className="osint-viewport" data-testid="osint-viewport">
@@ -63,6 +85,30 @@ export function SiteHome({ locale }: { locale: Locale }) {
           <p>{d.globe.feedNoteBody}</p>
           <p>{d.globe.attribution}</p>
         </div>
+        {snapshot && (
+          <section className="sr-only" data-testid="snapshot-summary" aria-label={d.snapshotText.title}>
+            <h2>{d.snapshotText.title}</h2>
+            <p>{snapshotNote}</p>
+            <ul>{snapshotLayers}</ul>
+            <p><a href={localePath(locale, "docs")}>{d.snapshotText.docs}</a></p>
+          </section>
+        )}
+        {snapshot && (
+          <noscript>
+            <div className="osint-nojs">
+              <h1>{d.heroTitle}</h1>
+              <p>{d.summary}</p>
+              <h2>{d.snapshotText.title}</h2>
+              <p>{snapshotNote}</p>
+              <ul>{snapshotLayers}</ul>
+              <p><a href={localePath(locale, "docs")}>{d.snapshotText.docs}</a></p>
+              <h2>{about.limitationsTitle}</h2>
+              <p>{about.limitationsBody}</p>
+              <p>{d.globe.feedNoteBody}</p>
+              <p>{d.globe.attribution}</p>
+            </div>
+          </noscript>
+        )}
         <OsintGlobe globe={d.globe} locale={locale} />
       </main>
     </SiteShell>

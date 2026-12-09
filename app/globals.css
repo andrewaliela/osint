@@ -528,3 +528,23 @@ html:has(.osint-doc-page), body:has(.osint-doc-page) {
 
 /* Bundled demonstration capture: real data, explicitly not live. */
 .hud-chip--snapshot { color: #e8c15a; }
+
+/* Server-rendered fallback for readers without JavaScript. The globe is a
+   client canvas; this panel states what the demonstration capture holds. */
+.osint-nojs {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow-y: auto;
+  padding: 2rem 1.5rem 3rem;
+  background: #020617;
+  color: #e2e8f0;
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+.osint-nojs h1 { font-size: 1.35rem; margin: 0 0 0.75rem; }
+.osint-nojs h2 { font-size: 1rem; margin: 1.5rem 0 0.5rem; color: #67e8f9; }
+.osint-nojs p { margin: 0.5rem 0; max-width: 70ch; }
+.osint-nojs ul { margin: 0.5rem 0; padding-left: 1.2rem; }
+.osint-nojs li { margin: 0.2rem 0; }
+.osint-nojs a { color: #67e8f9; text-decoration: underline; }

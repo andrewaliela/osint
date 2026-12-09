@@ -57,3 +57,31 @@ export async function readDemonstrationSnapshot(): Promise<DemonstrationSnapshot
     return cached;
   }
 }
+
+/** Minimal, serialisable form of the capture for server-rendered HTML. */
+export type SnapshotSummary = {
+  capturedAt: string;
+  observations: number;
+  layers: Array<{ id: string; source: string; fetchedAt: string; count: number }>;
+};
+
+/**
+ * Read the bundled capture for server rendering. The page prints this summary
+ * in its HTML so a reader without JavaScript still sees that a labelled
+ * demonstration capture exists, when it was taken and what it holds. It is the
+ * same file `/api/snapshot` serves to the globe.
+ */
+export async function readSnapshotSummary(): Promise<SnapshotSummary | null> {
+  const snapshot = await readDemonstrationSnapshot();
+  if (!snapshot) return null;
+  return {
+    capturedAt: snapshot.capturedAt,
+    observations: snapshot.observations,
+    layers: Object.entries(snapshot.layers).map(([id, layer]) => ({
+      id,
+      source: layer.source,
+      fetchedAt: layer.fetchedAt,
+      count: layer.features.features.length,
+    })),
+  };
+}
