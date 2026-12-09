@@ -1482,7 +1482,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         });
         for (const [id, row] of rows) applySnapshotLayer(id, row);
       } catch {
-        // No capture or no network: the honest layer catalogue and health panel
+        // No capture or no network: the layer catalogue and health panel
         // remain, and no observation is invented.
       }
     })();

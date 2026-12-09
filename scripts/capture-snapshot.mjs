@@ -190,7 +190,7 @@ async function main() {
       console.warn(`[snapshot] capture failed (${error.message}); keeping ${existing.capturedAt}`);
       return;
     }
-    // No snapshot at all: the page falls back to its honest catalogue and
+    // No snapshot at all: the page falls back to its catalogue and
     // health panel. Never fabricate observations, never fail the build.
     console.warn(`[snapshot] capture failed (${error.message}) and no snapshot exists; the page will show the catalogue only`);
   }

@@ -10,7 +10,7 @@ export type GlobeDictionary = {
   layerGroups: Record<LayerGroup, string>;
   layerNames: Record<LayerId, string>;
   subLayerNames: Record<string, string>;
-  /** Localized, honest description of each source; used when the feed omits its provider label. */
+  /** Localized description of each source; used when the feed omits its provider label. */
   sourceLabels: Record<LayerId, string>;
   status: Record<FeedState, string>;
   reasons: Record<ReasonKey, string>;
@@ -128,7 +128,7 @@ const en: Dictionary = {
   features: [
     { title: "Geospatial layers", body: "Aircraft, vessels, satellites, earthquakes, fires, weather and mapped infrastructure sit on one globe, each with its own source and cadence." },
     { title: "Source on every point", body: "Each layer names the provider behind it, so an observation can be traced back to where it came from." },
-    { title: "Honest feed states", body: "Live, degraded, stale and unavailable are shown as they are. Nothing is substituted to make a layer look complete." },
+    { title: "Feed states", body: "Live, degraded, stale and unavailable are shown as they are. Nothing is substituted to make a layer look complete." },
     { title: "Two views, one dataset", body: "Switch between a globe and a flat map, with satellite imagery and terrain where the provider allows it." },
     { title: "Place search", body: "Find a location by name and go straight to it. Results come from a public geocoder, with its attribution shown." },
     { title: "Open to look", body: "The public view needs no account. Every source and its state is shown as it is." },

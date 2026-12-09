@@ -47,7 +47,7 @@ const KM_TO_M = 1000;
  * Values and rationale come from the MIT reference: below the floor a marker
  * z-fights the globe; at true scale GEO leaves the frustum. The sqrt curve
  * spreads the crowded LEO shell. This is a display transform, not a
- * measurement, the honest altitude (when the source publishes one) is shown
+ * measurement, the published altitude (when the source publishes one) is shown
  * in the selection card / popup.
  */
 export const FLOOR_KM = 620;

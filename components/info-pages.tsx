@@ -125,7 +125,7 @@ export function DocsContent({ locale }: { locale: Locale }) {
           height shown for them is a labelled display scale rather than a measured altitude.
         </p>
         <p>
-          If WebGL cannot start, the map is replaced by an honest degraded panel and the layer list
+          If WebGL cannot start, the map is replaced by a degraded panel and the layer list
           stays available. A missing source never produces invented records.
         </p>
       </Section>

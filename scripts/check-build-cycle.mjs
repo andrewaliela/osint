@@ -35,7 +35,7 @@ check(
   /"icon-opacity"\s*:\s*layer\.id\s*===\s*"satellites"\s*\|\|\s*SUB_LAYERS\[layer\.id\]\.length\s*>\s*0\s*\?\s*0\s*:\s*0\.98/.test(globe),
 );
 
-// 3. Camera inventory: two honest classes, source-backed vs catalogue-only,
+// 3. Camera inventory: two classes, source-backed vs catalogue-only,
 //    with exactly one matching marker icon per legend row.
 const { LAYERS, SUB_LAYERS } = await import("../lib/osint-data.ts");
 const cctvSubs = SUB_LAYERS.cctv;

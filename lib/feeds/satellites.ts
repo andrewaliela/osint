@@ -94,7 +94,7 @@ async function tleFeatures(): Promise<{ features: FeedFeature[]; total: number; 
     sets = parseTles(text);
     if (sets.length === 0) throw new Error("CelesTrak returned no parseable TLE sets");
   } catch {
-    // Fallback: SatNOGS TLE catalogue (keyless). Source label changes honestly.
+    // Fallback: SatNOGS TLE catalogue (keyless). Source label changes with the source.
     const rows = await fetchJson<Array<{ tle0?: string; tle1?: string; tle2?: string }>>(SATNOGS_URL, {
       timeoutMs: 30_000,
       maxBytes: 4 * 1024 * 1024,

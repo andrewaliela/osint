@@ -52,7 +52,7 @@ export async function readDemonstrationSnapshot(): Promise<DemonstrationSnapshot
     return cached;
   } catch {
     // A build without a capture is valid: the page then shows its catalogue
-    // and an honest health panel instead of observations.
+    // and a health panel instead of observations.
     cached = null;
     return cached;
   }

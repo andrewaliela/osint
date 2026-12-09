@@ -257,7 +257,7 @@ body {
 
 /* ---------------------------------------------------------------------------
    Camera viewer. The globe stays rendered underneath; only a translucent
-   backdrop covers it. Failed or missing media is replaced by an honest error,
+   backdrop covers it. Failed or missing media is replaced by an error state,
    never by a placeholder presented as a working stream.
 --------------------------------------------------------------------------- */
 .osint-camera-backdrop { background: rgba(2, 4, 10, 0.74); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }

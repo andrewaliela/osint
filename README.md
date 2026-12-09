@@ -1,6 +1,6 @@
 # OSINT
 
-An independent Open Source Intelligence platform by Andrew Aliela: public observations from open sources on a globe, with the source, state and freshness of every layer shown honestly.
+An independent Open Source Intelligence platform by Andrew Aliela: public observations from open sources on a globe, with the source, state and freshness of every layer stated per layer.
 
 This is a Next.js 16.4.6 website with seven locales (`en`, `sw`, `fr`, `es`, `de`, `ja`, `pt`), SEO metadata (canonical, hreflang, JSON-LD, sitemap, robots), request-time handlers at `/api/feeds/*`, `/api/geocode`, `/api/cctv/frame` and `/api/snapshot`, and no database. Pages are prerendered; only the feed, geocode, camera and snapshot handlers are request-time. The root path detects the browser language on first visit; a compact language select in the header lets visitors switch manually, and that choice is remembered.
 
@@ -12,7 +12,7 @@ About, methodology, limitations, data handling, use cases and contact live in th
 
 It renders live data across 25 toggleable layers sourced through server-side `/api/feeds/*` routes: adsb.lol and OpenSky-linked aviation, AISStream vessels, CelesTrak satellites, USGS earthquakes, NASA FIRMS fires, GDELT news and conflict events, CISA KEV cyber advisories, keyless CCTV catalogues (TfL/Austin/Caltrans), NASA EONET and NOAA space weather, Radio Browser stations, OpenStreetMap reference data and more. Keyed sources (AISStream vessels, TomTom traffic, Cloudflare Radar) report `key_missing` until keys are supplied. Provider keys never reach the browser.
 
-Feed states are honest: `live` (fresh upstream response), `degraded` (a lower-fidelity fallback or last-good data was used), `stale` (refresh failed; last good observation served with its original timestamp), `unavailable` (no data and no cached value) and `key_missing` (keyed source has no key). A client-only `loading` state means no answer yet, and `snapshot` marks the bundled demonstration capture. No substitute records are fabricated, and nothing is presented as live collection unless a live source supplied it.
+Feed states are: `live` (fresh upstream response), `degraded` (a lower-fidelity fallback or last-good data was used), `stale` (refresh failed; last good observation served with its original timestamp), `unavailable` (no data and no cached value) and `key_missing` (keyed source has no key). A client-only `loading` state means no answer yet, and `snapshot` marks the bundled demonstration capture. No substitute records are fabricated, and nothing is presented as live collection unless a live source supplied it.
 
 ## Demonstration snapshot and health
 
@@ -85,7 +85,7 @@ npm run lint
 npm run build
 ```
 
-The build prerenders all seven locale pages and emits the request-time `/api/feeds/*`, `/api/geocode`, `/api/cctv/frame`, `/api/snapshot` and `/health` handlers. Browser verification uses `next start` and headless Chrome at 1440x900, 1280x720 and 390x844, checking page and console errors, fullscreen geometry, language control visibility, the About drawer, the health strip, honest feed-state chips and the snapshot label.
+The build prerenders all seven locale pages and emits the request-time `/api/feeds/*`, `/api/geocode`, `/api/cctv/frame`, `/api/snapshot` and `/health` handlers. Browser verification uses `next start` and headless Chrome at 1440x900, 1280x720 and 390x844, checking page and console errors, fullscreen geometry, language control visibility, the About drawer, the health strip, feed-state chips and the snapshot label.
 
 ## Deployment
 
