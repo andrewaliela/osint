@@ -10,7 +10,7 @@ export type GlobeDictionary = {
   layerGroups: Record<LayerGroup, string>;
   layerNames: Record<LayerId, string>;
   subLayerNames: Record<string, string>;
-  /** Localized, honest description of each source; used when the feed omits its provider label. */
+  /** Localized description of each source; used when the feed omits its provider label. */
   sourceLabels: Record<LayerId, string>;
   status: Record<FeedState, string>;
   reasons: Record<ReasonKey, string>;

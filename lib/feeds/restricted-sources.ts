@@ -293,7 +293,7 @@ export async function malwareFeed(): Promise<FeedPayload> {
           });
         }
       } catch {
-        // No indicator source was reachable; reported honestly below.
+        // No indicator source was reachable; reported below.
       }
     }
 

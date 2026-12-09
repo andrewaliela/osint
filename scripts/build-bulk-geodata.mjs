@@ -1,6 +1,6 @@
 // Bounded, resumable bulk OSM ingestion. Run locally with `npm run build:bulk`.
 // Writes data/local/osm-bulk.json only from real Overpass responses. Checkpoints
-// after every region so a timeout still leaves an honest partial artifact.
+// after every region so a timeout still leaves a partial artifact.
 // Never invents features; failures are recorded in the report.
 import { writeFile, rename, readFile } from "node:fs/promises";
 import path from "node:path";

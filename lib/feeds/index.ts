@@ -86,7 +86,7 @@ export function isFeedId(id: string): id is FeedId {
   return (FEED_IDS as readonly string[]).includes(id);
 }
 
-/** Never throws: every request yields a well-formed, honest HTTP-200 payload. */
+/** Never throws: every request yields a well-formed HTTP-200 payload. */
 export async function getFeed(rawId: string): Promise<FeedPayload> {
   const id = FEED_ALIASES[rawId] ?? rawId;
   if (!isFeedId(id)) {

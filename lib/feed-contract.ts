@@ -3,7 +3,7 @@ import type { Feature, FeatureCollection, LineString, Point } from "geojson";
 /**
  * Wire contract for GET /api/feeds/{id}.
  *
- * Every response is HTTP 200 with an honest `state`. `features` is always a
+ * Every response is HTTP 200 with an explicit `state`. `features` is always a
  * GeoJSON FeatureCollection of Point/LineString features; an empty collection
  * means "no observations available", never "no observations in the world".
  * A `stale` response reuses the last good fetch and reports its original
@@ -106,7 +106,7 @@ export function payloadFrom(
   return payload;
 }
 
-/** Merge two honest feed payloads without losing either source's state. */
+/** Merge two feed payloads without losing either source's state. */
 export function mergePayloads(id: string, parts: FeedPayload[]): FeedPayload {
   const features = parts.flatMap((part) => part.features.features);
   const states = parts.map((part) => part.state);

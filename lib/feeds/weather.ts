@@ -25,7 +25,7 @@ export async function weatherFeed(): Promise<FeedPayload> {
     for (const event of data.events ?? []) {
       const geometry = Array.isArray(event.geometry) ? event.geometry : [];
       // Use the most recent Point geometry. Areas/lines are skipped because
-      // they cannot be represented honestly as a single observation point.
+      // they cannot be represented as a single observation point.
       const point = [...geometry].reverse().find((g) => g?.type === "Point" && Array.isArray(g.coordinates));
       const coords = point?.coordinates;
       if (!point || !Array.isArray(coords) || !validLngLat(coords[0], coords[1])) continue;

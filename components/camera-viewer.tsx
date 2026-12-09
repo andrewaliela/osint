@@ -3,7 +3,7 @@
 /**
  * Camera detail panel for a clicked CCTV catalogue point.
  *
- * Honesty rule: a camera is a *catalogue location* until the feed publishes a
+ * Rule: a camera is a *catalogue location* until the feed publishes a
  * real media URL. With no URL (or a failed URL) the panel says so plainly and
  * never renders a placeholder as if it were a working stream. Media is always
  * requested through the project's same-origin frame proxy; the raw source URL
