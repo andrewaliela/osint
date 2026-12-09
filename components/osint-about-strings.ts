@@ -28,6 +28,7 @@ export type AboutStrings = {
   methodBody: string;
   healthTitle: string;
   healthIntro: string;
+  healthLegend: string;
   healthIntegration: string;
   healthObservations: string;
   healthLast: string;
@@ -43,12 +44,17 @@ export type AboutStrings = {
   healthNone: string;
   limitationsTitle: string;
   limitationsBody: string;
+  licenceTitle: string;
+  licenceBody: string;
   dataTitle: string;
   dataItems: string[];
   cadenceTitle: string;
   cadenceBody: string;
   authorisationTitle: string;
   authorisationBody: string;
+  misuseTitle: string;
+  misuseBody: string;
+  healthUnavailableLink: string;
   sourceNote: string;
   docsLink: string;
   privacyLink: string;
@@ -76,6 +82,7 @@ const en: AboutStrings = {
   methodBody: "Each marker comes from the provider named on its layer. Missing positions are not interpolated and an empty layer is never filled with substitute records. The table below lists every layer with its provider, current state, observations and last successful collection.",
   healthTitle: "Health",
   healthIntro: "Integration health says whether the provider answered. Observation availability says whether it returned data. One unreachable provider is not a platform outage.",
+  healthLegend: "Every listed layer is implemented. Integration state is reachable, failing, not configured, excluded (licensing) or pending. Observation availability is separate: data or empty.",
   healthIntegration: "Integration",
   healthObservations: "Observations",
   healthLast: "Last collection",
@@ -91,12 +98,14 @@ const en: AboutStrings = {
   healthNone: "None yet",
   limitationsTitle: "Limitations",
   limitationsBody: "Aircraft providers can refuse requests from a data-centre address. AIS can hold a connection and still report no vessels. Indicators without coordinates are listed without a marker. Satellite positions are propagated from published elements, and the display altitude is a labelled visual scale. Submarine cable routes are not published. Camera points are catalogue locations, not fields of view. If WebGL is unavailable the map is replaced by a status panel and the layer list stays visible.",
+  licenceTitle: "Licensing and basemap terms",
+  licenceBody: "Satellite imagery is Esri World Imagery under the Esri Master License Agreement. It is not open data. It is used here only as a live basemap layer with attribution, and tiles are not exported, cached as a dataset or redistributed. Submarine cable routes and landing points are not included: TeleGeography supplies that data under a paid licence and its interactive map is not embeddable. Those layers are reported as unavailable with a licence reason.",
   dataTitle: "Data handling",
   dataItems: [
     "Feeds are requested by this site's server and passed to your browser. Provider credentials stay on the server and never reach the page.",
     "No account, advertising identifier or tracking cookie is created. Your language choice is stored in your browser only.",
     "Observations are not stored in a database. Feed responses are held in memory for a short per-layer cache and are lost when the process restarts.",
-    "The web server and application may keep standard request logs (address, user agent, path and status) under the host's log rotation for operation and abuse handling. They are not used to profile visitors.",
+    "No request log is kept. Page, map, feed, search and camera requests are not recorded. The application writes only start-up and error messages to its runtime output, and the server's system logs rotate weekly and keep four generations, so at most 28 days.",
     "Only public observations are shown. Camera frames, where a source publishes them, are relayed through this site and are not recorded.",
     "Optional analytics stay off unless the build supplies an analytics identifier. While they are off, no analytics request is made.",
   ],
@@ -104,7 +113,10 @@ const en: AboutStrings = {
   cadenceBody: "Each layer refreshes at its own cadence, from about one minute for transport and seismic data to once a day for static reference layers. The clock in the status bar is UTC.",
   authorisationTitle: "Stay within your authority",
   authorisationBody: "This view shows public observations, not permission. Collect and investigate only where you are lawfully authorised to do so.",
-  sourceNote: "Observations © their respective providers · Map © OpenFreeMap / OpenMapTiles, data © OpenStreetMap contributors · MapLibre GL JS (BSD-3)",
+  misuseTitle: "Report misuse or concerns",
+  misuseBody: "Concerns about use of this page? Email",
+  healthUnavailableLink: "{n} unavailable integrations · open health view",
+  sourceNote: "Observations © their respective providers · Imagery © Esri, Vantor, Earthstar Geographics and the GIS User Community · Map © OpenFreeMap / OpenMapTiles, data © OpenStreetMap contributors · MapLibre GL JS (BSD-3)",
   docsLink: "How the view works",
   privacyLink: "Privacy",
 };
@@ -133,6 +145,7 @@ export const aboutStrings: Record<Locale, AboutStrings> = {
     methodBody: "Kila alama inatoka kwa mtoa taarifa aliyetajwa kwenye safu yake. Nafasi zisizopo hazikadiriwi na safu tupu haijazwi na taarifa mbadala. Jedwali hapa chini linaonyesha kila safu, mtoa taarifa, hali ya sasa, taarifa na muda wa mwisho wa ukusanyaji.",
     healthTitle: "Afya",
     healthIntro: "Afya ya muunganisho inasema kama mtoa taarifa alijibu. Upatikanaji wa taarifa unasema kama alirudisha data. Mtoa taarifa mmoja asiyefikika si kukatika kwa jukwaa lote.",
+    healthLegend: "Kila safu iliyoorodheshwa imetekelezwa. Hali ya muunganisho ni inafikika, inashindikana, haijasanidiwa, imetengwa (leseni) au inasubiri. Upatikanaji wa taarifa ni tofauti: data au tupu.",
     healthIntegration: "Muunganisho",
     healthObservations: "Taarifa",
     healthLast: "Ukusanyaji wa mwisho",
@@ -148,12 +161,14 @@ export const aboutStrings: Record<Locale, AboutStrings> = {
     healthNone: "Bado hakuna",
     limitationsTitle: "Mipaka",
     limitationsBody: "Watoa taarifa wa ndege wanaweza kukataa maombi kutoka anwani ya kituo cha data. AIS inaweza kushikilia muunganisho na bado isiripoti meli. Viashiria visivyo na viwianishi vinaorodheshwa bila alama. Nafasi za satelaiti zinatokana na vipengele vilivyochapishwa, na urefu unaoonyeshwa ni kipimo cha kuonyesha kilichoelezwa. Njia za kebo za chini ya bahari hazijachapishwa. Pointi za kamera ni maeneo ya katalogi, si sehemu za mtazamo. WebGL isipopatikana, ramani inabadilishwa na paneli ya hali na orodha ya safu inabaki.",
+    licenceTitle: "Leseni na masharti ya ramani",
+    licenceBody: "Picha za satelaiti ni Esri World Imagery chini ya Makubaliano Makuu ya Leseni ya Esri. Si data huria. Inatumika hapa kama safu ya ramani hai yenye utambulisho pekee, na vigae havigeuzwi nje, havihifadhiwi kama hifadhidata wala kusambazwa upya. Njia za kebo za baharini na vituo vya kufikia hazijumuishwi: TeleGeography hutoa data hiyo kwa leseni ya malipo na ramani yake haiwezi kupachikwa. Safu hizo zinaripotiwa kama hazipatikani kwa sababu ya leseni.",
     dataTitle: "Utunzaji wa data",
     dataItems: [
       "Vyanzo vinaombwa na seva ya tovuti hii na kupelekwa kwenye kivinjari chako. Vitambulisho vya watoa taarifa vinabaki kwenye seva na havifikii ukurasa.",
       "Hakuna akaunti, kitambulisho cha matangazo au kiki ya ufuatiliaji inayoundwa. Chaguo lako la lugha linahifadhiwa kwenye kivinjari chako pekee.",
       "Taarifa hazihifadhiwi kwenye hifadhidata. Majibu ya vyanzo yanashikiliwa kwenye kumbukumbu kwa muda mfupi kwa kila safu na hupotea mchakato unapoanza upya.",
-      "Seva ya wavuti na programu zinaweza kuweka kumbukumbu za kawaida za maombi (anwani, kivinjari, njia na hali) chini ya mzunguko wa kumbukumbu wa mwenyeji kwa uendeshaji na usalama. Hazitumiki kuchora wasifu wa wageni.",
+      "Hakuna kumbukumbu ya maombi inayowekwa. Maombi ya ukurasa, ramani, vyanzo, utafutaji na kamera hayarekodiwi. Programu huandika tu ujumbe wa kuanza na makosa kwenye matokeo yake ya utekelezaji, na kumbukumbu za mfumo za seva huzungushwa kila wiki na kuhifadhi vizazi vinne, yaani siku 28 kwa kiwango cha juu.",
       "Taarifa za umma pekee zinaonyeshwa. Picha za kamera, pale chanzo kinapochapisha, zinapitishwa kupitia tovuti hii na hazirekodiwi.",
       "Uchanganuzi wa hiari unabaki zima isipokuwa toleo linapeana kitambulisho cha uchanganuzi. Ukiwa zima, hakuna ombi la uchanganuzi linalotumwa.",
     ],
@@ -161,7 +176,10 @@ export const aboutStrings: Record<Locale, AboutStrings> = {
     cadenceBody: "Kila safu inasasishwa kwa mzunguko wake, kuanzia takriban dakika moja kwa data ya usafiri na mitetemeko hadi mara moja kwa siku kwa safu za marejeleo tuli. Saa kwenye upau wa hali ni UTC.",
     authorisationTitle: "Baki ndani ya mamlaka yako",
     authorisationBody: "Mtazamo huu unaonyesha taarifa za umma, si ruhusa. Kusanya na kuchunguza tu pale unapoidhinishwa kisheria kufanya hivyo.",
-    sourceNote: "Taarifa © watoa taarifa husika · Ramani © OpenFreeMap / OpenMapTiles, data © wachangiaji wa OpenStreetMap · MapLibre GL JS (BSD-3)",
+    misuseTitle: "Ripoti matumizi mabaya au wasiwasi",
+    misuseBody: "Una wasiwasi kuhusu matumizi ya ukurasa huu? Tuma barua pepe kwa",
+    healthUnavailableLink: "{n} miunganisho haipatikani · fungua mwonekano wa afya",
+    sourceNote: "Taarifa © watoa taarifa husika · Picha © Esri, Vantor, Earthstar Geographics na Jumuiya ya Watumiaji wa GIS · Ramani © OpenFreeMap / OpenMapTiles, data © wachangiaji wa OpenStreetMap · MapLibre GL JS (BSD-3)",
     docsLink: "Jinsi mtazamo unavyofanya kazi",
     privacyLink: "Faragha",
   },
@@ -187,6 +205,7 @@ export const aboutStrings: Record<Locale, AboutStrings> = {
     methodBody: "Chaque marqueur vient du fournisseur nommé sur sa couche. Les positions manquantes ne sont pas interpolées et une couche vide n'est jamais remplie de données de substitution. Le tableau ci-dessous liste chaque couche avec son fournisseur, son état, ses observations et sa dernière collecte réussie.",
     healthTitle: "Santé",
     healthIntro: "La santé de l'intégration indique si le fournisseur a répondu. La disponibilité des observations indique s'il a renvoyé des données. Un fournisseur injoignable n'est pas une panne de la plateforme.",
+    healthLegend: "Chaque couche listée est implémentée. L'état d'intégration est joignable, en échec, non configuré, exclu (licence) ou en attente. La disponibilité des observations est distincte : données ou vide.",
     healthIntegration: "Intégration",
     healthObservations: "Observations",
     healthLast: "Dernière collecte",
@@ -202,12 +221,14 @@ export const aboutStrings: Record<Locale, AboutStrings> = {
     healthNone: "Aucune pour l'instant",
     limitationsTitle: "Limites",
     limitationsBody: "Les fournisseurs d'aéronefs peuvent refuser les requêtes d'une adresse de centre de données. L'AIS peut maintenir une connexion sans signaler de navire. Les indicateurs sans coordonnées sont listés sans marqueur. Les positions des satellites sont propagées depuis des éléments publiés, et l'altitude affichée est une échelle visuelle indiquée. Les tracés des câbles sous-marins ne sont pas publiés. Les points de caméra sont des emplacements de catalogue, pas des champs de vision. Si WebGL est indisponible, la carte est remplacée par un panneau d'état et la liste des couches reste visible.",
+    licenceTitle: "Licences et conditions du fond de carte",
+    licenceBody: "L'imagerie satellite est Esri World Imagery, sous le contrat de licence principal Esri. Ce ne sont pas des données ouvertes. Elle sert ici uniquement de fond de carte en direct avec attribution, et les tuiles ne sont ni exportées, ni mises en cache comme jeu de données, ni redistribuées. Les routes de câbles sous-marins et les points d'atterrissage ne sont pas inclus : TeleGeography fournit ces données sous licence payante et sa carte interactive n'est pas intégrable. Ces couches sont signalées comme indisponibles pour raison de licence.",
     dataTitle: "Traitement des données",
     dataItems: [
       "Les flux sont demandés par le serveur de ce site puis transmis à votre navigateur. Les identifiants des fournisseurs restent sur le serveur et n'atteignent jamais la page.",
       "Aucun compte, identifiant publicitaire ou cookie de suivi n'est créé. Votre choix de langue est stocké uniquement dans votre navigateur.",
       "Les observations ne sont pas stockées dans une base de données. Les réponses des flux sont gardées en mémoire dans un cache court par couche et disparaissent au redémarrage du processus.",
-      "Le serveur web et l'application peuvent conserver des journaux de requêtes standard (adresse, agent utilisateur, chemin et statut) selon la rotation des journaux de l'hôte, pour l'exploitation et la lutte contre les abus. Ils ne servent pas à profiler les visiteurs.",
+      "Aucun journal de requêtes n'est conservé. Les requêtes de page, de carte, de flux, de recherche et de caméra ne sont pas enregistrées. L'application n'écrit que des messages de démarrage et d'erreur dans sa sortie d'exécution, et les journaux système du serveur tournent chaque semaine en conservant quatre générations, soit 28 jours au maximum.",
       "Seules des observations publiques sont affichées. Les images de caméra, lorsqu'une source les publie, sont relayées par ce site et ne sont pas enregistrées.",
       "Les analyses facultatives restent désactivées sauf si la version fournit un identifiant d'analyse. Lorsqu'elles sont désactivées, aucune requête d'analyse n'est envoyée.",
     ],
@@ -215,7 +236,10 @@ export const aboutStrings: Record<Locale, AboutStrings> = {
     cadenceBody: "Chaque couche s'actualise à son propre rythme, d'environ une minute pour les transports et les séismes à une fois par jour pour les couches de référence statiques. L'horloge de la barre d'état est en UTC.",
     authorisationTitle: "Restez dans votre autorité",
     authorisationBody: "Cette vue montre des observations publiques, pas une autorisation. Ne collectez et n'enquêtez que là où vous y êtes légalement autorisé.",
-    sourceNote: "Observations © leurs fournisseurs respectifs · Carte © OpenFreeMap / OpenMapTiles, données © contributeurs OpenStreetMap · MapLibre GL JS (BSD-3)",
+    misuseTitle: "Signaler un usage abusif",
+    misuseBody: "Des inquiétudes sur l'utilisation de cette page ? Écrivez à",
+    healthUnavailableLink: "{n} intégrations indisponibles · ouvrir l'état de santé",
+    sourceNote: "Observations © leurs fournisseurs respectifs · Imagerie © Esri, Vantor, Earthstar Geographics et la communauté des utilisateurs SIG · Carte © OpenFreeMap / OpenMapTiles, données © contributeurs OpenStreetMap · MapLibre GL JS (BSD-3)",
     docsLink: "Comment fonctionne la vue",
     privacyLink: "Confidentialité",
   },
@@ -241,6 +265,7 @@ export const aboutStrings: Record<Locale, AboutStrings> = {
     methodBody: "Cada marcador proviene del proveedor nombrado en su capa. Las posiciones faltantes no se interpolan y una capa vacía nunca se rellena con registros sustitutos. La tabla siguiente enumera cada capa con su proveedor, estado actual, observaciones y última recolección correcta.",
     healthTitle: "Salud",
     healthIntro: "La salud de la integración indica si el proveedor respondió. La disponibilidad de observaciones indica si devolvió datos. Un proveedor inalcanzable no es una caída de la plataforma.",
+    healthLegend: "Cada capa listada está implementada. El estado de integración es accesible, con fallos, sin configurar, excluido (licencia) o pendiente. La disponibilidad de observaciones es distinta: datos o vacío.",
     healthIntegration: "Integración",
     healthObservations: "Observaciones",
     healthLast: "Última recolección",
@@ -256,12 +281,14 @@ export const aboutStrings: Record<Locale, AboutStrings> = {
     healthNone: "Aún ninguna",
     limitationsTitle: "Limitaciones",
     limitationsBody: "Los proveedores de aeronaves pueden rechazar solicitudes desde una dirección de centro de datos. El AIS puede mantener una conexión y no informar de ningún buque. Los indicadores sin coordenadas se listan sin marcador. Las posiciones de los satélites se propagan desde elementos publicados, y la altitud mostrada es una escala visual etiquetada. Las rutas de los cables submarinos no se publican. Los puntos de cámara son ubicaciones de catálogo, no campos de visión. Si WebGL no está disponible, el mapa se sustituye por un panel de estado y la lista de capas sigue visible.",
+    licenceTitle: "Licencias y condiciones del mapa base",
+    licenceBody: "Las imágenes de satélite son Esri World Imagery bajo el Acuerdo de licencia maestro de Esri. No son datos abiertos. Aquí se usan solo como capa de mapa base en vivo con atribución, y las teselas no se exportan, ni se almacenan como conjunto de datos, ni se redistribuyen. Las rutas de cables submarinos y los puntos de aterrizaje no se incluyen: TeleGeography suministra esos datos con una licencia de pago y su mapa interactivo no se puede insertar. Esas capas se informan como no disponibles por motivo de licencia.",
     dataTitle: "Tratamiento de datos",
     dataItems: [
       "El servidor de este sitio solicita los flujos y los entrega a su navegador. Las credenciales de los proveedores permanecen en el servidor y nunca llegan a la página.",
       "No se crea ninguna cuenta, identificador publicitario ni cookie de seguimiento. Su elección de idioma se guarda solo en su navegador.",
       "Las observaciones no se guardan en una base de datos. Las respuestas se mantienen en memoria en una caché breve por capa y se pierden al reiniciar el proceso.",
-      "El servidor web y la aplicación pueden conservar registros de solicitudes estándar (dirección, agente de usuario, ruta y estado) bajo la rotación de registros del host, para operación y control de abuso. No se usan para perfilar visitantes.",
+      "No se conserva ningún registro de solicitudes. Las solicitudes de página, mapa, flujos, búsqueda y cámara no se registran. La aplicación solo escribe mensajes de inicio y error en su salida de ejecución, y los registros del sistema del servidor rotan semanalmente y conservan cuatro generaciones, es decir, 28 días como máximo.",
       "Solo se muestran observaciones públicas. Las imágenes de cámara, cuando una fuente las publica, se retransmiten a través de este sitio y no se graban.",
       "Las analíticas opcionales permanecen desactivadas salvo que la compilación aporte un identificador de analítica. Mientras estén desactivadas, no se hace ninguna solicitud de analítica.",
     ],
@@ -269,7 +296,10 @@ export const aboutStrings: Record<Locale, AboutStrings> = {
     cadenceBody: "Cada capa se actualiza a su propio ritmo, desde aproximadamente un minuto para transporte y sismos hasta una vez al día para capas de referencia estáticas. El reloj de la barra de estado está en UTC.",
     authorisationTitle: "Permanezca dentro de su autoridad",
     authorisationBody: "Esta vista muestra observaciones públicas, no permiso. Recolecte e investigue solo donde esté legalmente autorizado.",
-    sourceNote: "Observaciones © sus respectivos proveedores · Mapa © OpenFreeMap / OpenMapTiles, datos © colaboradores de OpenStreetMap · MapLibre GL JS (BSD-3)",
+    misuseTitle: "Informar de un uso indebido",
+    misuseBody: "¿Le preocupa el uso de esta página? Escriba a",
+    healthUnavailableLink: "{n} integraciones no disponibles · abrir la vista de salud",
+    sourceNote: "Observaciones © sus respectivos proveedores · Imágenes © Esri, Vantor, Earthstar Geographics y la comunidad de usuarios de SIG · Mapa © OpenFreeMap / OpenMapTiles, datos © colaboradores de OpenStreetMap · MapLibre GL JS (BSD-3)",
     docsLink: "Cómo funciona la vista",
     privacyLink: "Privacidad",
   },
@@ -295,6 +325,7 @@ export const aboutStrings: Record<Locale, AboutStrings> = {
     methodBody: "Jeder Marker stammt vom Anbieter, der auf seiner Ebene genannt wird. Fehlende Positionen werden nicht interpoliert und eine leere Ebene wird nie mit Ersatzdaten gefüllt. Die Tabelle unten nennt jede Ebene mit Anbieter, aktuellem Status, Beobachtungen und letzter erfolgreicher Erfassung.",
     healthTitle: "Zustand",
     healthIntro: "Die Integrationsgesundheit sagt, ob der Anbieter geantwortet hat. Die Beobachtungsverfügbarkeit sagt, ob er Daten geliefert hat. Ein nicht erreichbarer Anbieter ist kein Ausfall der Plattform.",
+    healthLegend: "Jede gelistete Ebene ist implementiert. Der Integrationszustand ist erreichbar, fehlschlagend, nicht konfiguriert, ausgeschlossen (Lizenz) oder ausstehend. Die Beobachtungsverfügbarkeit ist getrennt: Daten oder leer.",
     healthIntegration: "Integration",
     healthObservations: "Beobachtungen",
     healthLast: "Letzte Erfassung",
@@ -310,12 +341,14 @@ export const aboutStrings: Record<Locale, AboutStrings> = {
     healthNone: "Noch keine",
     limitationsTitle: "Grenzen",
     limitationsBody: "Flugzeuganbieter können Anfragen von einer Rechenzentrumsadresse ablehnen. AIS kann eine Verbindung halten und dennoch keine Schiffe melden. Indikatoren ohne Koordinaten werden ohne Marker gelistet. Satellitenpositionen werden aus veröffentlichten Elementen propagiert, und die angezeigte Höhe ist ein gekennzeichneter visueller Maßstab. Seekabelverläufe werden nicht veröffentlicht. Kamerapunkte sind Katalogstandorte, keine Blickfelder. Ist WebGL nicht verfügbar, ersetzt ein Statusfeld die Karte und die Ebenenliste bleibt sichtbar.",
+    licenceTitle: "Lizenzen und Bedingungen der Basiskarte",
+    licenceBody: "Satellitenbilder sind Esri World Imagery unter dem Esri Master License Agreement. Sie sind keine offenen Daten. Sie dienen hier nur als live geladene Basiskarte mit Attribution; Kacheln werden nicht exportiert, nicht als Datensatz zwischengespeichert und nicht weitergegeben. Seekabelrouten und Landepunkte sind nicht enthalten: TeleGeography liefert diese Daten nur mit kostenpflichtiger Lizenz, und die interaktive Karte ist nicht einbettbar. Diese Ebenen werden mit Lizenzgrund als nicht verfügbar gemeldet.",
     dataTitle: "Umgang mit Daten",
     dataItems: [
       "Feeds werden vom Server dieser Seite angefordert und an Ihren Browser weitergegeben. Anbieter-Zugangsdaten bleiben auf dem Server und erreichen die Seite nie.",
       "Es entstehen kein Konto, keine Werbekennung und kein Tracking-Cookie. Ihre Sprachwahl wird nur in Ihrem Browser gespeichert.",
       "Beobachtungen werden nicht in einer Datenbank gespeichert. Feed-Antworten liegen kurzzeitig in einem Speicher-Cache je Ebene und gehen beim Neustart des Prozesses verloren.",
-      "Webserver und Anwendung können standardmäßige Anfrageprotokolle (Adresse, User-Agent, Pfad und Status) im Rahmen der Protokollrotation des Hosts für Betrieb und Missbrauchsabwehr führen. Sie werden nicht zur Profilbildung von Besuchern verwendet.",
+      "Es wird kein Anfrageprotokoll geführt. Seiten-, Karten-, Feed-, Such- und Kamerazugriffe werden nicht aufgezeichnet. Die Anwendung schreibt nur Start- und Fehlermeldungen in ihre Laufzeitausgabe, und die Systemprotokolle des Servers rotieren wöchentlich mit vier Generationen, also höchstens 28 Tage.",
       "Es werden nur öffentliche Beobachtungen gezeigt. Kamerabilder, sofern eine Quelle sie veröffentlicht, werden über diese Seite weitergeleitet und nicht aufgezeichnet.",
       "Optionale Analysen bleiben aus, sofern der Build keine Analyse-Kennung liefert. Solange sie aus sind, wird keine Analyse-Anfrage gestellt.",
     ],
@@ -323,7 +356,10 @@ export const aboutStrings: Record<Locale, AboutStrings> = {
     cadenceBody: "Jede Ebene aktualisiert in ihrem eigenen Rhythmus, von etwa einer Minute für Verkehr und Seismik bis zu einmal täglich für statische Referenzebenen. Die Uhr in der Statusleiste zeigt UTC.",
     authorisationTitle: "Bleiben Sie in Ihrer Befugnis",
     authorisationBody: "Diese Ansicht zeigt öffentliche Beobachtungen, keine Erlaubnis. Erfassen und untersuchen Sie nur, wo Sie rechtlich dazu befugt sind.",
-    sourceNote: "Beobachtungen © ihrer jeweiligen Anbieter · Karte © OpenFreeMap / OpenMapTiles, Daten © OpenStreetMap-Mitwirkende · MapLibre GL JS (BSD-3)",
+    misuseTitle: "Missbrauch oder Bedenken melden",
+    misuseBody: "Bedenken zur Nutzung dieser Seite? Schreiben Sie an",
+    healthUnavailableLink: "{n} nicht verfügbare Integrationen · Gesundheitsansicht öffnen",
+    sourceNote: "Beobachtungen © ihrer jeweiligen Anbieter · Bilder © Esri, Vantor, Earthstar Geographics und die GIS-Nutzergemeinschaft · Karte © OpenFreeMap / OpenMapTiles, Daten © OpenStreetMap-Mitwirkende · MapLibre GL JS (BSD-3)",
     docsLink: "So funktioniert die Ansicht",
     privacyLink: "Datenschutz",
   },
@@ -349,6 +385,7 @@ export const aboutStrings: Record<Locale, AboutStrings> = {
     methodBody: "各マーカーはそのレイヤーに記載された提供元から来ています。位置が欠けている場合は補間せず、空のレイヤーを代替データで埋めることはありません。下の表は各レイヤーの提供元、現在の状態、観測数、最後に成功した収集時刻を示します。",
     healthTitle: "健全性",
     healthIntro: "統合の健全性は提供元が応答したかを示します。観測の可用性はデータが返されたかを示します。一つの提供元に到達できないことは基盤全体の停止ではありません。",
+    healthLegend: "一覧の各レイヤーは実装済みです。統合状態は、到達可能、失敗、未設定、対象外（ライセンス）、待機中です。観測の可用性は別で、データありか空です。",
     healthIntegration: "統合",
     healthObservations: "観測",
     healthLast: "最終収集",
@@ -364,12 +401,14 @@ export const aboutStrings: Record<Locale, AboutStrings> = {
     healthNone: "まだなし",
     limitationsTitle: "制限",
     limitationsBody: "航空機の提供元はデータセンターのアドレスからの要求を拒否することがあります。AIS は接続を保持していても船舶を報告しない場合があります。座標のない指標はマーカーなしで一覧表示されます。衛星位置は公開された要素から伝播され、表示される高度は明示された視覚的尺度です。海底ケーブルの経路は公開されていません。カメラの点はカタログ上の位置であり、視野ではありません。WebGL が利用できない場合、地図は状態パネルに置き換わり、レイヤー一覧は表示されたままです。",
+    licenceTitle: "ライセンスと背景地図の条件",
+    licenceBody: "衛星画像は Esri World Imagery で、Esri マスターライセンス契約に基づきます。オープンデータではありません。ここでは出典表示付きのライブ背景レイヤーとしてのみ使用し、タイルの書き出し、データセットとしてのキャッシュ、再配布は行いません。海底ケーブルの経路と陸揚げ点は含まれません。TeleGeography はこれらのデータを有償ライセンスで提供しており、同社のインタラクティブ地図は埋め込みできません。これらのレイヤーはライセンス上の理由により利用不可として報告されます。",
     dataTitle: "データの取り扱い",
     dataItems: [
       "フィードはこのサイトのサーバーが要求し、ブラウザに渡します。提供元の認証情報はサーバーに留まり、ページには届きません。",
       "アカウント、広告識別子、追跡 Cookie は作成しません。言語の選択はブラウザ内にのみ保存されます。",
       "観測はデータベースに保存されません。フィードの応答はレイヤーごとの短いメモリキャッシュに保持され、プロセスの再起動で失われます。",
-      "Web サーバーとアプリケーションは、運用と不正利用対応のため、標準的なリクエストログ（アドレス、ユーザーエージェント、パス、状態）をホストのログローテーションの範囲で保持する場合があります。訪問者のプロファイリングには使用しません。",
+      "リクエストログは保持しません。ページ、地図、フィード、検索、カメラの要求は記録されません。アプリケーションは起動メッセージとエラーメッセージだけを実行時出力に書き込み、サーバーのシステムログは毎週ローテーションして 4 世代、最大 28 日保持されます。",
       "表示するのは公開された観測のみです。情報源が公開しているカメラ映像はこのサイト経由で中継され、記録されません。",
       "任意の分析は、ビルドが分析識別子を提供しない限り無効です。無効の間は分析リクエストを送信しません。",
     ],
@@ -377,7 +416,10 @@ export const aboutStrings: Record<Locale, AboutStrings> = {
     cadenceBody: "各レイヤーは独自の頻度で更新されます。交通や地震は約 1 分、静的な参照レイヤーは 1 日 1 回です。ステータスバーの時計は UTC です。",
     authorisationTitle: "権限の範囲内で",
     authorisationBody: "この表示は公開された観測であり、許可ではありません。法的に権限がある範囲でのみ収集と調査を行ってください。",
-    sourceNote: "観測 © 各提供元 · 地図 © OpenFreeMap / OpenMapTiles、データ © OpenStreetMap 貢献者 · MapLibre GL JS (BSD-3)",
+    misuseTitle: "不正利用や懸念の報告",
+    misuseBody: "このページの使われ方に懸念がありますか。メールで連絡してください:",
+    healthUnavailableLink: "利用不可の統合 {n} 件 · 健全性表示を開く",
+    sourceNote: "観測 © 各提供元 · 画像 © Esri、Vantor、Earthstar Geographics、GIS ユーザーコミュニティ · 地図 © OpenFreeMap / OpenMapTiles、データ © OpenStreetMap 貢献者 · MapLibre GL JS (BSD-3)",
     docsLink: "表示の仕組み",
     privacyLink: "プライバシー",
   },
@@ -403,6 +445,7 @@ export const aboutStrings: Record<Locale, AboutStrings> = {
     methodBody: "Cada marcador vem do fornecedor indicado na sua camada. As posições em falta não são interpoladas e uma camada vazia nunca é preenchida com registos substitutos. A tabela abaixo lista cada camada com o fornecedor, o estado atual, as observações e a última recolha bem-sucedida.",
     healthTitle: "Saúde",
     healthIntro: "A saúde da integração indica se o fornecedor respondeu. A disponibilidade de observações indica se devolveu dados. Um fornecedor inacessível não é uma falha da plataforma.",
+    healthLegend: "Cada camada listada está implementada. O estado da integração é acessível, com falhas, não configurado, excluído (licença) ou pendente. A disponibilidade de observações é separada: com dados ou vazia.",
     healthIntegration: "Integração",
     healthObservations: "Observações",
     healthLast: "Última recolha",
@@ -418,12 +461,14 @@ export const aboutStrings: Record<Locale, AboutStrings> = {
     healthNone: "Ainda nenhuma",
     limitationsTitle: "Limitações",
     limitationsBody: "Os fornecedores de aeronaves podem recusar pedidos de um endereço de centro de dados. O AIS pode manter uma ligação e não reportar navios. Indicadores sem coordenadas são listados sem marcador. As posições dos satélites são propagadas a partir de elementos publicados, e a altitude mostrada é uma escala visual etiquetada. As rotas dos cabos submarinos não são publicadas. Os pontos de câmara são localizações de catálogo, não campos de visão. Se o WebGL não estiver disponível, o mapa é substituído por um painel de estado e a lista de camadas continua visível.",
+    licenceTitle: "Licenças e condições do mapa base",
+    licenceBody: "As imagens de satélite são Esri World Imagery ao abrigo do Acordo de Licença Principal da Esri. Não são dados abertos. São usadas aqui apenas como camada de mapa base em direto com atribuição, e os mosaicos não são exportados, guardados como conjunto de dados nem redistribuídos. As rotas de cabos submarinos e os pontos de desembarque não estão incluídos: a TeleGeography fornece esses dados com uma licença paga e o seu mapa interativo não pode ser incorporado. Essas camadas são apresentadas como indisponíveis por motivo de licença.",
     dataTitle: "Tratamento de dados",
     dataItems: [
       "Os fluxos são pedidos pelo servidor deste site e entregues ao seu navegador. As credenciais dos fornecedores ficam no servidor e nunca chegam à página.",
       "Não é criada qualquer conta, identificador publicitário ou cookie de rastreio. A sua escolha de idioma é guardada apenas no navegador.",
       "As observações não são guardadas numa base de dados. As respostas dos fluxos ficam em memória numa cache curta por camada e perdem-se quando o processo reinicia.",
-      "O servidor web e a aplicação podem manter registos padrão de pedidos (endereço, agente de utilizador, caminho e estado) sob a rotação de registos do anfitrião, para operação e tratamento de abuso. Não são usados para traçar perfis de visitantes.",
+      "Não é mantido qualquer registo de pedidos. Os pedidos de página, mapa, fluxos, pesquisa e câmara não são registados. A aplicação escreve apenas mensagens de arranque e erro na sua saída de execução, e os registos de sistema do servidor rodam semanalmente e mantêm quatro gerações, ou seja, no máximo 28 dias.",
       "Apenas são mostradas observações públicas. As imagens de câmara, quando uma fonte as publica, são retransmitidas através deste site e não são gravadas.",
       "As análises opcionais ficam desligadas a menos que a compilação forneça um identificador de análise. Enquanto estiverem desligadas, nenhum pedido de análise é feito.",
     ],
@@ -431,7 +476,10 @@ export const aboutStrings: Record<Locale, AboutStrings> = {
     cadenceBody: "Cada camada atualiza ao seu próprio ritmo, de cerca de um minuto para transportes e sismos a uma vez por dia para camadas de referência estáticas. O relógio na barra de estado está em UTC.",
     authorisationTitle: "Permaneça dentro da sua autoridade",
     authorisationBody: "Esta vista mostra observações públicas, não permissão. Recolha e investigue apenas onde estiver legalmente autorizado.",
-    sourceNote: "Observações © respetivos fornecedores · Mapa © OpenFreeMap / OpenMapTiles, dados © contribuidores do OpenStreetMap · MapLibre GL JS (BSD-3)",
+    misuseTitle: "Comunicar uso indevido",
+    misuseBody: "Preocupações sobre a utilização desta página? Envie email para",
+    healthUnavailableLink: "{n} integrações indisponíveis · abrir a vista de saúde",
+    sourceNote: "Observações © respetivos fornecedores · Imagens © Esri, Vantor, Earthstar Geographics e a comunidade de utilizadores SIG · Mapa © OpenFreeMap / OpenMapTiles, dados © contribuidores do OpenStreetMap · MapLibre GL JS (BSD-3)",
     docsLink: "Como funciona a vista",
     privacyLink: "Privacidade",
   },

@@ -4,7 +4,6 @@ import { getCached } from "../feed-cache";
 import {
   collection,
   emptyPayload,
-  lineFeature,
   pointFeature,
   type FeedFeature,
   type FeedPayload,
@@ -111,68 +110,28 @@ export async function nuclearFeed(): Promise<FeedPayload> {
   return payloadFrom("nuclear", { ...value, state: "live" });
 }
 
+/**
+ * TeleGeography cable data is excluded at the integration boundary, not only
+ * in the UI. The source files may remain in a development checkout for
+ * reference, but this feed never reads or serves them: the current licence
+ * requires a paid data agreement and forbids embedding the interactive map.
+ */
 export async function cablesFeed(): Promise<FeedPayload> {
-  const value = await getCached("static:cables", TTL_MS, async () => {
-    const data = await readJson<{ features?: Feature[] }>("cables/cable-geo.json");
-    const features: FeedFeature[] = [];
-    for (const [index, row] of (data.features ?? []).entries()) {
-      const coords = row.geometry?.coordinates;
-      const props = row.properties ?? {};
-      const name = label(props, `Submarine cable ${index + 1}`);
-      const segments: unknown[] = row.geometry?.type === "LineString" && Array.isArray(coords)
-        ? [coords]
-        : row.geometry?.type === "MultiLineString" && Array.isArray(coords) ? coords : [];
-      for (const [part, segment] of segments.entries()) {
-        if (!Array.isArray(segment) || segment.length < 2) continue;
-        features.push(lineFeature(
-          `cable-${String(props.id ?? index)}-${part}`,
-          `${name} · segment ${part + 1}`,
-          `Submarine cable · © TeleGeography, www.telegeography.com (CC BY-NC-SA 3.0)`,
-          segment as [number, number][],
-          "submarine-cable",
-        ));
-      }
-    }
-    if (!features.length) throw new Error("submarine cable dataset empty");
-    return {
-      features: collection(features),
-      source: "TeleGeography Submarine Cable Map (CC BY-NC-SA 3.0, non-commercial use)",
-      fetchedAt: new Date().toISOString(),
-    };
-  }).catch(() => null);
-  if (!value) {
-    return emptyPayload(
-      "cables",
-      "TeleGeography Submarine Cable Map (CC BY-NC-SA 3.0)",
-      "unavailable",
-      "Submarine cable route data is not distributed in this build; the CC BY-NC-SA licence is under review.",
-    );
-  }
-  return payloadFrom("cables", { ...value, state: "live" });
+  return emptyPayload(
+    "cables",
+    "TeleGeography Submarine Cable Map (licence not held; data not distributed)",
+    "unavailable",
+    "Submarine cable route data is not distributed by this service: TeleGeography supplies it under a paid licence and its interactive map is not embeddable.",
+  );
 }
 
 export async function cableLandingsFeed(): Promise<FeedPayload> {
-  const value = await getCached("static:cable-landings", TTL_MS, async () => {
-    const data = await readJson<{ features?: Feature[] }>("cables/landing-point-geo.json");
-    const features = toPointFeatures(data.features ?? [], "cable-landing", "cable-landing",
-      "© TeleGeography, www.telegeography.com (CC BY-NC-SA 3.0)",
-      () => "Submarine cable landing point");
-    if (!features.length) throw new Error("cable landing dataset empty");
-    return {
-      features: collection(features),
-      source: "TeleGeography Submarine Cable Map landing points (CC BY-NC-SA 3.0)",
-      fetchedAt: new Date().toISOString(),
-    };
-  }).catch(() => null);
-  if (!value) {
-    return emptyPayload(
-      "cableLandings",
-      "TeleGeography Submarine Cable Map landing points (CC BY-NC-SA 3.0)",
-      "unavailable",
-      "Cable landing point data is not distributed in this build; the CC BY-NC-SA licence is under review.",
-    );
-  }
-  return payloadFrom("cableLandings", { ...value, state: "live" });
+  return emptyPayload(
+    "cableLandings",
+    "TeleGeography Submarine Cable Map landing points (licence not held; data not distributed)",
+    "unavailable",
+    "Cable landing point data is not distributed by this service: TeleGeography supplies it under a paid licence and its interactive map is not embeddable.",
+  );
 }
 
 export async function regionsFeed(): Promise<FeedPayload> {

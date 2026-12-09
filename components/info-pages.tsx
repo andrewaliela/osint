@@ -144,10 +144,20 @@ export function DocsContent({ locale }: { locale: Locale }) {
           cookie or advertising identifier is created. The language choice is kept in the browser.
         </p>
         <p>
-          The web server and application may keep standard request logs (address, user agent, path
-          and status) under the host&apos;s log rotation for operation and abuse handling. Only public
-          observations are shown; camera frames are relayed and not recorded. Optional analytics
-          stay off unless the build supplies an identifier.
+          The web server and application keep no request log: page, map, feed, search and camera
+          requests are not recorded. Only start-up and error messages are written to the runtime
+          output. The server&apos;s system logs rotate weekly and keep four generations, so at most
+          28 days. Only public observations are shown; camera frames are relayed and not recorded.
+          Optional analytics stay off unless the build supplies an identifier.
+        </p>
+      </Section>
+      <Section id="licensing" title="Licensing and basemap terms">
+        <p>
+          Satellite imagery is Esri World Imagery under the Esri Master License Agreement. It is not
+          open data. It is used here only as a live basemap with attribution, and tiles are not
+          exported, cached as a dataset or redistributed. Submarine cable routes and landing points
+          are not included: TeleGeography supplies that data under a paid licence and its interactive
+          map is not embeddable. Those layers are reported as unavailable with a licence reason.
         </p>
       </Section>
       <Section id="access" title="About and contact">
@@ -182,9 +192,10 @@ export function PrivacyContent({ locale }: { locale: Locale }) {
         </p>
         <p>
           Your language choice is kept in the browser. This site creates no account, profile,
-          advertising identifier or session record. The web server and application may keep standard
-          request logs (address, user agent, path and status) under the host&apos;s log rotation for
-          operation and abuse handling; they are not used to profile visitors.
+          advertising identifier or session record. This site keeps no request log: page, map, feed,
+          search and camera requests are not recorded by the application. Only start-up and error
+          messages are written to its runtime output. The server&apos;s system logs rotate weekly and
+          keep four generations, so at most 28 days, and they are not used to profile visitors.
         </p>
       </Section>
       <Section id="analytics" title="Analytics">
@@ -196,9 +207,15 @@ export function PrivacyContent({ locale }: { locale: Locale }) {
       <Section id="third-parties" title="Third parties">
         <p>
           Basemap tiles come from OpenFreeMap and OpenMapTiles on OpenStreetMap data through a keyless public style,
-          satellite imagery from Esri, terrain from Mapzen, and observations from the sources named on
-          each layer. Their terms and attribution stay with those providers. Nothing is sold or shared
-          for advertising.
+          optional terrain from Mapzen / AWS Open Data, and observations come from the sources named on each layer.
+          Their terms and attribution stay with those providers. Nothing is sold or shared for advertising.
+        </p>
+        <p>
+          Satellite imagery is Esri World Imagery under the Esri Master License Agreement. It is not
+          open data. It is used only as a live basemap with attribution, and tiles are not exported,
+          cached as a dataset or redistributed. Submarine cable routes and landing points from
+          TeleGeography are not used: that data requires a paid licence and its interactive map is not
+          embeddable.
         </p>
       </Section>
       <Section id="contact" title="Contact">

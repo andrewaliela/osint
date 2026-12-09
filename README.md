@@ -8,7 +8,7 @@ This is a Next.js 16.4.6 website with seven locales (`en`, `sw`, `fr`, `es`, `de
 
 The home page **is** a fullscreen MapLibre GL JS globe: the map canvas is fixed to the viewport and there is no page scroll. The persistent HUD is the top status bar and health strip, the left layer rail, the right tool rail, the map attribution, the language select and the intel ticker; on small screens the layer rail collapses behind a toggle into a bottom sheet. The globe comes first and is not preceded by a visible disclaimer.
 
-About, methodology, limitations, data handling, use cases and contact live in the **About and method drawer**, opened from the status bar (`About & method`, a compact `i` on small screens). The same copy remains in the prerendered HTML as screen-reader-only content so crawlers still read meaningful, localized page copy in all seven routes.
+About, methodology, limitations, licensing, data handling, use cases and contact live in the **About and method drawer**, opened from the status bar (`About & method`, a compact `i` on small screens). The same copy remains in the prerendered HTML as screen-reader-only content so crawlers still read meaningful, localized page copy in all seven routes. The layer rail lists operational integrations only; unavailable, unconfigured and licensing-excluded integrations are counted in a health footer and listed with their reason in the About health view.
 
 It renders live data across 25 toggleable layers sourced through server-side `/api/feeds/*` routes: adsb.lol and OpenSky-linked aviation, AISStream vessels, CelesTrak satellites, USGS earthquakes, NASA FIRMS fires, GDELT news and conflict events, CISA KEV cyber advisories, keyless CCTV catalogues (TfL/Austin/Caltrans), NASA EONET and NOAA space weather, Radio Browser stations, OpenStreetMap reference data and more. Keyed sources (AISStream vessels, TomTom traffic, Cloudflare Radar) report `key_missing` until keys are supplied. Provider keys never reach the browser.
 
@@ -24,6 +24,10 @@ A cold load used to show every layer empty until a provider answered, which read
 - `/api/snapshot` serves the file. The client applies it only to layers that have not already answered live, labels them `SNAPSHOT` with the capture time, and replaces them layer by layer as live answers arrive. A build with no capture serves `{ layers: {} }` and draws nothing extra.
 
 The **health strip** separates integration health (did the provider answer?) from observation availability (did it return data?) and shows the latest successful collection. The About drawer repeats this as a per-layer table with provider, state, observation count and last collection. One unreachable provider is never presented as a platform outage.
+
+## Local investigation case
+
+The `Case` control in the status bar opens a first, deliberately small investigation slice. Selecting a marker and pressing **Add to case** stores that observation in React state for the current browser tab, with its public source, provenance, collection time, coordinates and a confidence label derived from the feed state at add time (`live` high, `degraded` or `stale` medium, `snapshot` low). The panel shows a chronological timeline, accepts case notes and a title, and exports the whole case as JSON through a browser download. There is no API route, database write or upload behind it; reloading the page clears the case. The confidence label is a source-state indicator, not an independent assessment.
 
 ## Basemap
 

@@ -253,8 +253,15 @@ export const FEED_INTERVAL_MS: Record<LayerId, number> = {
 /** Server feed proxies can take >8s on a cold cache (CelesTrak, FIRMS, GDELT). */
 export const FEED_TIMEOUT_MS = 25_000;
 
-/** Sources that cannot be licensed or redistributed. Never rendered as live data. */
-export const LICENSING_EXCLUDED: ReadonlySet<LayerId> = new Set<LayerId>([]);
+/**
+ * Sources that cannot be licensed for distribution. Never rendered as live
+ * data, even if a development checkout still carries the source files. The
+ * client forces these layers to `unavailable` with a licence reason.
+ */
+export const LICENSING_EXCLUDED: ReadonlySet<LayerId> = new Set<LayerId>([
+  "cables",
+  "cableLandings",
+]);
 
 /**
  * Layers counted by the aggregate status chip. Licensing-excluded cables and
@@ -262,7 +269,7 @@ export const LICENSING_EXCLUDED: ReadonlySet<LayerId> = new Set<LayerId>([]);
  * feed failure, so they must not turn the whole HUD red.
  */
 export const AGGREGATE_LAYER_IDS: readonly LayerId[] = LAYER_IDS.filter(
-  (id) => id !== "cyber",
+  (id) => id !== "cyber" && !LICENSING_EXCLUDED.has(id),
 );
 
 /** Fresh, independent collection. Used for every source and for last-good fallbacks. */

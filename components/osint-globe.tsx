@@ -36,8 +36,16 @@ import { LoadingOverlay, type LoaderState } from "./loading-overlay";
 import { CameraViewer, type CameraTarget, type MediaType } from "./camera-viewer";
 import { globeUi } from "./osint-ui-strings";
 import { aboutStrings } from "./osint-about-strings";
+import { investigationStrings } from "./osint-investigation-strings";
 import { AboutPanel, type SnapshotMeta } from "./about-panel";
+import { InvestigationPanel } from "./investigation-panel";
 import { summariseHealth } from "@/lib/health";
+import {
+  buildCaseObservation,
+  caseFileName,
+  serialiseCase,
+  type CaseObservation,
+} from "@/lib/investigation";
 import type { SnapshotLayer } from "@/lib/snapshot";
 import {
   createSatelliteLayer,
@@ -395,6 +403,11 @@ export function feedDetail(d: GlobeDictionary, layerId: LayerId, feed: LayerFeed
   return feed.state === "live" ? source : `${source} · ${publicReason(d, feed)}`;
 }
 
+/** A layer with no integration answer is not an operational layer. */
+function feedIsUnavailable(feed: LayerFeed): boolean {
+  return feed.state === "unavailable" || feed.state === "key_missing";
+}
+
 export function OsintGlobe({ globe, locale }: GlobeProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -422,8 +435,6 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   // The desktop layer rail opens expanded; the mobile drawer stays closed
   // until the visitor taps the layers button.
   const [railCollapsed, setRailCollapsed] = useState(false);
-  const [showUnavailable, setShowUnavailable] = useState(false);
-  const [showDegraded, setShowDegraded] = useState(false);
   const [mapUnavailable, setMapUnavailable] = useState(false);
   const [offlineStyle, setOfflineStyle] = useState(false);
   const [projection, setProjection] = useState<"globe" | "mercator">("globe");
@@ -443,6 +454,13 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   const liveResolvedRef = useRef<Set<LayerId>>(new Set());
   const [snapshotMeta, setSnapshotMeta] = useState<SnapshotMeta | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [aboutFocus, setAboutFocus] = useState<"top" | "health">("top");
+  // Client-side investigation slice. Everything here stays in this tab; there
+  // is no route, storage call or upload behind it.
+  const [caseOpen, setCaseOpen] = useState(false);
+  const [caseItems, setCaseItems] = useState<CaseObservation[]>([]);
+  const [caseTitle, setCaseTitle] = useState("");
+  const [caseNotes, setCaseNotes] = useState("");
   // MapLibre re-layouts symbol markers on every setData call, which makes
   // icons blink even when a poll returns exactly the same points.
   const dataSignaturesRef = useRef<Record<string, string>>({});
@@ -459,6 +477,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   const [sat3dInstalled, setSat3dInstalled] = useState(false);
   const ui = globeUi[locale] ?? globeUi.en;
   const about = aboutStrings[locale] ?? aboutStrings.en;
+  const caseStrings = investigationStrings[locale] ?? investigationStrings.en;
   // Deterministic on the server: the real clock starts only after hydration,
   // otherwise the prerendered second and the browser's second differ and React
   // reports a hydration mismatch (#418).
@@ -584,10 +603,6 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     () => LAYER_IDS.filter((id) => ["unavailable", "key_missing"].includes(feeds[id].state)),
     [feeds],
   );
-  const hiddenDegraded = useMemo(
-    () => LAYER_IDS.filter((id) => feeds[id].state === "degraded"),
-    [feeds],
-  );
 
   const visibleTotal = useMemo(
     () => LAYER_IDS.reduce((sum, id) => sum + (activeLayers[id] ? counts[id] : 0), 0),
@@ -605,9 +620,10 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     () => LAYER_IDS.filter((id) => feeds[id].state === "snapshot").length,
     [feeds],
   );
-  /** No layer is still waiting for its first answer. */
+  /** No layer is still waiting for its first answer. A bundled snapshot is a
+   *  settled state: it is labelled and replaced only if a live answer arrives. */
   const settled = useMemo(
-    () => LAYER_IDS.every((id) => feeds[id].state !== "loading" && feeds[id].state !== "snapshot"),
+    () => LAYER_IDS.every((id) => feeds[id].state !== "loading"),
     [feeds],
   );
 
@@ -649,7 +665,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
           tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
           tileSize: 256,
           maxzoom: 19,
-          attribution: "Imagery © Esri, Maxar, Earthstar Geographics and the GIS User Community",
+          attribution: "Imagery © Esri, Vantor, Earthstar Geographics and the GIS User Community",
         });
         const firstDataLayer = LAYERS[0]?.id;
         map.addLayer({
@@ -1312,7 +1328,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   useEffect(() => {
     if (!ready) return;
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
-    let continent: ViewPreset = "africa";
+    let continent: ViewPreset = "global";
     if (tz.startsWith("Europe/")) continent = "europe";
     else if (tz.startsWith("Asia/")) continent = "asia";
     else if (tz.startsWith("Australia/") || tz.startsWith("Pacific/")) continent = "oceania";
@@ -1631,7 +1647,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   }
 
   function toggleGroup(group: LayerGroup) {
-    const rows = LAYERS.filter((layer) => layer.group === group);
+    const rows = LAYERS.filter((layer) => layer.group === group && !feedIsUnavailable(feeds[layer.id]));
     const anyOn = rows.some((layer) => activeLayers[layer.id]);
     setActiveLayers((previous) => {
       const next = { ...previous };
@@ -1693,16 +1709,93 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     setSelected(null);
   }
 
+  // Investigation slice ---------------------------------------------------
+  // All of it is client state. Adding an observation snapshots the public
+  // provider, the source state and its collection time, so a later refresh
+  // cannot rewrite the record the visitor kept.
+  function addToCase(entity: Entity) {
+    const feed = feedsRef.current[entity.layerId];
+    const item = buildCaseObservation({
+      layerId: entity.layerId,
+      observationId: entity.id,
+      name: entity.name,
+      detail: entity.detail,
+      lat: entity.lat,
+      lng: entity.lng,
+      source: publicSource(dictionaryRef.current, entity.layerId),
+      state: feed.state,
+      observationAt: feed.fetchedAt,
+    });
+    setCaseItems((previous) =>
+      previous.some((row) => row.key === item.key) ? previous : [...previous, item],
+    );
+  }
+
+  function removeFromCase(key: string) {
+    setCaseItems((previous) => previous.filter((row) => row.key !== key));
+  }
+
+  function clearCase() {
+    if (caseItems.length === 0 && caseNotes.trim() === "") return;
+    if (!window.confirm(caseStrings.confirmClear)) return;
+    setCaseItems([]);
+    setCaseNotes("");
+    setCaseTitle("");
+  }
+
+  function exportCase() {
+    if (caseItems.length === 0) return;
+    const now = new Date();
+    const blob = new Blob(
+      [serialiseCase({ title: caseTitle, notes: caseNotes, items: caseItems, exportedAt: now.toISOString() })],
+      { type: "application/json" },
+    );
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = caseFileName(now);
+    anchor.rel = "noopener";
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function openCase() {
+    setAboutOpen(false);
+    setCaseOpen(true);
+  }
+
+  function openAbout() {
+    setCaseOpen(false);
+    setAboutFocus("top");
+    setAboutOpen(true);
+  }
+
+  function openHealth() {
+    setCaseOpen(false);
+    setAboutFocus("health");
+    setAboutOpen(true);
+  }
+
+  const selectedInCase = selected
+    ? caseItems.some((item) => item.key === `${selected.layerId}:${selected.id}`)
+    : false;
+
   const d = globe;
 
   // One layer list and one intel feed, shared by the desktop rail and the
   // small-screen sheet so toggles behave identically in both.
+  // The rail lists operational layers only. Unavailable integrations are not a
+  // primary control: the health footer counts them and opens the About health
+  // view, where the licence or configuration reason is shown per layer.
   function layerList() {
-    const unavailable = (id: LayerId) => ["unavailable", "key_missing"].includes(feeds[id].state);
-    const degraded = (id: LayerId) => feeds[id].state === "degraded";
     return (
       <>
-        {LAYER_GROUPS.map((group) => (
+        {LAYER_GROUPS.map((group) => {
+          const rows = LAYERS.filter((layer) => layer.group === group && !feedIsUnavailable(feeds[layer.id]));
+          if (rows.length === 0) return null;
+          return (
       <div key={group} className="mb-3">
         <div className="mb-1 flex items-center justify-between gap-2">
           <p className="hud-mono text-[9px] uppercase tracking-[0.18em] text-slate-500">{d.layerGroups[group]}</p>
@@ -1712,12 +1805,11 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
             data-testid={`osint-group-${group}`}
             className="hud-mono rounded px-1 text-[8px] uppercase tracking-wider text-slate-500 hover:bg-white/5 hover:text-cyan-300"
           >
-            {LAYERS.filter((layer) => layer.group === group).some((layer) => activeLayers[layer.id]) ? "none" : "all"}
+            {rows.some((layer) => activeLayers[layer.id]) ? "none" : "all"}
           </button>
         </div>
         <ul className="space-y-1">
-          {LAYERS.filter((layer) => layer.group === group && (showUnavailable || !unavailable(layer.id))
-          && (showDegraded || !degraded(layer.id))).map((layer) => {
+          {rows.map((layer) => {
             const feed = feeds[layer.id];
             const detail = feedDetail(d, layer.id, feed);
             const Icon = LAYER_ICONS[layer.id];
@@ -1778,27 +1870,26 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
           })}
         </ul>
       </div>
-        ))}
-        {hiddenDegraded.length > 0 ? (
-          <button
-            type="button"
-            data-testid="osint-degraded-toggle"
-            onClick={() => setShowDegraded((value) => !value)}
-            className="hud-mono mt-3 w-full rounded border border-amber-400/20 px-2 py-1 text-left text-[9px] uppercase tracking-wider text-amber-300/70 hover:border-amber-400/40 hover:text-amber-200"
-          >
-            {showDegraded ? "Hide degraded" : `Show ${hiddenDegraded.length} degraded`}
-          </button>
-        ) : null}
-        {hiddenUnavailable.length > 0 && settled ? (
-          <button
-            type="button"
-            data-testid="osint-unavailable-toggle"
-            onClick={() => setShowUnavailable((value) => !value)}
-            className="hud-mono mt-1.5 w-full rounded border border-white/10 px-2 py-1 text-left text-[9px] uppercase tracking-wider text-slate-500 hover:border-white/20 hover:text-slate-300"
-          >
-            {showUnavailable ? "Hide unavailable" : `Show ${hiddenUnavailable.length} unavailable`}
-          </button>
-        ) : null}
+          );
+        })}
+        <div className="mt-3 border-t border-white/10 pt-2" data-testid="osint-health-summary">
+          <p className="hud-mono text-[9px] uppercase tracking-[0.18em] text-cyan-300/80">{about.healthTitle}</p>
+          <p className="hud-mono mt-1 text-[8px] leading-4 text-slate-500">
+            {about.healthIntegration} {health.reachable}/{LAYER_IDS.length} · {about.healthObservations} {health.withObservations}/{LAYER_IDS.length}
+          </p>
+          {hiddenUnavailable.length > 0 && settled ? (
+            <button
+              type="button"
+              data-testid="osint-health-link"
+              onClick={() => {
+                openHealth();
+              }}
+              className="hud-mono mt-1.5 w-full rounded border border-white/10 px-2 py-1 text-left text-[8px] uppercase tracking-wider text-slate-400 hover:border-cyan-400/40 hover:text-cyan-200"
+            >
+              {about.healthUnavailableLink.replace("{n}", String(hiddenUnavailable.length))}
+            </button>
+          ) : null}
+        </div>
       </>
     );
   }
@@ -1879,11 +1970,22 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
               data-testid="osint-about-open"
               aria-label={about.open}
               title={about.open}
-              onClick={() => setAboutOpen(true)}
+              onClick={openAbout}
               className="pointer-events-auto shrink-0 rounded border border-cyan-400/25 px-1.5 py-0.5 text-[8px] uppercase tracking-[0.12em] text-cyan-200 hover:border-cyan-300/60 hover:text-white"
             >
               <span className="sm:hidden" aria-hidden="true">ⓘ</span>
               <span className="hidden sm:inline">{about.open}</span>
+            </button>
+            <button
+              type="button"
+              data-testid="osint-case-open"
+              aria-label={`${caseStrings.title} (${caseItems.length})`}
+              title={`${caseStrings.title} (${caseItems.length})`}
+              onClick={openCase}
+              className="pointer-events-auto shrink-0 rounded border border-amber-400/25 px-1.5 py-0.5 text-[8px] uppercase tracking-[0.12em] text-amber-200 hover:border-amber-300/60 hover:text-white"
+            >
+              <span className="sm:hidden" aria-hidden="true">◫ {caseItems.length}</span>
+              <span className="hidden sm:inline">{caseStrings.open} ({caseItems.length})</span>
             </button>
           </span>
           <span className="flex shrink-0 items-center gap-2 sm:gap-4">
@@ -2165,6 +2267,15 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
               {feedDetail(d, selected.layerId, feeds[selected.layerId])}
             </span>
           </div>
+          <button
+            type="button"
+            onClick={() => addToCase(selected)}
+            disabled={selectedInCase}
+            data-testid="osint-case-add"
+            className="hud-mono mt-2 w-full rounded border border-cyan-400/30 px-2 py-1 text-[9px] uppercase tracking-wider text-cyan-200 hover:border-cyan-300/60 hover:text-white disabled:cursor-default disabled:border-white/10 disabled:text-slate-500"
+          >
+            {selectedInCase ? caseStrings.inCase : caseStrings.addToCase}
+          </button>
         </div>
       ) : null}
 
@@ -2227,6 +2338,22 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         feeds={feeds}
         health={health}
         snapshot={snapshotMeta}
+        focus={aboutFocus}
+      />
+
+      <InvestigationPanel
+        open={caseOpen}
+        onClose={() => setCaseOpen(false)}
+        strings={caseStrings}
+        globe={d}
+        items={caseItems}
+        title={caseTitle}
+        notes={caseNotes}
+        onTitleChange={setCaseTitle}
+        onNotesChange={setCaseNotes}
+        onRemove={removeFromCase}
+        onClear={clearCase}
+        onExport={exportCase}
       />
     </div>
   );

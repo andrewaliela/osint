@@ -91,7 +91,7 @@ const en: Dictionary = {
       fires: "Thermal anomaly satellites", cyber: "Threat-intelligence sources",
       news: "Public news feeds", conflict: "Conflict event reports",
       cables: "Licensed dataset, not published",
-    weather: "NASA EONET events", netOutages: "Cloudflare Radar annotations", attackOrigins: "Cloudflare Radar L3 origins", radio: "Radio Browser directory", traffic: "TomTom traffic flow", infrastructure: "OpenStreetMap / OpenInfraMap (ODbL)", regions: "Natural Earth (public domain)", cableLandings: "TeleGeography landing points (CC BY-NC-SA)", opensky: "adsb.lol community ADS-B (ODbL)", feodo: "abuse.ch Feodo Tracker (CC0)", openMeteo: "Open-Meteo (CC BY 4.0)", nuclear: "Global nuclear facility reference dataset", osmPois: "OpenStreetMap Overpass (ODbL 1.0)", malware: "abuse.ch URLhaus (Auth-Key)",
+    weather: "NASA EONET events", netOutages: "Cloudflare Radar annotations", attackOrigins: "Cloudflare Radar L3 origins", radio: "Radio Browser directory", traffic: "TomTom traffic flow", infrastructure: "OpenStreetMap / OpenInfraMap (ODbL)", regions: "Natural Earth (public domain)", cableLandings: "TeleGeography landing points (licence not held)", opensky: "adsb.lol community ADS-B (ODbL)", feodo: "abuse.ch Feodo Tracker (CC0)", openMeteo: "Open-Meteo (CC BY 4.0)", nuclear: "Global nuclear facility reference dataset", osmPois: "OpenStreetMap Overpass (ODbL 1.0)", malware: "abuse.ch URLhaus (Auth-Key)",
     },
     subLayerNames: {
       "sat-comms": "Starlink / comms", "sat-military": "Military / intel",
@@ -105,7 +105,7 @@ const en: Dictionary = {
       key_missing: "KEY MISSING", loading: "LOADING", snapshot: "SNAPSHOT",
     },
     reasons: {
-      licensing: "Source not available", keyRequired: "Source not configured",
+      licensing: "Excluded: licence does not permit redistribution", keyRequired: "Source not configured",
       timeout: "Source temporarily unavailable", upstream: "Source temporarily unavailable",
       empty: "No observations currently", unknown: "Status unavailable",
       snapshot: "Demonstration snapshot, not live",
@@ -171,7 +171,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         fires: "Satelaiti za joto", cyber: "Vyanzo vya ujasusi wa vitisho",
         news: "Mipango ya habari za umma", conflict: "Ripoti za matukio ya migogoro",
         cables: "Data yenye leseni, haijachapishwa",
-      weather: "Matukio ya NASA EONET", netOutages: "Maoni ya Cloudflare Radar", attackOrigins: "Asili ya L3 ya Cloudflare Radar", radio: "Radio Browser directory", traffic: "TomTom traffic flow", infrastructure: "OpenStreetMap / OpenInfraMap (ODbL)", regions: "Natural Earth (public domain)", cableLandings: "TeleGeography landing points (CC BY-NC-SA)", opensky: "adsb.lol community ADS-B (ODbL)", feodo: "abuse.ch Feodo Tracker (CC0)", openMeteo: "Open-Meteo (CC BY 4.0)", nuclear: "Global nuclear facility reference dataset", osmPois: "OpenStreetMap Overpass (ODbL 1.0)", malware: "abuse.ch URLhaus (Auth-Key)",
+      weather: "Matukio ya NASA EONET", netOutages: "Maoni ya Cloudflare Radar", attackOrigins: "Asili ya L3 ya Cloudflare Radar", radio: "Radio Browser directory", traffic: "TomTom traffic flow", infrastructure: "OpenStreetMap / OpenInfraMap (ODbL)", regions: "Natural Earth (public domain)", cableLandings: "TeleGeography landing points (licence not held)", opensky: "adsb.lol community ADS-B (ODbL)", feodo: "abuse.ch Feodo Tracker (CC0)", openMeteo: "Open-Meteo (CC BY 4.0)", nuclear: "Global nuclear facility reference dataset", osmPois: "OpenStreetMap Overpass (ODbL 1.0)", malware: "abuse.ch URLhaus (Auth-Key)",
       },
       subLayerNames: {
         "sat-comms": "Starlink / mawasiliano", "sat-military": "Jeshi / ujasusi",
@@ -185,7 +185,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         key_missing: "UFUNGUO UNAHITAJIKA", loading: "INAPAKIWA", snapshot: "SNAPSHOT",
       },
       reasons: {
-        licensing: "Source not available", keyRequired: "Source not configured",
+        licensing: "Excluded: licence does not permit redistribution", keyRequired: "Source not configured",
         timeout: "Source temporarily unavailable", upstream: "Source temporarily unavailable",
         empty: "No observations currently", unknown: "Status unavailable",
         snapshot: "Demonstration snapshot, not live",
@@ -248,7 +248,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         fires: "Satellites d'anomalies thermiques", cyber: "Sources de renseignement sur les menaces",
         news: "Flux d'actualité publics", conflict: "Rapports d'événements de conflit",
         cables: "Jeu de données sous licence, non publié",
-      weather: "Événements NASA EONET", netOutages: "Annotations Cloudflare Radar", attackOrigins: "Origines L3 Cloudflare Radar", radio: "Radio Browser directory", traffic: "TomTom traffic flow", infrastructure: "OpenStreetMap / OpenInfraMap (ODbL)", regions: "Natural Earth (public domain)", cableLandings: "TeleGeography landing points (CC BY-NC-SA)", opensky: "adsb.lol community ADS-B (ODbL)", feodo: "abuse.ch Feodo Tracker (CC0)", openMeteo: "Open-Meteo (CC BY 4.0)", nuclear: "Global nuclear facility reference dataset", osmPois: "OpenStreetMap Overpass (ODbL 1.0)", malware: "abuse.ch URLhaus (Auth-Key)",
+      weather: "Événements NASA EONET", netOutages: "Annotations Cloudflare Radar", attackOrigins: "Origines L3 Cloudflare Radar", radio: "Radio Browser directory", traffic: "TomTom traffic flow", infrastructure: "OpenStreetMap / OpenInfraMap (ODbL)", regions: "Natural Earth (public domain)", cableLandings: "TeleGeography landing points (licence not held)", opensky: "adsb.lol community ADS-B (ODbL)", feodo: "abuse.ch Feodo Tracker (CC0)", openMeteo: "Open-Meteo (CC BY 4.0)", nuclear: "Global nuclear facility reference dataset", osmPois: "OpenStreetMap Overpass (ODbL 1.0)", malware: "abuse.ch URLhaus (Auth-Key)",
       },
       subLayerNames: {
         "sat-comms": "Starlink / communications", "sat-military": "Militaire / renseignement",
@@ -262,7 +262,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         key_missing: "CLÉ REQUISE", loading: "CHARGEMENT", snapshot: "INSTANTANÉ",
       },
       reasons: {
-        licensing: "Source not available", keyRequired: "Source not configured",
+        licensing: "Excluded: licence does not permit redistribution", keyRequired: "Source not configured",
         timeout: "Source temporarily unavailable", upstream: "Source temporarily unavailable",
         empty: "No observations currently", unknown: "Status unavailable",
         snapshot: "Demonstration snapshot, not live",
@@ -325,7 +325,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         fires: "Satélites de anomalías térmicas", cyber: "Fuentes de inteligencia de amenazas",
         news: "Fuentes públicas de noticias", conflict: "Informes de eventos de conflicto",
         cables: "Conjunto de datos con licencia, no publicado",
-      weather: "Eventos NASA EONET", netOutages: "Anotaciones de Cloudflare Radar", attackOrigins: "Orígenes L3 de Cloudflare Radar", radio: "Radio Browser directory", traffic: "TomTom traffic flow", infrastructure: "OpenStreetMap / OpenInfraMap (ODbL)", regions: "Natural Earth (public domain)", cableLandings: "TeleGeography landing points (CC BY-NC-SA)", opensky: "adsb.lol community ADS-B (ODbL)", feodo: "abuse.ch Feodo Tracker (CC0)", openMeteo: "Open-Meteo (CC BY 4.0)", nuclear: "Global nuclear facility reference dataset", osmPois: "OpenStreetMap Overpass (ODbL 1.0)", malware: "abuse.ch URLhaus (Auth-Key)",
+      weather: "Eventos NASA EONET", netOutages: "Anotaciones de Cloudflare Radar", attackOrigins: "Orígenes L3 de Cloudflare Radar", radio: "Radio Browser directory", traffic: "TomTom traffic flow", infrastructure: "OpenStreetMap / OpenInfraMap (ODbL)", regions: "Natural Earth (public domain)", cableLandings: "TeleGeography landing points (licence not held)", opensky: "adsb.lol community ADS-B (ODbL)", feodo: "abuse.ch Feodo Tracker (CC0)", openMeteo: "Open-Meteo (CC BY 4.0)", nuclear: "Global nuclear facility reference dataset", osmPois: "OpenStreetMap Overpass (ODbL 1.0)", malware: "abuse.ch URLhaus (Auth-Key)",
       },
       subLayerNames: {
         "sat-comms": "Starlink / comunicaciones", "sat-military": "Militar / inteligencia",
@@ -339,7 +339,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         key_missing: "CLAVE REQUERIDA", loading: "CARGANDO", snapshot: "INSTANTÁNEA",
       },
       reasons: {
-        licensing: "Source not available", keyRequired: "Source not configured",
+        licensing: "Excluded: licence does not permit redistribution", keyRequired: "Source not configured",
         timeout: "Source temporarily unavailable", upstream: "Source temporarily unavailable",
         empty: "No observations currently", unknown: "Status unavailable",
         snapshot: "Demonstration snapshot, not live",
@@ -402,7 +402,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         fires: "Satelliten für thermische Anomalien", cyber: "Quellen für Bedrohungsnachrichten",
         news: "Öffentliche Nachrichtenfeeds", conflict: "Berichte über Konfliktereignisse",
         cables: "Lizenzierter Datensatz, nicht veröffentlicht",
-      weather: "NASA EONET Ereignisse", netOutages: "Cloudflare Radar Anmerkungen", attackOrigins: "Cloudflare Radar L3 Ursprünge", radio: "Radio Browser directory", traffic: "TomTom traffic flow", infrastructure: "OpenStreetMap / OpenInfraMap (ODbL)", regions: "Natural Earth (public domain)", cableLandings: "TeleGeography landing points (CC BY-NC-SA)", opensky: "adsb.lol community ADS-B (ODbL)", feodo: "abuse.ch Feodo Tracker (CC0)", openMeteo: "Open-Meteo (CC BY 4.0)", nuclear: "Global nuclear facility reference dataset", osmPois: "OpenStreetMap Overpass (ODbL 1.0)", malware: "abuse.ch URLhaus (Auth-Key)",
+      weather: "NASA EONET Ereignisse", netOutages: "Cloudflare Radar Anmerkungen", attackOrigins: "Cloudflare Radar L3 Ursprünge", radio: "Radio Browser directory", traffic: "TomTom traffic flow", infrastructure: "OpenStreetMap / OpenInfraMap (ODbL)", regions: "Natural Earth (public domain)", cableLandings: "TeleGeography landing points (licence not held)", opensky: "adsb.lol community ADS-B (ODbL)", feodo: "abuse.ch Feodo Tracker (CC0)", openMeteo: "Open-Meteo (CC BY 4.0)", nuclear: "Global nuclear facility reference dataset", osmPois: "OpenStreetMap Overpass (ODbL 1.0)", malware: "abuse.ch URLhaus (Auth-Key)",
       },
       subLayerNames: {
         "sat-comms": "Starlink / Kommunikation", "sat-military": "Militär / Aufklärung",
@@ -416,7 +416,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         key_missing: "SCHLÜSSEL ERFORDERLICH", loading: "LÄDT", snapshot: "SNAPSHOT",
       },
       reasons: {
-        licensing: "Source not available", keyRequired: "Source not configured",
+        licensing: "Excluded: licence does not permit redistribution", keyRequired: "Source not configured",
         timeout: "Source temporarily unavailable", upstream: "Source temporarily unavailable",
         empty: "No observations currently", unknown: "Status unavailable",
         snapshot: "Demonstration snapshot, not live",
@@ -479,7 +479,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         fires: "熱異常観測衛星", cyber: "脅威インテリジェンス情報源",
         news: "公共ニュースフィード", conflict: "紛争事件レポート",
         cables: "ライセンス対象データ, 未公開",
-      weather: "NASA EONET イベント", netOutages: "Cloudflare Radar 注記", attackOrigins: "Cloudflare Radar L3 起源", radio: "Radio Browser directory", traffic: "TomTom traffic flow", infrastructure: "OpenStreetMap / OpenInfraMap (ODbL)", regions: "Natural Earth (public domain)", cableLandings: "TeleGeography landing points (CC BY-NC-SA)", opensky: "adsb.lol community ADS-B (ODbL)", feodo: "abuse.ch Feodo Tracker (CC0)", openMeteo: "Open-Meteo (CC BY 4.0)", nuclear: "Global nuclear facility reference dataset", osmPois: "OpenStreetMap Overpass (ODbL 1.0)", malware: "abuse.ch URLhaus (Auth-Key)",
+      weather: "NASA EONET イベント", netOutages: "Cloudflare Radar 注記", attackOrigins: "Cloudflare Radar L3 起源", radio: "Radio Browser directory", traffic: "TomTom traffic flow", infrastructure: "OpenStreetMap / OpenInfraMap (ODbL)", regions: "Natural Earth (public domain)", cableLandings: "TeleGeography landing points (licence not held)", opensky: "adsb.lol community ADS-B (ODbL)", feodo: "abuse.ch Feodo Tracker (CC0)", openMeteo: "Open-Meteo (CC BY 4.0)", nuclear: "Global nuclear facility reference dataset", osmPois: "OpenStreetMap Overpass (ODbL 1.0)", malware: "abuse.ch URLhaus (Auth-Key)",
       },
       subLayerNames: {
         "sat-comms": "Starlink／通信", "sat-military": "軍事・情報",
@@ -493,7 +493,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         key_missing: "キーが必要", loading: "読み込み中", snapshot: "スナップショット",
       },
       reasons: {
-        licensing: "Source not available", keyRequired: "Source not configured",
+        licensing: "Excluded: licence does not permit redistribution", keyRequired: "Source not configured",
         timeout: "Source temporarily unavailable", upstream: "Source temporarily unavailable",
         empty: "No observations currently", unknown: "Status unavailable",
         snapshot: "Demonstration snapshot, not live",
@@ -556,7 +556,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         fires: "Satélites de anomalias térmicas", cyber: "Fontes de inteligência de ameaças",
         news: "Fontes públicas de notícias", conflict: "Relatórios de eventos de conflito",
         cables: "Conjunto de dados licenciado, não publicado",
-      weather: "Eventos NASA EONET", netOutages: "Anotações do Cloudflare Radar", attackOrigins: "Origens L3 do Cloudflare Radar", radio: "Radio Browser directory", traffic: "TomTom traffic flow", infrastructure: "OpenStreetMap / OpenInfraMap (ODbL)", regions: "Natural Earth (public domain)", cableLandings: "TeleGeography landing points (CC BY-NC-SA)", opensky: "adsb.lol community ADS-B (ODbL)", feodo: "abuse.ch Feodo Tracker (CC0)", openMeteo: "Open-Meteo (CC BY 4.0)", nuclear: "Global nuclear facility reference dataset", osmPois: "OpenStreetMap Overpass (ODbL 1.0)", malware: "abuse.ch URLhaus (Auth-Key)",
+      weather: "Eventos NASA EONET", netOutages: "Anotações do Cloudflare Radar", attackOrigins: "Origens L3 do Cloudflare Radar", radio: "Radio Browser directory", traffic: "TomTom traffic flow", infrastructure: "OpenStreetMap / OpenInfraMap (ODbL)", regions: "Natural Earth (public domain)", cableLandings: "TeleGeography landing points (licence not held)", opensky: "adsb.lol community ADS-B (ODbL)", feodo: "abuse.ch Feodo Tracker (CC0)", openMeteo: "Open-Meteo (CC BY 4.0)", nuclear: "Global nuclear facility reference dataset", osmPois: "OpenStreetMap Overpass (ODbL 1.0)", malware: "abuse.ch URLhaus (Auth-Key)",
       },
       subLayerNames: {
         "sat-comms": "Starlink / comunicações", "sat-military": "Militar / inteligência",
@@ -570,7 +570,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         key_missing: "CHAVE NECESSÁRIA", loading: "A CARREGAR", snapshot: "INSTANTÂNEO",
       },
       reasons: {
-        licensing: "Source not available", keyRequired: "Source not configured",
+        licensing: "Excluded: licence does not permit redistribution", keyRequired: "Source not configured",
         timeout: "Source temporarily unavailable", upstream: "Source temporarily unavailable",
         empty: "No observations currently", unknown: "Status unavailable",
         snapshot: "Demonstration snapshot, not live",

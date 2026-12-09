@@ -33,6 +33,8 @@ export function SiteHome({ locale }: { locale: Locale }) {
           <h2>{about.maintainerTitle}</h2>
           <p>{about.maintainerBody}</p>
           <p><a href="mailto:andrew@andrewaliela.com">andrew@andrewaliela.com</a></p>
+          <h2>{about.misuseTitle}</h2>
+          <p>{about.misuseBody} <a href="mailto:andrew@andrewaliela.com">andrew@andrewaliela.com</a></p>
           <h2>{about.useCasesTitle}</h2>
           <ul>
             {about.useCases.map((useCase) => (
@@ -45,6 +47,10 @@ export function SiteHome({ locale }: { locale: Locale }) {
           <p>{about.methodBody}</p>
           <h2>{about.limitationsTitle}</h2>
           <p>{about.limitationsBody}</p>
+          <h2>{about.licenceTitle}</h2>
+          <p>{about.licenceBody}</p>
+          <h2>{about.authorisationTitle}</h2>
+          <p>{about.authorisationBody}</p>
           <h2>{about.dataTitle}</h2>
           <ul>
             {about.dataItems.map((item) => <li key={item}>{item}</li>)}

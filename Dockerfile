@@ -19,9 +19,9 @@ COPY --from=build /app/package.json ./package.json
 COPY --from=build /app/next.config.ts ./next.config.ts
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/public ./public
-# Static reference data the feed handlers read from disk. The licensed
-# TeleGeography cable files are deliberately not copied; those layers report
-# their real unavailable state instead of relaying a NonCommercial dataset.
+# Static reference data the feed handlers read from disk. The TeleGeography
+# cable files are deliberately not copied; those layers report their real
+# unavailable state instead of relaying data under a licence we do not hold.
 COPY --from=build /app/data/local/datacenters.geojsonl ./data/local/
 COPY --from=build /app/data/local/dams.geojson ./data/local/
 COPY --from=build /app/data/local/natural-regions.json ./data/local/

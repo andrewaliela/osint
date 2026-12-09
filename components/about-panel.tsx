@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import type { GlobeDictionary } from "@/lib/dictionaries";
@@ -26,6 +26,8 @@ type AboutPanelProps = {
   feeds: Record<LayerId, LayerFeed>;
   health: HealthSummary;
   snapshot: SnapshotMeta | null;
+  /** Open at the top, or jump to the health table when the layer rail sent us here. */
+  focus?: "top" | "health";
 };
 
 function utc(value?: string | null): string {
@@ -42,8 +44,10 @@ function utc(value?: string | null): string {
  * draws, so the panel cannot claim a source is healthy when the layer is not.
  */
 export function AboutPanel({
-  open, onClose, strings, globe, locale, layerIds, feeds, health, snapshot,
+  open, onClose, strings, globe, locale, layerIds, feeds, health, snapshot, focus = "top",
 }: AboutPanelProps) {
+  const healthRef = useRef<HTMLElement>(null);
+
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
@@ -52,6 +56,10 @@ export function AboutPanel({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
+
+  useEffect(() => {
+    if (open && focus === "health") healthRef.current?.scrollIntoView({ block: "start" });
+  }, [open, focus]);
 
   if (!open || typeof document === "undefined") return null;
 
@@ -99,6 +107,11 @@ export function AboutPanel({
             <p className="mt-1.5">{strings.introBody}</p>
           </section>
 
+          <section className="mb-5 rounded-lg border border-amber-400/25 bg-amber-400/[0.04] p-2.5" data-testid="osint-about-authorisation">
+            <h3 className="hud-mono text-[10px] uppercase tracking-[0.18em] text-amber-300">{strings.authorisationTitle}</h3>
+            <p className="mt-1.5">{strings.authorisationBody}</p>
+          </section>
+
           <section className="mb-5">
             <h3 className="hud-mono text-[10px] uppercase tracking-[0.18em] text-cyan-300">{strings.maintainerTitle}</h3>
             <p className="mt-1.5">{strings.maintainerBody}</p>
@@ -108,6 +121,16 @@ export function AboutPanel({
             <a href="https://github.com/andrewaliela/osint" className="ml-3 mt-1 inline-block text-cyan-300 underline underline-offset-2" target="_blank" rel="noreferrer noopener">
               GitHub
             </a>
+          </section>
+
+          <section className="mb-5 rounded-lg border border-red-400/25 bg-red-400/[0.03] p-2.5" data-testid="osint-about-misuse">
+            <h3 className="hud-mono text-[10px] uppercase tracking-[0.18em] text-red-300">{strings.misuseTitle}</h3>
+            <p className="mt-1.5">
+              {strings.misuseBody}{" "}
+              <a href="mailto:andrew@andrewaliela.com" className="break-all text-cyan-300 underline underline-offset-2">
+                andrew@andrewaliela.com
+              </a>
+            </p>
           </section>
 
           <section className="mb-5">
@@ -128,9 +151,10 @@ export function AboutPanel({
             <p className="hud-mono mt-1.5 text-[10px] text-amber-200/80">{snapshotCaptured}</p>
           </section>
 
-          <section className="mb-5">
+          <section ref={healthRef} id="osint-about-health" className="mb-5">
             <h3 className="hud-mono text-[10px] uppercase tracking-[0.18em] text-cyan-300">{strings.healthTitle}</h3>
             <p className="mt-1.5">{strings.healthIntro}</p>
+            <p className="mt-1.5 text-[11px] leading-4 text-slate-400">{strings.healthLegend}</p>
             <p className="hud-mono mt-2 text-[10px] leading-4 text-slate-400" data-testid="osint-about-health-summary">
               {strings.healthIntegration}: {health.reachable} {strings.healthReachable} · {health.failing} {strings.healthFailing} · {health.unconfigured} {strings.healthUnconfigured} · {health.excluded} {strings.healthExcluded} · {health.pending} {strings.healthPending}
               <br />
@@ -168,6 +192,9 @@ export function AboutPanel({
                         <td className="border-b border-white/5 py-1 pr-2 text-slate-400">{globe.sourceLabels[id]}</td>
                         <td className={`border-b border-white/5 py-1 pr-2 ${row.integration === "failing" ? "text-amber-300" : row.integration === "unconfigured" || row.integration === "excluded" ? "text-slate-500" : "text-slate-300"}`}>
                           {integration} · {globe.status[feed.state]}
+                          {feed.state !== "live" ? (
+                            <span className="mt-0.5 block text-[9px] leading-3 text-slate-500">{globe.reasons[feed.reasonKey]}</span>
+                          ) : null}
                         </td>
                         <td className="border-b border-white/5 py-1 pr-2 text-slate-300">
                           {row.count > 0 ? `${row.count} · ${strings.healthHasData}` : strings.healthNoData}
@@ -191,6 +218,11 @@ export function AboutPanel({
             <p className="mt-1.5">{strings.limitationsBody}</p>
           </section>
 
+          <section className="mb-5 rounded-lg border border-white/10 p-2.5" data-testid="osint-about-licence">
+            <h3 className="hud-mono text-[10px] uppercase tracking-[0.18em] text-cyan-300">{strings.licenceTitle}</h3>
+            <p className="mt-1.5">{strings.licenceBody}</p>
+          </section>
+
           <section className="mb-5">
             <h3 className="hud-mono text-[10px] uppercase tracking-[0.18em] text-cyan-300">{strings.dataTitle}</h3>
             <ul className="mt-1.5 list-disc space-y-1.5 pl-4 text-[11px] leading-5 text-slate-400">
@@ -201,11 +233,6 @@ export function AboutPanel({
           <section className="mb-5">
             <h3 className="hud-mono text-[10px] uppercase tracking-[0.18em] text-cyan-300">{strings.cadenceTitle}</h3>
             <p className="mt-1.5">{strings.cadenceBody}</p>
-          </section>
-
-          <section className="mb-4 rounded-lg border border-white/10 p-2.5">
-            <h3 className="hud-mono text-[10px] uppercase tracking-[0.18em] text-amber-300">{strings.authorisationTitle}</h3>
-            <p className="mt-1.5">{strings.authorisationBody}</p>
           </section>
 
           <p className="hud-mono text-[9px] leading-4 text-slate-500">{strings.sourceNote}</p>
