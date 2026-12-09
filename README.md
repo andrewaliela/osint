@@ -1,6 +1,6 @@
 # osint-website
 
-An independent Open Source Intelligence platform by Andrew Aliela: public observations from open sources on a globe, with the source, state and freshness of every layer shown honestly.
+An independent Open Source Intelligence platform by Andrew Aliela: public observations from open sources on a globe, with the source, state and freshness of every layer stated.
 
 This is a Next.js 16.4.6 website with seven locales (`en`, `sw`, `fr`, `es`, `de`, `ja`, `pt`), SEO metadata (canonical, hreflang, JSON-LD, sitemap, robots), request-time handlers at `/api/feeds/*`, `/api/geocode`, `/api/cctv/frame` and `/api/snapshot`, and no database. Pages are prerendered; only the feed, geocode, camera and snapshot handlers are request-time. The root path detects the browser language on first visit; a compact language select in the header lets visitors switch manually, and that choice is remembered.
 
