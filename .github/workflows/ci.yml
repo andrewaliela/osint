@@ -34,7 +34,7 @@ jobs:
         run: |
           files=$(find . -type f -name '*.sh' -not -path './node_modules/*' -not -path './.git/*' -not -empty | sort)
           if [ -n "$files" ]; then
-            docker run --rm -v "$PWD:/mnt:ro" koalaman/shellcheck:v0.10.0 $files
+            printf '%s\n' "$files" | xargs -r docker run --rm -v "$PWD:/mnt:ro" koalaman/shellcheck:v0.10.0
           else
             echo "No shell scripts to lint."
           fi
