@@ -121,6 +121,7 @@ export function AboutPanel({
             <a href="https://github.com/andrewaliela/osint" className="ml-3 mt-1 inline-block text-cyan-300 underline underline-offset-2" target="_blank" rel="noreferrer noopener">
               GitHub
             </a>
+            <span className="ml-2 text-slate-500">MIT licence</span>
           </section>
 
           <section className="mb-5 rounded-lg border border-red-400/25 bg-red-400/[0.03] p-2.5" data-testid="osint-about-misuse">

@@ -64,7 +64,7 @@ export type Dictionary = {
 };
 
 const en: Dictionary = {
-  siteName: "OPEN SOURCE INTELLIGENCE, Open-Source Intelligence",
+  siteName: "OSINT - Open-Source Intelligence",
   siteDescription: "An independent open-source intelligence platform by Andrew Aliela. Real geospatial and OSINT observations on a globe, with the source, freshness and health of every layer shown as it is.",
   heroEyebrow: "An independent Open Source Intelligence platform",
   heroTitle: "Open sources, on the map",
