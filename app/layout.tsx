@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import { Analytics } from "@/components/analytics";
 import { seoMetadata } from "@/lib/seo";
 import { site } from "@/lib/site";
@@ -17,6 +18,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang={site.defaultLocale}>
       <body>
         <Analytics />
+        <Script
+          src="https://www.googletagmanager.com/gtag/js?id=G-0000000000"
+          strategy="afterInteractive"
+        />
+        <Script id="ga4-init" strategy="afterInteractive">
+          {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-0000000000');`}
+        </Script>
         {children}
       </body>
     </html>
