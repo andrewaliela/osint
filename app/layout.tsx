@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Script from "next/script";
 import { Analytics } from "@/components/analytics";
 import { seoMetadata } from "@/lib/seo";
 import { site } from "@/lib/site";
@@ -18,14 +17,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang={site.defaultLocale}>
       <body>
         <Analytics />
-        <Script
-          src="https://www.googletagmanager.com/gtag/js?id=G-0000000000"
-          strategy="afterInteractive"
-        />
-        <Script id="ga4-init" strategy="afterInteractive">
-          {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-0000000000');`}
-        </Script>
         {children}
+        {/* Cloudflare Web Analytics: cookieless request counts, no identifiers. */}
+        <script
+          type="module"
+          src="https://static.cloudflareinsights.com/beacon.min.js"
+          data-cf-beacon='{"token": "a1c12eb50a774b10b2ab3539fee00954"}'
+        />
       </body>
     </html>
   );
