@@ -17,7 +17,7 @@ const SECURITY_HEADERS = [
     value:
       "default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; " +
       "img-src 'self' data: https:; font-src 'self' data:; " +
-      "connect-src 'self' https://cloudflareinsights.com https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com https://tiles.openfreemap.org https://server.arcgisonline.com https://s3.amazonaws.com https://earthquake.usgs.gov; " +
+      "connect-src 'self' https://metrics.raven-innovations-ltd.com https://cloudflareinsights.com https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com https://tiles.openfreemap.org https://server.arcgisonline.com https://s3.amazonaws.com https://earthquake.usgs.gov; " +
       "media-src 'self' blob: data:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
   },
 ];
