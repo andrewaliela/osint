@@ -26,11 +26,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           data-surface="osint"
           defer
         />
-        <script
-          type="module"
-          src="https://static.cloudflareinsights.com/beacon.min.js"
-          data-cf-beacon='{"token": "a1c12eb50a774b10b2ab3539fee00954"}'
-        />
+        {/* Cloudflare RUM is not loaded here: its beacon POST returned no CORS
+            header from this origin. Edge analytics and the first-party beacon
+            cover traffic and vitals. Recorded in the debt register. */}
       </body>
     </html>
   );
