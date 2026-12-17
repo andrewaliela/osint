@@ -1,4 +1,4 @@
-# osint-website
+# osint
 
 An independent Open Source Intelligence platform by Andrew Aliela: public observations from open sources on a globe, with the source, state and freshness of every layer stated.
 

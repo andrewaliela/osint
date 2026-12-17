@@ -7,17 +7,27 @@ services:
     container_name: osint-website
     restart: unless-stopped
     networks:
-      - raven-edge
+      - edge
     labels:
       - "traefik.enable=true"
-      - "traefik.docker.network=raven-edge"
+      - "traefik.docker.network=${EDGE_NETWORK:-edge}"
       - "traefik.http.routers.osint-website.rule=Host(`${SITE_HOST:-osint.andrewaliela.com}`)"
+      # Previous staging host (in the company zone) redirects to the founder zone.
+      - "traefik.http.routers.osint-website-old.rule=Host(`staging.invalid`)"
+      - "traefik.http.routers.osint-website-old.entrypoints=websecure"
+      - "traefik.http.routers.osint-website-old.tls=true"
+      - "traefik.http.routers.osint-website-old.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.osint-website-old.service=osint-website"
+      - "traefik.http.routers.osint-website-old.middlewares=osint-website-old-redirect"
+      - "traefik.http.middlewares.osint-website-old-redirect.redirectregex.regex=^https://osint-staging\\.raven-innovations-ltd\\.com/(.*)"
+      - "traefik.http.middlewares.osint-website-old-redirect.redirectregex.replacement=https://${SITE_HOST}/$${1}"
+      - "traefik.http.middlewares.osint-website-old-redirect.redirectregex.permanent=true"
       - "traefik.http.routers.osint-website.entrypoints=websecure"
       - "traefik.http.routers.osint-website.tls=true"
       - "traefik.http.routers.osint-website.tls.certresolver=letsencrypt"
       - "traefik.http.services.osint-website.loadbalancer.server.port=8080"
 
 networks:
-  raven-edge:
-    name: raven-edge
+  edge:
+    name: ${EDGE_NETWORK:?set EDGE_NETWORK}
     external: true

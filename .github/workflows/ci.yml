@@ -1,6 +1,6 @@
 name: CI - osint-website
 
-# Next.js server application served from raven-production behind Traefik. This
+# Next.js server application served from the production host behind Traefik. This
 # workflow validates and builds the source; the deployment process picks up
 # the pushed branch and restarts the Compose project. Runners never reach the
 # hosts.
