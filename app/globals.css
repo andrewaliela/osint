@@ -13,7 +13,7 @@ body {
 
 /* Language control floats above the status bar's reserved right edge. */
 .osint-language { position: fixed; top: 0.75rem; right: 0.75rem; z-index: 40; }
-.osint-language button { padding: 0.4rem 0.55rem; font-size: 0.6875rem; }
+.osint-language button { padding: 0.4rem 0.55rem; font-size: 0.6875rem; min-width: 42px; min-height: 42px; }
 @media (min-width: 640px) {
   .osint-language { right: 1.5rem; }
   .osint-language button { padding: 0.5rem 0.75rem; font-size: 0.75rem; }
@@ -86,8 +86,8 @@ body {
 .hud-chip--loading { color: #94a3b8; }
 .hud-chip--summary { color: #d4af37; }
 .tool-button {
-  height: 2rem;
-  width: 2rem;
+  height: 2.625rem;
+  width: 2.625rem;
   border-radius: 6px;
   border: 1px solid rgba(255, 255, 255, 0.1);
   font-size: 0.875rem;
@@ -517,6 +517,7 @@ html:has(.osint-doc-page), body:has(.osint-doc-page) {
 /* Language select, matching the documentation site. */
 .osint-lang { display: inline-flex; align-items: center; gap: 0.35rem; }
 .osint-lang-select {
+  min-height: 42px;
   padding: 0.3rem 0.5rem;
   border: 1px solid rgb(63 63 70 / 60%);
   border-radius: 0.4rem;
@@ -548,3 +549,13 @@ html:has(.osint-doc-page), body:has(.osint-doc-page) {
 .osint-nojs ul { margin: 0.5rem 0; padding-left: 1.2rem; }
 .osint-nojs li { margin: 0.2rem 0; }
 .osint-nojs a { color: #67e8f9; text-decoration: underline; }
+
+/* Touch targets: search input and compact HUD controls. */
+.osint-search input { min-height: 42px; }
+[data-testid="osint-layers-toggle"],
+[data-testid="osint-about-open"],
+[data-testid="osint-case-open"],
+[data-testid="osint-mode-2d"],
+[data-testid="osint-mode-3d"],
+[data-testid="osint-mode-map"],
+[data-testid="osint-mode-sat"] { min-height: 42px; min-width: 42px; display: inline-flex; align-items: center; justify-content: center; }

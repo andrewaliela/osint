@@ -2308,13 +2308,13 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
           {[0, 1].map((copy) => (
             <span key={copy} className="flex shrink-0 items-center">
               <span className="mx-4 flex items-center gap-2">
-                <span className="text-cyan-300">◆</span>
+                <span className="text-cyan-300" aria-hidden="true">◆</span>
                 <span className="text-slate-300">{d.feedTitle}</span>
                 <span className="truncate text-slate-500">{feed[0]?.text ?? d.feedHint}</span>
               </span>
               {LAYERS.filter((layer) => ["live", "degraded", "snapshot"].includes(feeds[layer.id].state)).map((layer) => (
                 <span key={`${copy}-${layer.id}`} className="mx-4 flex items-center gap-2">
-                  <span style={{ color: layer.color }}>◆</span>
+                  <span style={{ color: layer.color }} aria-hidden="true">◆</span>
                   <span className="text-slate-300">{d.layerNames[layer.id]}</span>
                   <span>{counts[layer.id]} {d.entities}</span>
                   <span className="text-slate-600">•</span>
