@@ -1,9 +1,8 @@
 import type { NextConfig } from "next";
 
-// Normal Next.js app hosted on Vercel (serverless handlers at /api/feeds/[id]).
-// Pages remain prerenderable; only the feed API is request-time. Security
-// headers are applied by Next.js here, both on Vercel and under `next start` locally.
-// Never weaken these values.
+// Next.js app with request-time feed handlers at /api/feeds/[id]; pages remain
+// prerenderable. Security headers are applied here for both the container and
+// `next start` locally. Never weaken these values.
 const SECURITY_HEADERS = [
   { key: "Access-Control-Allow-Origin", value: "https://osint.andrewaliela.com" },
   { key: "Vary", value: "Origin" },
@@ -15,9 +14,9 @@ const SECURITY_HEADERS = [
   {
     key: "Content-Security-Policy",
     value:
-      "default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; " +
+      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; " +
       "img-src 'self' data: https:; font-src 'self' data:; " +
-      "connect-src 'self' https://metrics.raven-innovations-ltd.com https://cloudflareinsights.com https://www.google-analytics.com https://region1.google-analytics.com https://www.googletagmanager.com https://tiles.openfreemap.org https://server.arcgisonline.com https://s3.amazonaws.com https://earthquake.usgs.gov; " +
+      "connect-src 'self' https://metrics.raven-innovations-ltd.com https://tiles.openfreemap.org https://server.arcgisonline.com https://s3.amazonaws.com https://earthquake.usgs.gov; " +
       "media-src 'self' blob: data:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
   },
 ];

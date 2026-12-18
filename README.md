@@ -52,16 +52,13 @@ Two classes of configuration exist and must not be mixed.
 
 ### Build-time public values (`NEXT_PUBLIC_*`)
 
-All values in this class are optional and read at **build time** (Next.js inlines `NEXT_PUBLIC_*` into client JavaScript). Unset or blank values are no-ops: no placeholder IDs, fake tokens or third-party script URLs appear in the built HTML. Rebuild after changing any value.
+The canonical origin is read at build time (Next.js inlines `NEXT_PUBLIC_*` into client JavaScript). No third-party analytics, pixel or verification script is loaded.
 
 | Variable | Purpose | Behaviour when set |
 | --- | --- | --- |
 | `NEXT_PUBLIC_SITE_ORIGIN` | Canonical origin for canonical URLs, hreflang, sitemap, robots and JSON-LD | Defaults to `https://osint.andrewaliela.com` |
-| `NEXT_PUBLIC_META_PIXEL_ID` | Meta (Facebook) Pixel ID | Injects `fbevents.js` and fires `PageView` after hydration |
-| `NEXT_PUBLIC_GA_MEASUREMENT_ID` | Google Analytics 4 measurement ID | Injects `gtag.js` and sends a `config` event after hydration |
-| `NEXT_PUBLIC_GSC_VERIFICATION_TOKEN` | Google Search Console HTML verification token | Emits `<meta name="google-site-verification">` in the static `<head>` of all seven locales |
 
-The two analytics scripts are client-side only and never appear in the exported HTML. Supply real values through the build environment; do not commit them.
+The only measurement is the first-party `/telemetry.js` beacon, which posts Web Vitals and script errors to the workspace metrics endpoint without cookies, identifiers or third-party domains.
 
 ### Server-side feed keys (never `NEXT_PUBLIC_*`)
 

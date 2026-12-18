@@ -9,8 +9,8 @@ import { safeError } from "./feed-contract";
  * its original fetchedAt; the last-good entry is kept for subsequent failures.
  * Concurrent callers for one key share a single upstream request.
  *
- * Scope: a serverless instance. On Vercel each warm instance has its own
- * cache; that is intentional and sufficient for public, read-only feeds.
+ * Scope: a serverless process. Each warm instance has its own cache; that is
+ * intentional and sufficient for public, read-only feeds.
  */
 
 type CachedBase = { fetchedAt: string };

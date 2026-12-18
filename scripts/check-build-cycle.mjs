@@ -101,6 +101,7 @@ if (!existsSync("lib/initial-view.ts")) {
 const scanRoots = ["app", "components", "lib", "docs"];
 const scanFiles = [];
 for (const root of scanRoots) {
+  if (!existsSync(root)) continue;
   for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
     const relative = entry.parentPath ? entry.parentPath.slice(root.length + 1) : "";
     const path = join(root, relative, entry.name);
@@ -126,11 +127,23 @@ const config = uncomment(read("next.config.ts"));
 for (const header of ["X-Content-Type-Options", "X-Frame-Options", "Referrer-Policy", "Permissions-Policy", "Strict-Transport-Security", "Content-Security-Policy"]) {
   check(`security header: ${header}`, config.includes(header));
 }
+check("analytics: third-party analytics component removed", !existsSync("components/analytics.tsx"));
+check("analytics: consent banner module removed", !existsSync("lib/analytics-consent.mjs"));
+check("analytics: third-party analytics config removed", !existsSync("lib/analytics.ts"));
+check("analytics: CSP has no analytics hosts", !/cloudflareinsights|googletagmanager|google-analytics|region1\.google-analytics/.test(config));
+const layoutSource = read("app/layout.tsx");
+check("analytics: layout does not import the removed component", !/components\/analytics/.test(layoutSource));
+check("analytics: layout keeps the first-party beacon", /src="\/telemetry\.js"/.test(layoutSource));
+const telemetrySource = read("public/telemetry.js");
+check("telemetry: first-party beacon is consentless", !/analytics-consent/.test(telemetrySource) && /First-party telemetry/.test(telemetrySource));
+for (const path of ["next.config.ts", "app/layout.tsx", "app/api/feeds/[id]/route.ts", "lib/feed-cache.ts", "lib/feeds/restricted-sources.ts", "README.md"]) {
+  check(`platform neutrality: no Vercel reference in ${path}`, !/vercel/i.test(read(path)));
+}
 
 // 8. Feed resilience and transfer control (verified live 2026-12-03).
 const feedRoute = read("app/api/feeds/[id]/route.ts");
 check("feeds: edge cache headers set", /s-maxage=/.test(feedRoute) && /stale-while-revalidate=/.test(feedRoute));
-check("feeds: Vercel CDN cache header set", /Vercel-CDN-Cache-Control/.test(feedRoute));
+check("feeds: no platform-specific CDN cache header", !/Vercel-CDN-Cache-Control/.test(feedRoute) && /CDN-Cache-Control/.test(feedRoute));
 check("feeds: heavy layers cached for a day", /osmPois:\s*86_400/.test(feedRoute) && /regions:\s*86_400/.test(feedRoute));
 check("feeds: unhealthy responses cached briefly", /UNHEALTHY_TTL_SECONDS\s*=\s*30/.test(feedRoute));
 

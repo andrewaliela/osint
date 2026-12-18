@@ -67,7 +67,7 @@ const en: AboutStrings = {
   introTitle: "What this is",
   introBody: "An independent Open Source Intelligence platform that places public observations from open sources on one globe. It shows the source, state and freshness of every layer, and it draws nothing that a source did not report.",
   maintainerTitle: "Who maintains it",
-  maintainerBody: "Andrew Aliela builds and maintains this as independent work, separate from any company product. It is not operated by Raven Innovations or iyrin. Questions, corrections and source suggestions are welcome by email.",
+  maintainerBody: "Andrew Aliela builds and maintains this as independent work, separate from any company product. It is not operated by any company or product. Questions, corrections and source suggestions are welcome by email.",
   useCasesTitle: "What it is used for",
   useCases: [
     { title: "Investigative journalism and source verification", body: "Check where an event is reported, compare it with an independent source, and keep the provider and collection time attached to every observation." },
@@ -130,7 +130,7 @@ export const aboutStrings: Record<Locale, AboutStrings> = {
     introTitle: "Hii ni nini",
     introBody: "Jukwaa huru la Open Source Intelligence linaloweka taarifa za umma kutoka vyanzo wazi kwenye globu moja. Linaonyesha chanzo, hali na ubichi wa kila safu, na haliweki kitu ambacho chanzo hakikiripoti.",
     maintainerTitle: "Nani anaisimamia",
-    maintainerBody: "Andrew Aliela anaijenga na kuisimamia kama kazi huru, tofauti na bidhaa yoyote ya kampuni. Haiendeshwi na Raven Innovations wala iyrin. Maswali, marekebisho na mapendekezo ya vyanzo yanakaribishwa kwa barua pepe.",
+    maintainerBody: "Andrew Aliela anaijenga na kuisimamia kama kazi huru, tofauti na bidhaa yoyote ya kampuni. Haiendeshwi na kampuni yoyote wala bidhaa yoyote. Maswali, marekebisho na mapendekezo ya vyanzo yanakaribishwa kwa barua pepe.",
     useCasesTitle: "Inatumika kwa nini",
     useCases: [
       { title: "Uandishi wa uchunguzi na uthibitisho wa vyanzo", body: "Angalia mahali tukio linaporipotiwa, linganisha na chanzo huru, na uweke mtoa taarifa na muda wa ukusanyaji kwenye kila taarifa." },
@@ -190,7 +190,7 @@ export const aboutStrings: Record<Locale, AboutStrings> = {
     introTitle: "Ce que c'est",
     introBody: "Une plateforme indépendante de renseignement de sources ouvertes qui place des observations publiques issues de sources ouvertes sur un seul globe. Elle indique la source, l'état et la fraîcheur de chaque couche, et ne dessine rien qu'une source n'ait rapporté.",
     maintainerTitle: "Qui la maintient",
-    maintainerBody: "Andrew Aliela la construit et la maintient comme un travail indépendant, distinct de tout produit d'entreprise. Elle n'est pas exploitée par Raven Innovations ni par iyrin. Questions, corrections et suggestions de sources sont bienvenues par courriel.",
+    maintainerBody: "Andrew Aliela la construit et la maintient comme un travail indépendant, distinct de tout produit d'entreprise. Elle n'est exploitée par aucune entreprise ni aucun produit. Questions, corrections et suggestions de sources sont bienvenues par courriel.",
     useCasesTitle: "À quoi elle sert",
     useCases: [
       { title: "Journalisme d'investigation et vérification des sources", body: "Vérifiez où un événement est signalé, comparez-le avec une source indépendante et gardez le fournisseur et l'heure de collecte attachés à chaque observation." },
@@ -250,7 +250,7 @@ export const aboutStrings: Record<Locale, AboutStrings> = {
     introTitle: "Qué es esto",
     introBody: "Una plataforma independiente de inteligencia de fuentes abiertas que coloca observaciones públicas de fuentes abiertas en un solo globo. Muestra la fuente, el estado y la frescura de cada capa, y no dibuja nada que una fuente no haya informado.",
     maintainerTitle: "Quién la mantiene",
-    maintainerBody: "Andrew Aliela la construye y mantiene como trabajo independiente, separado de cualquier producto de empresa. No la opera Raven Innovations ni iyrin. Las preguntas, correcciones y sugerencias de fuentes son bienvenidas por correo electrónico.",
+    maintainerBody: "Andrew Aliela la construye y mantiene como trabajo independiente, separado de cualquier producto de empresa. No la opera ninguna empresa ni producto. Las preguntas, correcciones y sugerencias de fuentes son bienvenidas por correo electrónico.",
     useCasesTitle: "Para qué se usa",
     useCases: [
       { title: "Periodismo de investigación y verificación de fuentes", body: "Compruebe dónde se informa un evento, compárelo con una fuente independiente y mantenga el proveedor y la hora de recolección junto a cada observación." },
@@ -310,7 +310,7 @@ export const aboutStrings: Record<Locale, AboutStrings> = {
     introTitle: "Was das ist",
     introBody: "Eine unabhängige Open-Source-Intelligence-Plattform, die öffentliche Beobachtungen aus offenen Quellen auf einem Globus zeigt. Sie nennt Quelle, Status und Aktualität jeder Ebene und zeichnet nichts, was eine Quelle nicht gemeldet hat.",
     maintainerTitle: "Wer sie betreibt",
-    maintainerBody: "Andrew Aliela baut und betreibt sie als unabhängige Arbeit, getrennt von jedem Unternehmensprodukt. Sie wird nicht von Raven Innovations oder iyrin betrieben. Fragen, Korrekturen und Quellenvorschläge sind per E-Mail willkommen.",
+    maintainerBody: "Andrew Aliela baut und betreibt sie als unabhängige Arbeit, getrennt von jedem Unternehmensprodukt. Sie wird von keinem Unternehmen und keinem Produkt betrieben. Fragen, Korrekturen und Quellenvorschläge sind per E-Mail willkommen.",
     useCasesTitle: "Wofür sie genutzt wird",
     useCases: [
       { title: "Investigativer Journalismus und Quellenprüfung", body: "Prüfen Sie, wo ein Ereignis gemeldet wird, vergleichen Sie es mit einer unabhängigen Quelle und behalten Sie Anbieter und Erfassungszeit an jeder Beobachtung." },
@@ -370,7 +370,7 @@ export const aboutStrings: Record<Locale, AboutStrings> = {
     introTitle: "これは何か",
     introBody: "公開情報源の観測を一つの地球儀に表示する独立した Open Source Intelligence 基盤です。各レイヤーの情報源、状態、鮮度を示し、情報源が報告していないものは描画しません。",
     maintainerTitle: "運営者",
-    maintainerBody: "Andrew Aliela が企業製品とは別の独立した活動として構築・運営しています。Raven Innovations や iyrin が運営するものではありません。質問、訂正、情報源の提案はメールで受け付けます。",
+    maintainerBody: "Andrew Aliela が企業製品とは別の独立した活動として構築・運営しています。どの企業や製品も運営していません。質問、訂正、情報源の提案はメールで受け付けます。",
     useCasesTitle: "用途",
     useCases: [
       { title: "調査報道と情報源の検証", body: "出来事がどこで報告されているかを確認し、独立した情報源と比較し、各観測に提供元と収集時刻を付けたまま保持します。" },
@@ -430,7 +430,7 @@ export const aboutStrings: Record<Locale, AboutStrings> = {
     introTitle: "O que é isto",
     introBody: "Uma plataforma independente de inteligência de fontes abertas que coloca observações públicas de fontes abertas num único globo. Mostra a fonte, o estado e a atualidade de cada camada, e não desenha nada que uma fonte não tenha reportado.",
     maintainerTitle: "Quem a mantém",
-    maintainerBody: "Andrew Aliela constrói e mantém isto como trabalho independente, separado de qualquer produto de empresa. Não é operado pela Raven Innovations nem pelo iyrin. Perguntas, correções e sugestões de fontes são bem-vindas por email.",
+    maintainerBody: "Andrew Aliela constrói e mantém isto como trabalho independente, separado de qualquer produto de empresa. Não é operado por nenhuma empresa nem produto. Perguntas, correções e sugestões de fontes são bem-vindas por email.",
     useCasesTitle: "Para que serve",
     useCases: [
       { title: "Jornalismo de investigação e verificação de fontes", body: "Verifique onde um evento é reportado, compare com uma fonte independente e mantenha o fornecedor e a hora de recolha ligados a cada observação." },

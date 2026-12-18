@@ -8,9 +8,8 @@ type RouteContext = { params: Promise<{ id: string }> };
 
 /**
  * CDN freshness per layer, in seconds. Responses are public, read-only and
- * contain no user data, so the Vercel edge may serve them directly. This is
- * what keeps Fast Origin Transfer proportional to freshness rather than to the
- * number of visitors: heavy static layers (OSM, regions) are cached for a day.
+ * contain no user data, so a CDN edge may serve them directly. Heavy static
+ * layers (OSM, regions) are cached for a day.
  */
 const CDN_TTL_SECONDS: Record<string, number> = {
   aviation: 60,
@@ -62,7 +61,6 @@ export async function GET(_request: Request, context: RouteContext): Promise<Res
     headers: {
       "Cache-Control": cacheControl,
       "CDN-Cache-Control": cacheControl,
-      "Vercel-CDN-Cache-Control": cacheControl,
       "X-Content-Type-Options": "nosniff",
     },
   });

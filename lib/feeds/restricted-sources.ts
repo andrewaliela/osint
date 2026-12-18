@@ -29,7 +29,7 @@ type AdsbResponse = { ac?: AdsbAircraft[] };
 
 /**
  * OpenSky is unreachable from datacenter egress (connection attempts time out
- * from AWS and Vercel alike), so a live aircraft layer cannot depend on it.
+ * from datacenter egress), so a live aircraft layer cannot depend on it.
  * After a failed attempt the layer serves a real global ADS-B sample from the
  * keyless adsb.lol network for a while instead of timing out on every request.
  */
