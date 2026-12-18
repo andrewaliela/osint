@@ -22,7 +22,7 @@ export function seoMetadata(locale: Locale, path = "/"): Metadata {
     title: d.siteName,
     description: d.siteDescription,
     applicationName: `${site.product.name} OSINT`,
-    authors: [{ name: `${site.product.name} (${site.organization.name})`, url: site.product.url }],
+    authors: [{ name: "Andrew Aliela", url: "https://andrewaliela.com/" }],
     creator: site.product.name,
     publisher: site.organization.name,
     category: "Open-source intelligence",
