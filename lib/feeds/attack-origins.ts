@@ -90,7 +90,7 @@ export async function attackOriginsFeed(): Promise<FeedPayload> {
       "attack-origins",
       SOURCE,
       "key_missing",
-      "CLOUDFLARE_API_TOKEN is not set. Add a Cloudflare API token with the Account → Radar → Read scope; no origin distribution is plotted without it.",
+      "The attack-origin feed key is not set. Add a key with the Radar read scope; no origin distribution is plotted without it.",
     );
   }
   try {

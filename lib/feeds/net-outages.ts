@@ -176,7 +176,7 @@ export async function netOutagesFeed(): Promise<FeedPayload> {
       "net-outages",
       SOURCE,
       "key_missing",
-      "CLOUDFLARE_API_TOKEN is not set. Add a Cloudflare API token with the Account → Radar → Read scope; no outage locations are plotted without it.",
+      "The outage feed key is not set. Add a key with the Radar read scope; no outage locations are plotted without it.",
     );
   }
   try {
