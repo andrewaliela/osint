@@ -18,6 +18,7 @@ import { EXTRA_SOURCES } from "./catalog";
 import { feedFromSources } from "./generic";
 import { feodoFeed, malwareFeed, openMeteoFeed, openskyFeed } from "./restricted-sources";
 import { bulkOsmFeed } from "./bulk";
+import type { ViewWindow } from "../feed-view";
 
 /** `seismicLive` is a client-layer alias for the same USGS feed as `seismic`. */
 export const FEED_ALIASES: Record<string, FeedId> = {
@@ -55,7 +56,7 @@ export const FEED_IDS = [
 
 export type FeedId = (typeof FEED_IDS)[number];
 
-const PROVIDERS: Record<FeedId, () => Promise<FeedPayload>> = {
+const PROVIDERS: Record<FeedId, (view?: ViewWindow) => Promise<FeedPayload>> = {
   seismic: seismicFeed,
   fires: firesFeed,
   satellites: satellitesFeed,
@@ -87,7 +88,7 @@ export function isFeedId(id: string): id is FeedId {
 }
 
 /** Never throws: every request yields a well-formed HTTP-200 payload. */
-export async function getFeed(rawId: string): Promise<FeedPayload> {
+export async function getFeed(rawId: string, view?: ViewWindow): Promise<FeedPayload> {
   const id = FEED_ALIASES[rawId] ?? rawId;
   if (!isFeedId(id)) {
     return emptyPayload(
@@ -101,7 +102,7 @@ export async function getFeed(rawId: string): Promise<FeedPayload> {
   let base: FeedPayload;
   let baseError: string | undefined;
   try {
-    base = await PROVIDERS[id]();
+    base = await PROVIDERS[id](view);
   } catch (error) {
     baseError = safeError(error);
     base = emptyPayload(id, "Primary source unavailable", "unavailable", baseError);

@@ -1,8 +1,11 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { gunzipSync } from "node:zlib";
 import { getCached } from "../feed-cache";
 import { collection, pointFeature, payloadFrom, type FeedFeature, type FeedPayload } from "../feed-contract";
 import { fetchJson } from "../feed-http";
+import { chunkIdsForBbox, type GeodataIndex } from "../geodata-chunks";
+import type { ViewWindow } from "../feed-view";
 
 /**
  * Rate-limit-aware bulk OSM ingestion. Requests are sequential with a 1.2s
@@ -23,6 +26,10 @@ const REGIONS = [
 
 type Element = { type?: string; id?: number; lat?: number; lon?: number; tags?: Record<string, string> };
 type Overpass = { elements?: Element[] };
+type StoredRow = { id: string; lat: number; lon: number; region: string; tags?: Record<string, string> };
+const SOURCE = "OpenStreetMap Overpass bulk precompute (ODbL 1.0)";
+const TTL_MS = 24 * 60 * 60_000;
+const CHUNKS_DIR = path.join(process.cwd(), "data", "local", "osm-chunks");
 
 function categoryOf(tags: Record<string, string>): string {
   if (tags.amenity === "hospital" || tags.healthcare) return "hospital";
@@ -32,23 +39,84 @@ function categoryOf(tags: Record<string, string>): string {
   return "mapped-poi";
 }
 
-export async function bulkOsmFeed(): Promise<FeedPayload> {
-  const value = await getCached("bulk:osm-pois", 24 * 60 * 60_000, async () => {
+function rowFeature(row: StoredRow): FeedFeature {
+  return pointFeature(
+    row.id,
+    row.tags?.name ?? `${categoryOf(row.tags ?? {})} ${row.id}`,
+    `OpenStreetMap mapped feature · ${categoryOf(row.tags ?? {})} · ${row.region} · © OpenStreetMap contributors (ODbL 1.0)`,
+    row.lon,
+    row.lat,
+    categoryOf(row.tags ?? {}),
+  );
+}
+
+let indexPromise: Promise<GeodataIndex | null> | null = null;
+
+async function readIndex(): Promise<GeodataIndex | null> {
+  if (!indexPromise) {
+    indexPromise = (async () => {
+      try {
+        const parsed = JSON.parse(await readFile(path.join(CHUNKS_DIR, "index.json"), "utf8")) as GeodataIndex;
+        if (!Array.isArray(parsed.chunks) || parsed.chunks.length === 0) return null;
+        return parsed;
+      } catch {
+        return null;
+      }
+    })();
+  }
+  return indexPromise;
+}
+
+type ChunkValue = { features: FeedFeature[]; source: string; fetchedAt: string };
+
+async function loadChunk(index: GeodataIndex, id: string): Promise<ChunkValue> {
+  const chunk = index.chunks.find((entry) => entry.id === id);
+  if (!chunk?.file) throw new Error("missing chunk file");
+  return getCached<ChunkValue>(`bulk:osm-chunk:${id}`, TTL_MS, async () => {
+    const gz = await readFile(path.join(CHUNKS_DIR, chunk.file as string));
+    const rows = JSON.parse(gunzipSync(gz).toString("utf8")) as StoredRow[];
+    return {
+      features: rows.map(rowFeature),
+      source: index.source ?? SOURCE,
+      fetchedAt: new Date().toISOString(),
+    };
+  });
+}
+
+async function chunkedBulk(view?: ViewWindow): Promise<FeedPayload | null> {
+  const index = await readIndex();
+  if (!index) return null;
+  const ids = chunkIdsForBbox(index, view?.bbox);
+  const source = index.source ?? SOURCE;
+  if (ids.length === 0) {
+    return payloadFrom("osmPois", { features: collection([]), source, fetchedAt: new Date().toISOString(), state: "live" });
+  }
+  const values = await Promise.all(ids.map((id) => loadChunk(index, id)));
+  const features = values.flatMap((value) => value.features);
+  return payloadFrom("osmPois", {
+    features: collection(features),
+    source,
+    fetchedAt: new Date().toISOString(),
+    state: "live",
+  });
+}
+
+export async function bulkOsmFeed(view?: ViewWindow): Promise<FeedPayload> {
+  try {
+    const chunked = await chunkedBulk(view);
+    if (chunked) return chunked;
+  } catch {
+    // Chunk directory missing or unreadable: fall through to the single file.
+  }
+  const value = await getCached("bulk:osm-pois", TTL_MS, async () => {
     // Prefer a precomputed, provenance-bound artifact produced by `npm run build:bulk`.
     try {
       const text = await readFile(path.join(process.cwd(), "data", "local", "osm-bulk.json"), "utf8");
-      const stored = JSON.parse(text) as { count?: number; features?: Array<{ id: string; lat: number; lon: number; region: string; tags?: Record<string, string> }> };
+      const stored = JSON.parse(text) as { count?: number; features?: StoredRow[] };
       if (stored.count && stored.features?.length) {
         return {
-          features: collection(stored.features.map((row) => pointFeature(
-            row.id,
-            row.tags?.name ?? `${categoryOf(row.tags ?? {})} ${row.id}`,
-            `OpenStreetMap mapped feature · ${categoryOf(row.tags ?? {})} · ${row.region} · © OpenStreetMap contributors (ODbL 1.0)`,
-            row.lon,
-            row.lat,
-            categoryOf(row.tags ?? {}),
-          ))),
-          source: "OpenStreetMap Overpass bulk precompute (ODbL 1.0)",
+          features: collection(stored.features.map(rowFeature)),
+          source: SOURCE,
           fetchedAt: new Date().toISOString(),
         };
       }
@@ -58,7 +126,7 @@ export async function bulkOsmFeed(): Promise<FeedPayload> {
     const features: FeedFeature[] = [];
     const failed: string[] = [];
     for (const [name, south, west, north, east] of REGIONS) {
-      const query = `[out:json][timeout:25];(node["amenity"~"hospital|school|university"](${south},${west},${north},${east});node["power"](${south},${west},${north},${east});node["industrial"](${south},${west},${north},${east}););out ${5000};`;
+      const query = `[out:json][timeout:25];(node["amenity"~"hospital|school|university"](${south},${west},${north},${east});node["power"](${south},${west},${north},${east});node["industrial"](${south},${west},${north},${east}););out 5000;`;
       try {
         const data = await fetchJson<Overpass>(
           `https://overpass-api.de/api/interpreter?data=${encodeURIComponent(query)}`,

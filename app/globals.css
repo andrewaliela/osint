@@ -127,97 +127,55 @@ body {
    removed by OsintGlobe after MapLibre paints a frame (or after a hard
    deadline), so it can never become a permanent screen.
 --------------------------------------------------------------------------- */
-.osint-loader {
+.osint-boot-note {
   position: fixed;
-  inset: 0;
-  z-index: 60;
-  display: flex;
-  flex-direction: column;
+  left: 50%;
+  bottom: 3.5rem;
+  z-index: 30;
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 0.85rem;
-  padding: 1.5rem;
-  text-align: center;
-  background: radial-gradient(circle at 50% 42%, #0b1b2e 0%, #050811 46%, #04040a 100%);
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
-  transition: opacity 700ms ease, visibility 700ms ease;
-}
-.osint-loader--leaving { opacity: 0; visibility: hidden; pointer-events: none; }
-.osint-loader__infographic {
-  position: relative;
-  width: min(62vmin, 440px);
-  aspect-ratio: 1;
-  display: grid;
-  place-items: center;
-}
-
-
-.osint-loader__center {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1.35rem;
-  width: 100%;
-  padding: 1rem 1.25rem;
-  line-height: 1.6;
-}
-.osint-loader__halo {
-  position: absolute;
-  inset: 0;
-  border: 1px solid rgba(0, 229, 255, 0.18);
-  border-radius: 50%;
-  box-shadow: 0 0 60px rgba(0, 229, 255, 0.07), inset 0 0 60px rgba(0, 229, 255, 0.05);
-  animation: osint-halo 3.4s ease-in-out infinite;
-}
-.osint-loader__halo::after {
-  content: "";
-  position: absolute;
-  inset: 14%;
-  border: 1px dashed rgba(212, 175, 55, 0.22);
-  border-radius: 50%;
-}
-
-
-.osint-loader__scan {
-  position: absolute;
-  z-index: 2;
-  left: 0; right: 0;
-  top: -20%; height: 20%;
-  background: linear-gradient(180deg, transparent, rgba(0, 229, 255, 0.18), transparent);
+  gap: 0.45rem;
+  max-width: calc(100vw - 2rem);
+  padding: 0.35rem 0.7rem;
+  border: 1px solid rgba(0, 229, 255, 0.22);
+  border-radius: 999px;
+  background: rgba(4, 8, 17, 0.82);
+  color: #7dd3fc;
+  font-family: var(--font-hud-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
   pointer-events: none;
-  animation: osint-scan 2.6s linear infinite;
+  transform: translateX(-50%);
+  backdrop-filter: blur(6px);
 }
-@keyframes osint-halo {
-  0%, 100% { transform: scale(0.96); opacity: 0.55; }
-  50% { transform: scale(1.04); opacity: 1; }
+.osint-boot-note--failed {
+  border-color: rgba(244, 63, 94, 0.35);
+  color: #fda4af;
 }
-@keyframes osint-scan {
-  0% { top: -20%; }
-  100% { top: 100%; }
+.osint-boot-note__dot {
+  width: 0.4rem;
+  height: 0.4rem;
+  flex: none;
+  border-radius: 999px;
+  background: currentColor;
+  animation: osint-boot-pulse 1.4s ease-in-out infinite;
 }
-.osint-loader__brand { font-size: 10px; letter-spacing: 0.22em; color: #d4af37; text-align: center; }
-.osint-loader__track { width: min(64vw, 230px); height: 2px; overflow: hidden; background: rgba(255, 255, 255, 0.12); }
-.osint-loader__bar {
-  display: block;
-  height: 100%;
-  width: 38%;
-  background: linear-gradient(90deg, #d4af37, #00e5ff);
-  animation: osint-progress 1.9s ease-in-out infinite;
+.osint-boot-note--failed .osint-boot-note__dot {
+  animation: none;
 }
-.osint-loader__status { min-height: 1.2em; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: #7dd3fc; }
-
-@keyframes osint-progress {
-  0% { transform: translateX(-110%); }
-  100% { transform: translateX(300%); }
+.osint-boot-note__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@keyframes osint-boot-pulse {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .osint-loader__halo, .osint-loader__scan, .osint-loader__bar { animation: none; }
-  .osint-loader__bar { width: 100%; }
+  .osint-boot-note__dot { animation: none; }
 }
 
 /* ---------------------------------------------------------------------------

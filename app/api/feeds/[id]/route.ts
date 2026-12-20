@@ -1,4 +1,5 @@
 import { getFeed } from "@/lib/feeds";
+import { filterFeedToView, parseViewParams } from "@/lib/feed-view";
 
 // Feed data is request-time; pages remain statically prerenderable.
 export const dynamic = "force-dynamic";
@@ -49,10 +50,11 @@ const UNHEALTHY_TTL_SECONDS = 30;
  * Transport/provider failures are reported in the body; upstream
  * errors and credentials are never returned.
  */
-export async function GET(_request: Request, context: RouteContext): Promise<Response> {
+export async function GET(request: Request, context: RouteContext): Promise<Response> {
   const { id } = await context.params;
   const feedId = decodeURIComponent(id);
-  const payload = await getFeed(feedId);
+  const view = parseViewParams(new URL(request.url).searchParams);
+  const payload = filterFeedToView(await getFeed(feedId, view), view);
   const healthy = payload.state === "live" || payload.state === "degraded";
   const ttl = healthy ? (CDN_TTL_SECONDS[feedId] ?? DEFAULT_TTL_SECONDS) : UNHEALTHY_TTL_SECONDS;
   const cacheControl = `public, max-age=0, s-maxage=${ttl}, stale-while-revalidate=${ttl * 2}`;

@@ -66,6 +66,23 @@ export type SnapshotSummary = {
 };
 
 /**
+ * Manifest for progressive loading: the same summary the HTML uses, without
+ * any feature collections. The client requests individual layers after this.
+ */
+export async function readSnapshotManifest(): Promise<SnapshotSummary | null> {
+  return readSnapshotSummary();
+}
+
+/** One labelled capture layer, or null for an unknown/empty layer. */
+export async function readSnapshotLayer(id: string): Promise<SnapshotLayer | null> {
+  const snapshot = await readDemonstrationSnapshot();
+  if (!snapshot) return null;
+  const layer = snapshot.layers[id];
+  if (!layer || !Array.isArray(layer.features?.features) || layer.features.features.length === 0) return null;
+  return layer;
+}
+
+/**
  * Read the bundled capture for server rendering. The page prints this summary
  * in its HTML so a reader without JavaScript still sees that a labelled
  * demonstration capture exists, when it was taken and what it holds. It is the

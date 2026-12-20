@@ -3,14 +3,15 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "predev": "node scripts/prepare-map-worker.mjs",
+    "predev": "node scripts/prepare-map-worker.mjs && node scripts/build-geodata-chunks.mjs",
     "dev": "next dev",
     "build:bulk": "node scripts/build-bulk-geodata.mjs",
-    "prebuild": "node scripts/prepare-map-worker.mjs && node scripts/capture-snapshot.mjs",
+    "prebuild": "node scripts/prepare-map-worker.mjs && node scripts/build-geodata-chunks.mjs && node scripts/capture-snapshot.mjs",
     "snapshot": "node scripts/capture-snapshot.mjs --force",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "geodata": "node scripts/build-geodata-chunks.mjs"
   },
   "dependencies": {
     "fflate": "^0.8.3",

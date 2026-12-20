@@ -14,6 +14,14 @@ It renders live data across 25 toggleable layers sourced through server-side `/a
 
 Feed states are: `live` (fresh upstream response), `degraded` (a lower-fidelity fallback or last-good data was used), `stale` (refresh failed; last good observation served with its original timestamp), `unavailable` (no data and no cached value) and `key_missing` (keyed source has no key). A client-only `loading` state means no answer yet, and `snapshot` marks the bundled demonstration capture. No substitute records are fabricated, and nothing is presented as live collection unless a live source supplied it.
 
+## Progressive boot and performance
+
+The HUD and globe shell render immediately; a compact non-blocking status note reports map preparation and never covers the viewport. The basemap style is installed as soon as the style JSON is ready, without waiting for glyphs, vector tiles or optional satellite imagery. Satellite imagery is added on idle and remains an optional layer.
+
+Feeds are viewport-aware. The browser sends `bbox=west,south,east,north&zoom=z` to `/api/feeds/{id}`; the server keeps observations intersecting the view and applies deterministic marker budgets by zoom band (500 up to z3, 2,000 up to z5, 6,000 up to z7, 15,000 above). Subsets are real observations selected evenly; no record is invented or moved. Requests without `bbox`/`zoom` keep the full feed contract for capture and contract checks. Only active layers are polled, in a bounded queue (four parallel requests), and panning/zooming refreshes active layers when the camera settles. The client never sends `cache: "no-store"`, so CDN and browser caching remain effective.
+
+The largest local dataset (`data/local/osm-bulk.json`) is split by `scripts/build-geodata-chunks.mjs` (run by `predev`/`prebuild`) into gzip-compressed world cells under `data/local/osm-chunks/`, which are generated and not committed. The OSM feed loads only cells intersecting the requested view; the original file is a fallback when generated cells are absent.
+
 ## Demonstration snapshot and health
 
 A cold load used to show every layer empty until a provider answered, which read as a total outage. The build now bundles one real capture:
@@ -21,7 +29,7 @@ A cold load used to show every layer empty until a provider answered, which read
 - `scripts/capture-snapshot.mjs` requests each layer from the same feed API and stores bounded responses in `data/snapshot/demonstration-snapshot.json` with a real `capturedAt` and each layer's original `fetchedAt`.
 - `prebuild` runs the script in reuse-if-recent mode: a snapshot younger than 14 days is bundled unchanged; an older or missing one triggers one real capture. A capture only replaces the file when at least five layers return observations, so a broken upstream cannot wipe the demo.
 - `npm run snapshot` forces a fresh capture. `SNAPSHOT_BASE_URL` selects the server to capture from; use the local production build to include the static reference layers.
-- `/api/snapshot` serves the file. The client applies it only to layers that have not already answered live, labels them `SNAPSHOT` with the capture time, and replaces them layer by layer as live answers arrive. A build with no capture serves `{ layers: {} }` and draws nothing extra.
+- `/api/snapshot` serves the complete capture. `/api/snapshot/manifest` returns only the capture metadata and layer summaries, and `/api/snapshot/{layerId}` returns one layer; the client uses these two endpoints to stream the capture layer by layer after the shell is interactive. It applies a layer only when that layer has not already answered live, labels it `SNAPSHOT` with the capture time, and replaces it when a live answer arrives. A build with no capture serves an empty manifest and draws nothing extra.
 
 The **health strip** separates integration health (did the provider answer?) from observation availability (did it return data?) and shows the latest successful collection. The About drawer repeats this as a per-layer table with provider, state, observation count and last collection. One unreachable provider is never presented as a platform outage.
 
@@ -82,9 +90,13 @@ Do **not** add a `NEXT_PUBLIC_` prefix to any of these keys. A missing or blank 
 ```bash
 node scripts/check-secrets.mjs
 node scripts/check-i18n.mjs
+node --test scripts/check-performance.mjs
+node scripts/check-default-view.mjs
 npm run lint
 npm run build
 ```
+
+Performance target: LCP under 2.5 s and globe interactive under 3 s on desktop and mobile cold loads. The regression guard `scripts/check-performance.mjs` covers viewport filtering, zoom budgets, progressive snapshot access, geodata chunk selection and the non-blocking boot guards; browser measurements are recorded per change with desktop/mobile and throttled-network runs.
 
 The build prerenders all seven locale pages and emits the request-time `/api/feeds/*`, `/api/geocode`, `/api/cctv/frame`, `/api/snapshot` and `/health` handlers. Browser verification uses `next start` and headless Chrome at 1440x900, 1280x720 and 390x844, checking page and console errors, fullscreen geometry, language control visibility, the About drawer, the health strip, feed-state chips and the snapshot label.
 

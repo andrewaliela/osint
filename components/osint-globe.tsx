@@ -317,6 +317,34 @@ const DEFAULT_ON: LayerId[] = [
   "nuclear", "feodo", "cyber", "malware", "conflict",
   "netOutages", "attackOrigins", "fires",
 ];
+
+/** Light layers first; the heavy global layers join the bounded queue later. */
+const FEED_LOAD_ORDER: readonly LayerId[] = [
+  "fires", "seismic", "seismicLive", "weather", "news", "conflict", "cyber",
+  "malware", "feodo", "openMeteo", "netOutages", "attackOrigins", "radio",
+  "nuclear", "maritime", "aviation", "opensky", "cctv", "satellites",
+  "traffic", "infrastructure", "regions", "osmPois",
+];
+
+/** Bounded concurrency: never burst every layer at the server at once. */
+const MAX_PARALLEL_FEEDS = 4;
+
+/** Current viewport and zoom as a query string for viewport-aware feeds. */
+function viewQueryFor(map: maplibregl.Map | null): string {
+  if (!map) return "zoom=2";
+  try {
+    const bounds = map.getBounds();
+    const clamp = (value: number, limit: number) => Math.max(-limit, Math.min(limit, value));
+    const west = clamp(bounds.getWest(), 360);
+    const east = clamp(bounds.getEast(), 360);
+    const south = clamp(bounds.getSouth(), 90);
+    const north = clamp(bounds.getNorth(), 90);
+    const zoom = Math.max(0, Math.min(22, map.getZoom()));
+    return `bbox=${west.toFixed(3)},${south.toFixed(3)},${east.toFixed(3)},${north.toFixed(3)}&zoom=${zoom.toFixed(2)}`;
+  } catch {
+    return "zoom=2";
+  }
+}
 const DEFAULT_ACTIVE = Object.fromEntries(
   LAYER_IDS.map((id) => [id, DEFAULT_ON.includes(id)]),
 ) as Record<LayerId, boolean>;
@@ -429,7 +457,6 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
 
   const [ready, setReady] = useState(false);
   const [mapFrameReady, setMapFrameReady] = useState(false);
-  const [mapPaintReady, setMapPaintReady] = useState(false);
   const [loaderState, setLoaderState] = useState<LoaderState>("loading");
   const [panelOpen, setPanelOpen] = useState(false);
   // The desktop layer rail opens expanded; the mobile drawer stays closed
@@ -452,6 +479,8 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   const [feeds, setFeeds] = useState<Record<LayerId, LayerFeed>>(initialFeeds);
   const feedsRef = useRef(feeds);
   const liveResolvedRef = useRef<Set<LayerId>>(new Set());
+  const loadNowRef = useRef<((id: LayerId) => void) | null>(null);
+  const refreshViewRef = useRef<(() => void) | null>(null);
   const [snapshotMeta, setSnapshotMeta] = useState<SnapshotMeta | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [aboutFocus, setAboutFocus] = useState<"top" | "health">("top");
@@ -540,11 +569,11 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     if (loaderState === "loading") {
       const deadline = window.setTimeout(() => {
         setLoaderState((current) => (current === "loading" ? "degraded" : current));
-      }, 15_000);
+      }, 12_000);
       return () => window.clearTimeout(deadline);
     }
     if (loaderState === "ready" || loaderState === "degraded") {
-      const cleanup = window.setTimeout(() => setLoaderState("done"), 850);
+      const cleanup = window.setTimeout(() => setLoaderState("done"), 250);
       return () => window.clearTimeout(cleanup);
     }
   }, [loaderState]);
@@ -879,15 +908,26 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
 
     let cancelled = false;
     let phase = 0;
+    let installedForStyle = false;
+    let moveTimer: number | null = null;
+    let readyTime = 0;
 
     maplibregl.setWorkerUrl(`/vendor/maplibre/${maplibregl.getVersion()}/maplibre-gl-worker.mjs`);
+
+    // Open near the visitor without a permission prompt. Reuse the same zoom
+    // 2.0 used by the reset control. Resolve the centre before creating the
+    // map so the first requested viewport is already the right one.
+    const initialView = resolveInitialCenter({
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      permissionState: "prompt",
+    });
 
     let map: maplibregl.Map;
     try {
       map = new maplibregl.Map({
         container,
         style: ONLINE_STYLE_URL,
-        center: [18, 2],
+        center: initialView.center,
         zoom: 2.0,
         minZoom: 0.4,
         maxZoom: 18,
@@ -902,14 +942,18 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     // style-ready handler below, together with all style-dependent layers.
     mapRef.current = map;
 
-    // Open near the visitor without a permission prompt. Reuse the same zoom
-    // 2.0 used by the initial map and the reset control.
-    const initialView = resolveInitialCenter({
-      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      permissionState: "prompt",
-    });
-    map.flyTo({ center: initialView.center, zoom: 2.0, duration: 0, essential: true });
-
+    // Viewport-aware feeds refresh after the camera settles, not on every frame.
+    // Programmatic set-up moves during the first second are not user pans.
+    const onMoveEnd = () => {
+      if (cancelled) return;
+      if (!readyTime || Date.now() - readyTime < 1200) return;
+      if (moveTimer !== null) window.clearTimeout(moveTimer);
+      moveTimer = window.setTimeout(() => {
+        moveTimer = null;
+        if (!cancelled) refreshViewRef.current?.();
+      }, 350);
+    };
+    map.on("moveend", onMoveEnd);
 
     // Style watchdog: if the keyless basemap cannot be reached, swap to the
     // minimal offline style and mark the state DEGRADED in the HUD.
@@ -917,6 +961,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       if (!styleReadyRef.current && !offlineRef.current) {
         offlineRef.current = true;
         setOfflineStyle(true);
+        installedForStyle = false;
         try {
           map.setStyle(OFFLINE_STYLE);
         } catch {
@@ -1178,32 +1223,20 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     }
 
     const onStyleReady = () => {
-      if (cancelled) return;
+      if (cancelled || installedForStyle) return;
+      installedForStyle = true;
       window.clearTimeout(watchdog);
       styleReadyRef.current = true;
-      if (!map.isStyleLoaded()) {
-        window.setTimeout(() => {
-          if (!cancelled) onStyleReady();
-        }, 150);
-        return;
-      }
       // Register the legend glyphs before adding symbol layers that reference
-      // them. Both `load` and `style.load` may arrive; installLayers and the
-      // image guard are idempotent, so the duplicate pass is harmless.
+      // them. Style events mark the JSON style as ready; waiting for every
+      // remote glyph or imagery tile would hide the usability of the globe
+      // behind slow third-party tiles.
       void installIconImages(map).then(() => {
         if (cancelled) return;
         try {
           map.resize();
           map.easeTo({ padding: { top: 130, bottom: 40, left: 0, right: 0 }, duration: 0 });
           installLayers(map);
-          applyImagery(map, imageryRef.current);
-          let attempts = 0;
-          const reveal = () => {
-            attempts += 1;
-            if (map.isSourceLoaded("satellite-imagery") || attempts > 30) setMapPaintReady(true);
-            else window.setTimeout(reveal, 150);
-          };
-          reveal();
           applyTerrain(map, terrainRef.current);
           applyVisibility(map, activeRef.current);
           for (const id of LAYER_IDS) applyLayerData(map, id, feedsRef.current[id].collection);
@@ -1215,9 +1248,18 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
           setMapUnavailable(true);
           return;
         }
+        readyTime = Date.now();
         setReady(true);
-        // Two animation frames after `load` is enough to know a real frame was
-        // painted. Only then is it safe to remove the boot graphic.
+        // Satellite imagery is optional decoration: add it when the browser
+        // is idle, after the basemap and HUD are already usable.
+        const addImagery = () => {
+          if (!cancelled) applyImagery(map, imageryRef.current);
+        };
+        const idle = (window as Window & { requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number }).requestIdleCallback;
+        if (typeof idle === "function") idle(addImagery, { timeout: 1500 });
+        else window.setTimeout(addImagery, 500);
+        // Two animation frames after the style is installed is enough to know
+        // a real frame was painted.
         requestAnimationFrame(() => {
           requestAnimationFrame(() => {
             if (!cancelled) setMapFrameReady(true);
@@ -1233,6 +1275,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       if (offlineRef.current) return;
       offlineRef.current = true;
       setOfflineStyle(true);
+      installedForStyle = false;
       try {
         map.setStyle(OFFLINE_STYLE);
       } catch {
@@ -1247,7 +1290,9 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     return () => {
       cancelled = true;
       window.clearTimeout(watchdog);
+      if (moveTimer !== null) window.clearTimeout(moveTimer);
       window.clearInterval(pulseTimer);
+      map.off("moveend", onMoveEnd);
       popupRef.current?.remove();
       popupRef.current = null;
       mapRef.current = null;
@@ -1259,7 +1304,6 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       offlineRef.current = false;
       setReady(false);
       setMapFrameReady(false);
-      setMapPaintReady(false);
       map.remove();
     };
   }, [applyImagery, applyLayerData, applyTerrain, applyVisibility, installIconImages, pushFeed, selectSatellite, syncSatelliteLayer]);
@@ -1374,28 +1418,54 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   }, [ready]);
 
   // Feed client -----------------------------------------------------------
-  // One generic fetch per layer. Every request has its own AbortController
-  // deadline, an in-flight guard against duplicate polls, and a last-good
-  // fallback that is always marked degraded/unavailable, never live.
+  // One bounded queue for viewport-aware layer requests. Each request has its
+  // own deadline and in-flight guard, and only active layers are polled. Pan
+  // and zoom changes refresh active layers for the new view.
   useEffect(() => {
+    // Start progressive data only once the shell is interactive (or the map
+    // is unavailable); it never blocks the basemap, HUD or first frame.
+    if (!ready && !mapUnavailable) return;
     let cancelled = false;
     const controllers = new Map<LayerId, AbortController>();
     const inFlight = new Set<LayerId>();
+    const queued = new Set<LayerId>();
+    const reloadAfter = new Set<LayerId>();
+    const queue: LayerId[] = [];
     const timeouts: number[] = [];
     const intervals: number[] = [];
+    let active = 0;
 
-    async function load(id: LayerId) {
-      if (inFlight.has(id)) return;
+    function pump() {
+      while (active < MAX_PARALLEL_FEEDS && queue.length > 0) {
+        const id = queue.shift() as LayerId;
+        queued.delete(id);
+        if (cancelled || inFlight.has(id)) continue;
+        void runLoad(id);
+      }
+    }
+
+    function enqueue(id: LayerId) {
+      if (cancelled || LICENSING_EXCLUDED.has(id)) return;
+      if (inFlight.has(id)) {
+        reloadAfter.add(id);
+        return;
+      }
+      if (queued.has(id)) return;
+      queued.add(id);
+      queue.push(id);
+      pump();
+    }
+
+    async function runLoad(id: LayerId) {
       inFlight.add(id);
-      controllers.get(id)?.abort();
+      active += 1;
       const controller = new AbortController();
       controllers.set(id, controller);
       const deadline = window.setTimeout(() => controller.abort(), FEED_TIMEOUT_MS);
 
       try {
-        const response = await fetch(`/api/feeds/${encodeURIComponent(id)}`, {
+        const response = await fetch(`/api/feeds/${encodeURIComponent(id)}?${viewQueryFor(mapRef.current)}`, {
           signal: controller.signal,
-          cache: "no-store",
           headers: { Accept: "application/json" },
         });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -1432,55 +1502,115 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         window.clearTimeout(deadline);
         if (controllers.get(id) === controller) controllers.delete(id);
         inFlight.delete(id);
+        active -= 1;
+        if (!cancelled) {
+          pump();
+          if (reloadAfter.has(id)) {
+            reloadAfter.delete(id);
+            if (activeRef.current[id] && !LICENSING_EXCLUDED.has(id)) enqueue(id);
+          }
+        }
       }
     }
 
-    for (const [index, id] of LAYER_IDS.entries()) {
-      // A small stagger avoids an 11-request burst on first paint.
-      timeouts.push(window.setTimeout(() => { if (!cancelled) void load(id); }, index * 120));
-      intervals.push(window.setInterval(() => { if (!cancelled) void load(id); }, FEED_INTERVAL_MS[id]));
+    loadNowRef.current = (id) => enqueue(id);
+    refreshViewRef.current = () => {
+      for (const id of LAYER_IDS) {
+        if (activeRef.current[id]) enqueue(id);
+      }
+    };
+
+    // Only active layers are fetched at startup, lightest first.
+    for (const [index, id] of FEED_LOAD_ORDER.entries()) {
+      if (!activeRef.current[id]) continue;
+      timeouts.push(window.setTimeout(() => {
+        if (!cancelled && activeRef.current[id]) enqueue(id);
+      }, index * 80));
+    }
+    for (const id of LAYER_IDS) {
+      if (LICENSING_EXCLUDED.has(id)) continue;
+      intervals.push(window.setInterval(() => {
+        if (!cancelled && activeRef.current[id]) enqueue(id);
+      }, FEED_INTERVAL_MS[id]));
     }
 
     return () => {
       cancelled = true;
+      loadNowRef.current = null;
+      refreshViewRef.current = null;
       for (const timer of timeouts) window.clearTimeout(timer);
       for (const timer of intervals) window.clearInterval(timer);
       for (const controller of controllers.values()) controller.abort();
       controllers.clear();
       inFlight.clear();
+      queued.clear();
+      queue.length = 0;
     };
-  }, [commit]);
+  }, [commit, ready, mapUnavailable]);
 
   // Demonstration capture --------------------------------------------------
-  // A real, time-stamped capture bundled with this build. It is requested once
-  // per visit and applied only to layers that have not answered live yet, so a
-  // fast provider is never replaced by older demonstration data.
+  // Fetch the small manifest first, then each real layer progressively. A
+  // layer that already answered live is never replaced by older capture data.
   useEffect(() => {
+    if (!ready && !mapUnavailable) return;
     let cancelled = false;
-    const controller = new AbortController();
+    const controllers: AbortController[] = [];
     void (async () => {
       try {
-        const response = await fetch("/api/snapshot", {
-          signal: controller.signal,
-          headers: { Accept: "application/json" },
-        });
+        const response = await fetch("/api/snapshot/manifest", { headers: { Accept: "application/json" } });
         if (!response.ok) return;
-        const data = await response.json() as {
+        const manifest = await response.json() as {
           capturedAt?: string | null;
           observations?: number;
-          layers?: Record<string, SnapshotLayer>;
+          layers?: Array<{ id?: string; count?: number }>;
         };
-        if (cancelled || !data?.capturedAt || !data.layers) return;
-        const rows = Object.entries(data.layers)
-          .filter(([id, row]) => (LAYER_IDS as readonly string[]).includes(id) && (row?.features?.features?.length ?? 0) > 0)
-          .map(([id, row]) => [id as LayerId, row] as const);
+        if (cancelled || !manifest?.capturedAt || !Array.isArray(manifest.layers)) return;
+        const rows = manifest.layers
+          .filter((row) => typeof row?.id === "string" && (LAYER_IDS as readonly string[]).includes(row.id) && Number(row.count) > 0)
+          .map((row) => row.id as LayerId);
         if (!rows.length) return;
+        // Active layers first; inactive layers still receive the labelled
+        // capture shortly after, without live polling.
+        const ordered = rows.slice().sort(
+          (a, b) => Number(Boolean(activeRef.current[b])) - Number(Boolean(activeRef.current[a])),
+        );
         setSnapshotMeta({
-          capturedAt: data.capturedAt,
+          capturedAt: manifest.capturedAt,
           layers: rows.length,
-          observations: Number(data.observations) || rows.reduce((sum, [, row]) => sum + row.features.features.length, 0),
+          observations: Number(manifest.observations) || 0,
         });
-        for (const [id, row] of rows) applySnapshotLayer(id, row);
+        let cursor = 0;
+        async function worker() {
+          for (;;) {
+            if (cancelled) return;
+            const id = ordered[cursor++] as LayerId | undefined;
+            if (!id) return;
+            const controller = new AbortController();
+            controllers.push(controller);
+            try {
+              const layerResponse = await fetch(`/api/snapshot/${encodeURIComponent(id)}`, {
+                signal: controller.signal,
+                headers: { Accept: "application/json" },
+              });
+              if (!layerResponse.ok) continue;
+              const data = await layerResponse.json() as {
+                source?: string;
+                fetchedAt?: string;
+                features?: SnapshotLayer["features"];
+              };
+              if (cancelled || !data?.features || !data?.fetchedAt) continue;
+              if (liveResolvedRef.current.has(id)) continue;
+              applySnapshotLayer(id, {
+                source: typeof data.source === "string" ? data.source : "",
+                fetchedAt: data.fetchedAt,
+                features: data.features,
+              });
+            } catch {
+              // A missing layer leaves the live state in place.
+            }
+          }
+        }
+        await Promise.all([worker(), worker(), worker()]);
       } catch {
         // No capture or no network: the layer catalogue and health panel
         // remain, and no observation is invented.
@@ -1488,9 +1618,9 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     })();
     return () => {
       cancelled = true;
-      controller.abort();
+      for (const controller of controllers) controller.abort();
     };
-  }, [applySnapshotLayer]);
+  }, [applySnapshotLayer, ready, mapUnavailable]);
 
   useEffect(() => {
     const tick = () => setZulu(new Date().toISOString().slice(11, 19));
@@ -1642,7 +1772,9 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   }, [ready]);
 
   function toggleLayer(id: LayerId) {
+    const turningOn = !activeLayers[id];
     setActiveLayers((previous) => ({ ...previous, [id]: !previous[id] }));
+    if (turningOn) loadNowRef.current?.(id);
     pushFeed(`${dictionaryRef.current.layerNames[id]} · #${counts[id]}`);
   }
 
@@ -1654,6 +1786,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       for (const layer of rows) next[layer.id] = !anyOn;
       return next;
     });
+    if (!anyOn) for (const layer of rows) loadNowRef.current?.(layer.id);
   }
 
   function toggleSubLayer(id: string) {
@@ -1928,7 +2061,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       <div
         ref={containerRef}
         className="absolute inset-0"
-        style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, width: "100%", height: "100%", opacity: mapPaintReady ? 1 : 0, transition: "opacity 350ms ease" }}
+        style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, width: "100%", height: "100%" }}
         aria-hidden="true"
       />
 

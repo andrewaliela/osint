@@ -15,12 +15,13 @@ function check(label, condition, detail = "") {
   }
 }
 
-// 1. No load-time hologram/globe artifact or scan sweep.
+// 1. No blocking loader, hologram/globe artifact or scan sweep: the shell and
+//    HUD render immediately and only a small non-blocking status note remains.
 const overlay = read("components/loading-overlay.tsx");
-check("loader: circular glow effect present", /osint-loader__halo/.test(overlay));
-check("loader: full-screen scan effect present", /osint-loader__scan/.test(overlay));
+check("loader: no halo or scan sweep", !/osint-loader__halo|osint-loader__scan/.test(overlay));
+check("loader: compact boot note", /osint-boot-note/.test(overlay));
 const loaderCss = uncomment(read("app/globals.css"));
-check("loader: glow/scan animations defined", /@keyframes osint-halo/.test(loaderCss) && /@keyframes osint-scan/.test(loaderCss));
+check("loader: boot note is not a full-screen fixed overlay", /\.osint-boot-note\s*\{/.test(loaderCss) && !/\.osint-loader\s*\{[^}]*position:\s*fixed/s.test(loaderCss));
 
 // 2. Fires is on by default.
 const globe = read("components/osint-globe.tsx");
