@@ -50,7 +50,7 @@ npm run dev
 
 `npm run predev`/`prebuild` copy the pinned MapLibre worker and its shared module into `public/vendor/maplibre/6.7.0/`. These files are committed so a build that skips lifecycle scripts still serves a working map. The client calls `maplibregl.setWorkerUrl()` against that local path; no CDN worker and no API key are used.
 
-`npm run build && npm run start` serves the production build locally on port 3000. The production image runs `next start` behind Traefik.
+`npm run build && npm run start` serves the production build locally on port 3000. The production image runs `next start`.
 
 The security policy in `next.config.ts` keeps the existing hardening and a narrow `connect-src` allowlist for the basemap, satellite imagery, terrain and the optional USGS feed, plus an explicit `worker-src 'self'`. No other origin is granted script, style, font or network access.
 
@@ -102,7 +102,7 @@ The build prerenders all seven locale pages and emits the request-time `/api/fee
 
 ## Deployment
 
-The public site is hosted at `osint.andrewaliela.com`.
+The public site is `osint.andrewaliela.com`. The repository keeps `main` only; validated `main` commits are promoted by operator pins. The image copies the unencumbered static reference data and the bundled snapshot into the runtime container; the TeleGeography cable files are not copied or served because that data licence is not held.
 
 ## Documentation
 
