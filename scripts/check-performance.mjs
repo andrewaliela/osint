@@ -77,6 +77,17 @@ test("snapshot manifest is small and per-layer reads return real labelled layers
   assert.equal(await readSnapshotLayer("not-a-real-layer"), null);
 });
 
+test("map layers install on style JSON without waiting for basemap resources", () => {
+  const globe = source("components/osint-globe.tsx");
+  const installStart = globe.indexOf("function installLayers");
+  const readyStart = globe.indexOf("const onStyleReady");
+  assert.ok(installStart > 0 && readyStart > installStart, "installLayers and onStyleReady must exist");
+  const installBody = globe.slice(installStart, readyStart);
+  assert.ok(!/if\s*\(\s*!?[^)]*isStyleLoaded\(\)\s*\)\s*return/.test(installBody), "installLayers must not return early while the style sprite/tiles are still loading");
+  assert.ok(installBody.includes('getSource("osint-terminator")'), "installLayers must keep its own installed guard");
+  assert.ok(globe.includes("void installIconImages(map)"), "legend glyphs load in the background after layers are installed");
+});
+
 test("progressive boot guards: no blocking loader, no satellite-imagery wait, viewport requests, progressive snapshot", () => {
   const globe = source("components/osint-globe.tsx");
   const overlay = source("components/loading-overlay.tsx");

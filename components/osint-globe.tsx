@@ -979,7 +979,10 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     }, 550);
 
     function installLayers(target: maplibregl.Map) {
-      if (!target.isStyleLoaded()) return;
+      // `style.load` fires as soon as the style JSON is installed, while the
+      // basemap sprite and tiles may still be loading; `isStyleLoaded()` is
+      // false then. addSource/addLayer only require the style JSON itself, so
+      // install on the style-ready event and use our own source as the guard.
       if (target.getSource("osint-terminator")) return;
 
       const terminator = solarTerminator(new Date());
