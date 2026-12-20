@@ -1227,43 +1227,42 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       installedForStyle = true;
       window.clearTimeout(watchdog);
       styleReadyRef.current = true;
-      // Register the legend glyphs before adding symbol layers that reference
-      // them. Style events mark the JSON style as ready; waiting for every
-      // remote glyph or imagery tile would hide the usability of the globe
-      // behind slow third-party tiles.
+      // Lay down the layers as soon as the style JSON is ready. Legend glyphs
+      // load in the background and repaint when they arrive, so 35 small image
+      // requests never delay the map becoming interactive.
+      try {
+        map.resize();
+        map.easeTo({ padding: { top: 130, bottom: 40, left: 0, right: 0 }, duration: 0 });
+        installLayers(map);
+        applyTerrain(map, terrainRef.current);
+        applyVisibility(map, activeRef.current);
+        for (const id of LAYER_IDS) applyLayerData(map, id, feedsRef.current[id].collection);
+        // The style is ready now, so projection changes are safe here. The
+        // globe is the default view; the tool rail can switch to mercator.
+        const requested = projectionRef.current;
+        if (map.getProjection()?.type !== requested) map.setProjection({ type: requested });
+      } catch {
+        setMapUnavailable(true);
+        return;
+      }
+      readyTime = Date.now();
+      setReady(true);
       void installIconImages(map).then(() => {
-        if (cancelled) return;
-        try {
-          map.resize();
-          map.easeTo({ padding: { top: 130, bottom: 40, left: 0, right: 0 }, duration: 0 });
-          installLayers(map);
-          applyTerrain(map, terrainRef.current);
-          applyVisibility(map, activeRef.current);
-          for (const id of LAYER_IDS) applyLayerData(map, id, feedsRef.current[id].collection);
-          // The style is ready now, so projection changes are safe here. The
-          // globe is the default view; the tool rail can switch to mercator.
-          const requested = projectionRef.current;
-          if (map.getProjection()?.type !== requested) map.setProjection({ type: requested });
-        } catch {
-          setMapUnavailable(true);
-          return;
-        }
-        readyTime = Date.now();
-        setReady(true);
-        // Satellite imagery is optional decoration: add it when the browser
-        // is idle, after the basemap and HUD are already usable.
-        const addImagery = () => {
-          if (!cancelled) applyImagery(map, imageryRef.current);
-        };
-        const idle = (window as Window & { requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number }).requestIdleCallback;
-        if (typeof idle === "function") idle(addImagery, { timeout: 1500 });
-        else window.setTimeout(addImagery, 500);
-        // Two animation frames after the style is installed is enough to know
-        // a real frame was painted.
+        if (!cancelled) map.triggerRepaint();
+      });
+      // Satellite imagery is optional decoration: add it when the browser
+      // is idle, after the basemap and HUD are already usable.
+      const addImagery = () => {
+        if (!cancelled) applyImagery(map, imageryRef.current);
+      };
+      const idle = (window as Window & { requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number }).requestIdleCallback;
+      if (typeof idle === "function") idle(addImagery, { timeout: 1500 });
+      else window.setTimeout(addImagery, 500);
+      // Two animation frames after the style is installed is enough to know
+      // a real frame was painted.
+      requestAnimationFrame(() => {
         requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            if (!cancelled) setMapFrameReady(true);
-          });
+          if (!cancelled) setMapFrameReady(true);
         });
       });
     };
