@@ -32,7 +32,6 @@ COPY --from=build /app/data/local/dams.geojson ./data/local/
 COPY --from=build /app/data/local/natural-regions.json ./data/local/
 COPY --from=build /app/data/local/natural-marine.json ./data/local/
 COPY --from=build /app/data/local/geonames-cities.json ./data/local/
-COPY --from=build /app/data/local/nuclear-facilities.json ./data/local/
 COPY --from=build /app/data/local/osm-bulk.json ./data/local/
 COPY --from=build /app/data/local/osm-chunks ./data/local/osm-chunks
 COPY --from=build /app/data/snapshot ./data/snapshot

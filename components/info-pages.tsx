@@ -151,8 +151,8 @@ export function DocsContent({ locale }: { locale: Locale }) {
           repository. Third-party data keeps its own licence and attribution: OpenStreetMap and
           OpenInfraMap (ODbL 1.0), Natural Earth (public domain), GeoNames (CC BY 4.0), OurAirports,
           adsb.lol (ODbL) and abuse.ch (CC0 where stated). The satellite basemap is NASA GIBS Blue
-          Marble Level 8, credited to NASA. No restricted cable, nuclear or keyed feed is part of the
-          public catalogue.
+          Marble Level 8, credited to NASA. Only openly licensed or public-domain datasets are part
+          of the public catalogue.
         </p>
       </Section>
       <Section id="access" title="About and contact">

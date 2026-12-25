@@ -110,7 +110,7 @@ export const aboutStrings: Record<Locale, AboutStrings> = {
     "limitationsTitle": "Limitations",
     "limitationsBody": "Aircraft providers can refuse requests from a data-centre address. AIS can hold a connection and still report no vessels. Static reference layers use bundled datasets with a fixed reference date shown as REFERENCE, not a live reading. Camera points are catalogue locations, not fields of view. If WebGL is unavailable the map is replaced by a status panel and the layer list stays visible.",
     "licenceTitle": "Licensing and basemap terms",
-    "licenceBody": "The site code is MIT licensed, copyright Andrew Aliela, and the LICENSE file is in the repository. Third-party datasets keep their own licences and attribution: OpenStreetMap and OpenInfraMap (ODbL 1.0), Natural Earth (public domain), GeoNames (CC BY 4.0), OurAirports, adsb.lol (ODbL) and abuse.ch (CC0 where stated). The satellite basemap is NASA GIBS Blue Marble Level 8, credited to NASA. No restricted cable, nuclear or keyed feed is part of the public catalogue.",
+    "licenceBody": "The site code is MIT licensed, copyright Andrew Aliela, and the LICENSE file is in the repository. Third-party datasets keep their own licences and attribution: OpenStreetMap and OpenInfraMap (ODbL 1.0), Natural Earth (public domain), GeoNames (CC BY 4.0), OurAirports, adsb.lol (ODbL) and abuse.ch (CC0 where stated). The satellite basemap is NASA GIBS Blue Marble Level 8, credited to NASA. Only openly licensed or public-domain datasets are part of the public catalogue.",
     "dataTitle": "Data handling",
     "dataItems": [
       "Feeds are requested by this site's server and passed to your browser. Provider credentials stay on the server and never reach the page.",
@@ -180,7 +180,7 @@ export const aboutStrings: Record<Locale, AboutStrings> = {
     "limitationsTitle": "Mipaka",
     "limitationsBody": "Watoa taarifa wa ndege wanaweza kukataa maombi kutoka anwani ya kituo cha data. AIS inaweza kushikilia muunganisho na bado isiripoti meli. Safu za marejeleo tuli hutumia hifadhidata zilizojumuishwa zenye tarehe maalum inayoonyeshwa kama REJEA, si usomaji hai. Pointi za kamera ni maeneo ya katalogi, si sehemu za mtazamo. WebGL isipopatikana, ramani inabadilishwa na paneli ya hali na orodha ya safu inabaki.",
     "licenceTitle": "Leseni na masharti ya ramani",
-    "licenceBody": "Msimbo wa tovuti ni wa leseni ya MIT, hakimiliki Andrew Aliela, na faili ya LICENSE iko kwenye hazina. Hifadhidata za wahusika wengine zina leseni na utambulisho wake: OpenStreetMap na OpenInfraMap (ODbL 1.0), Natural Earth (huru), GeoNames (CC BY 4.0), OurAirports, adsb.lol (ODbL) na abuse.ch (CC0 inapoelezwa). Ramani ya satelaiti ni NASA GIBS Blue Marble Level 8, ikitolewa kwa NASA. Hakuna kebo, nyuklia au chanzo chenye ufunguo kilichozuiliwa kwenye katalogi ya umma.",
+    "licenceBody": "Msimbo wa tovuti ni wa leseni ya MIT, hakimiliki Andrew Aliela, na faili ya LICENSE iko kwenye hazina. Hifadhidata za wahusika wengine zina leseni na utambulisho wake: OpenStreetMap na OpenInfraMap (ODbL 1.0), Natural Earth (huru), GeoNames (CC BY 4.0), OurAirports, adsb.lol (ODbL) na abuse.ch (CC0 inapoelezwa). Ramani ya satelaiti ni NASA GIBS Blue Marble Level 8, ikitolewa kwa NASA. Ni seti za data zenye leseni ya wazi au za umma pekee zilizo kwenye katalogi ya umma.",
     "dataTitle": "Utunzaji wa data",
     "dataItems": [
       "Vyanzo vinaombwa na seva ya tovuti hii na kupelekwa kwenye kivinjari chako. Vitambulisho vya watoa taarifa vinabaki kwenye seva na havifikii ukurasa.",
@@ -250,7 +250,7 @@ export const aboutStrings: Record<Locale, AboutStrings> = {
     "limitationsTitle": "Limites",
     "limitationsBody": "Les fournisseurs d'aéronefs peuvent refuser les requêtes depuis une adresse de centre de données. L'AIS peut maintenir une connexion sans signaler de navires. Les couches de référence statiques utilisent des jeux intégrés avec une date de référence fixe affichée comme RÉFÉRENCE, pas une lecture en direct. Les points de caméra sont des emplacements de catalogue, pas des champs de vision. Si WebGL est indisponible, la carte est remplacée par un panneau d'état et la liste des couches reste visible.",
     "licenceTitle": "Licences et conditions du fond de carte",
-    "licenceBody": "Le code du site est sous licence MIT, copyright Andrew Aliela, et le fichier LICENSE est dans le dépôt. Les jeux de données tiers gardent leurs propres licences : OpenStreetMap et OpenInfraMap (ODbL 1.0), Natural Earth (domaine public), GeoNames (CC BY 4.0), OurAirports, adsb.lol (ODbL) et abuse.ch (CC0 lorsque indiqué). Le fond satellite est NASA GIBS Blue Marble niveau 8, crédité à la NASA. Aucune couche de câbles, nucléaire ou source à clé restreinte ne fait partie du catalogue public.",
+    "licenceBody": "Le code du site est sous licence MIT, copyright Andrew Aliela, et le fichier LICENSE est dans le dépôt. Les jeux de données tiers gardent leurs propres licences : OpenStreetMap et OpenInfraMap (ODbL 1.0), Natural Earth (domaine public), GeoNames (CC BY 4.0), OurAirports, adsb.lol (ODbL) et abuse.ch (CC0 lorsque indiqué). Le fond satellite est NASA GIBS Blue Marble niveau 8, crédité à la NASA. Seuls des jeux de données ouverts ou du domaine public font partie du catalogue public.",
     "dataTitle": "Traitement des données",
     "dataItems": [
       "Les flux sont demandés par le serveur de ce site puis transmis à votre navigateur. Les identifiants fournisseurs restent sur le serveur et n'atteignent jamais la page.",
@@ -320,7 +320,7 @@ export const aboutStrings: Record<Locale, AboutStrings> = {
     "limitationsTitle": "Limitaciones",
     "limitationsBody": "Los proveedores de aeronaves pueden rechazar solicitudes desde una dirección de centro de datos. El AIS puede mantener una conexión sin informar de buques. Las capas de referencia estáticas usan conjuntos integrados con una fecha fija mostrada como REFERENCIA, no una lectura en vivo. Los puntos de cámara son ubicaciones de catálogo, no campos de visión. Si WebGL no está disponible, el mapa se sustituye por un panel de estado y la lista de capas sigue visible.",
     "licenceTitle": "Licencias y condiciones del mapa base",
-    "licenceBody": "El código del sitio tiene licencia MIT, copyright Andrew Aliela, y el archivo LICENSE está en el repositorio. Los conjuntos de datos de terceros conservan sus propias licencias: OpenStreetMap y OpenInfraMap (ODbL 1.0), Natural Earth (dominio público), GeoNames (CC BY 4.0), OurAirports, adsb.lol (ODbL) y abuse.ch (CC0 cuando se indica). El mapa base satelital es NASA GIBS Blue Marble nivel 8, acreditado a NASA. Ninguna capa restringida de cables, nuclear o con clave forma parte del catálogo público.",
+    "licenceBody": "El código del sitio tiene licencia MIT, copyright Andrew Aliela, y el archivo LICENSE está en el repositorio. Los conjuntos de datos de terceros conservan sus propias licencias: OpenStreetMap y OpenInfraMap (ODbL 1.0), Natural Earth (dominio público), GeoNames (CC BY 4.0), OurAirports, adsb.lol (ODbL) y abuse.ch (CC0 cuando se indica). El mapa base satelital es NASA GIBS Blue Marble nivel 8, acreditado a NASA. Solo los conjuntos de datos de licencia abierta o de dominio público forman parte del catálogo público.",
     "dataTitle": "Tratamiento de datos",
     "dataItems": [
       "Los flujos los solicita el servidor de este sitio y se pasan a su navegador. Las credenciales de proveedores quedan en el servidor y nunca llegan a la página.",
@@ -390,7 +390,7 @@ export const aboutStrings: Record<Locale, AboutStrings> = {
     "limitationsTitle": "Grenzen",
     "limitationsBody": "Flugzeuganbieter können Anfragen von Datencenter-Adressen ablehnen. AIS kann eine Verbindung halten und trotzdem keine Schiffe melden. Statische Referenzschichten nutzen gebündelte Datensätze mit einem festen Referenzdatum, angezeigt als REFERENZ, nicht als Live-Wert. Kamerapunkte sind Katalogstandorte, keine Sichtfelder. Ohne WebGL ersetzt ein Statusfeld die Karte und die Schichtliste bleibt sichtbar.",
     "licenceTitle": "Lizenzen und Bedingungen der Basiskarte",
-    "licenceBody": "Der Website-Code ist MIT-lizenziert, Copyright Andrew Aliela, die LICENSE-Datei liegt im Repository. Datensätze Dritter behalten ihre eigenen Lizenzen: OpenStreetMap und OpenInfraMap (ODbL 1.0), Natural Earth (gemeinfrei), GeoNames (CC BY 4.0), OurAirports, adsb.lol (ODbL) und abuse.ch (CC0 wo angegeben). Die Satellitenbasis ist NASA GIBS Blue Marble Level 8 mit NASA-Nennung. Keine eingeschränkte Kabel-, Nuklear- oder Schlüssel-Schicht ist Teil des öffentlichen Katalogs.",
+    "licenceBody": "Der Website-Code ist MIT-lizenziert, Copyright Andrew Aliela, die LICENSE-Datei liegt im Repository. Datensätze Dritter behalten ihre eigenen Lizenzen: OpenStreetMap und OpenInfraMap (ODbL 1.0), Natural Earth (gemeinfrei), GeoNames (CC BY 4.0), OurAirports, adsb.lol (ODbL) und abuse.ch (CC0 wo angegeben). Die Satellitenbasis ist NASA GIBS Blue Marble Level 8 mit NASA-Nennung. Nur offen lizenzierte oder gemeinfreie Datensätze sind Teil des öffentlichen Katalogs.",
     "dataTitle": "Umgang mit Daten",
     "dataItems": [
       "Feeds werden vom Server dieser Seite abgerufen und an Ihren Browser übergeben. Provider-Zugangsdaten bleiben auf dem Server.",
@@ -460,7 +460,7 @@ export const aboutStrings: Record<Locale, AboutStrings> = {
     "limitationsTitle": "制限",
     "limitationsBody": "航空機プロバイダーはデータセンターのアドレスからの要求を拒否する場合があります。AIS は接続を保持しても船舶を報告しないことがあります。静的参照レイヤーは固定の参照日を持つ同梱データを使用し、ライブ値ではなく参照として表示します。カメラの点はカタログ上の位置であり視野ではありません。WebGL が使えない場合は地図が状態パネルに置き換わり、レイヤー一覧は表示されたままです。",
     "licenceTitle": "ライセンスと背景地図の条件",
-    "licenceBody": "サイトのコードは MIT ライセンス（著作権 Andrew Aliela）で、LICENSE ファイルはリポジトリにあります。第三者のデータは各ライセンスを保持します：OpenStreetMap と OpenInfraMap（ODbL 1.0）、Natural Earth（パブリックドメイン）、GeoNames（CC BY 4.0）、OurAirports、adsb.lol（ODbL）、abuse.ch（記載ある場合は CC0）。衛星ベースマップは NASA GIBS Blue Marble レベル 8 で NASA のクレジットを表示します。制限付きケーブル、核施設、鍵付きフィードは公開カタログに含まれません。",
+    "licenceBody": "サイトのコードは MIT ライセンス（著作権 Andrew Aliela）で、LICENSE ファイルはリポジトリにあります。第三者のデータは各ライセンスを保持します：OpenStreetMap と OpenInfraMap（ODbL 1.0）、Natural Earth（パブリックドメイン）、GeoNames（CC BY 4.0）、OurAirports、adsb.lol（ODbL）、abuse.ch（記載ある場合は CC0）。衛星ベースマップは NASA GIBS Blue Marble レベル 8 で NASA のクレジットを表示します。公開カタログには、オープンライセンスまたはパブリックドメインのデータセットのみが含まれます。",
     "dataTitle": "データの取り扱い",
     "dataItems": [
       "フィードはこのサイトのサーバーが取得し、ブラウザに渡します。プロバイダーの認証情報はサーバーに留まり、ページには届きません。",
@@ -530,7 +530,7 @@ export const aboutStrings: Record<Locale, AboutStrings> = {
     "limitationsTitle": "Limitações",
     "limitationsBody": "Fornecedores de aeronaves podem recusar pedidos de um endereço de centro de dados. O AIS pode manter uma ligação sem reportar navios. As camadas de referência estáticas usam conjuntos incluídos com uma data de referência fixa apresentada como REFERÊNCIA, não uma leitura em direto. Os pontos de câmara são locais de catálogo, não campos de visão. Se o WebGL não estiver disponível, o mapa é substituído por um painel de estado e a lista de camadas permanece visível.",
     "licenceTitle": "Licenças e condições do mapa base",
-    "licenceBody": "O código do site está licenciado ao abrigo da licença MIT, copyright Andrew Aliela, e o ficheiro LICENSE está no repositório. Os conjuntos de dados de terceiros mantêm as suas licenças: OpenStreetMap e OpenInfraMap (ODbL 1.0), Natural Earth (domínio público), GeoNames (CC BY 4.0), OurAirports, adsb.lol (ODbL) e abuse.ch (CC0 quando indicado). O mapa base de satélite é NASA GIBS Blue Marble nível 8, com crédito à NASA. Nenhuma camada restrita de cabos, nuclear ou com chave faz parte do catálogo público.",
+    "licenceBody": "O código do site está licenciado ao abrigo da licença MIT, copyright Andrew Aliela, e o ficheiro LICENSE está no repositório. Os conjuntos de dados de terceiros mantêm as suas licenças: OpenStreetMap e OpenInfraMap (ODbL 1.0), Natural Earth (domínio público), GeoNames (CC BY 4.0), OurAirports, adsb.lol (ODbL) e abuse.ch (CC0 quando indicado). O mapa base de satélite é NASA GIBS Blue Marble nível 8, com crédito à NASA. Apenas conjuntos de dados de licença aberta ou de domínio público fazem parte do catálogo público.",
     "dataTitle": "Tratamento de dados",
     "dataItems": [
       "Os feeds são pedidos pelo servidor deste site e passados ao seu navegador. As credenciais dos fornecedores ficam no servidor e nunca chegam à página.",
