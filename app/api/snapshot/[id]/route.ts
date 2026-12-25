@@ -1,4 +1,5 @@
 import { readSnapshotLayer, readSnapshotManifest } from "@/lib/snapshot";
+import { clientIp, rateLimit, rateLimited } from "@/lib/rate-limit";
 
 // Snapshot files are read at request time; the page stays prerenderable.
 export const dynamic = "force-dynamic";
@@ -20,7 +21,9 @@ const CACHE_HEADERS = {
  * Progressive loading keeps the globe shell usable before the capture has
  * arrived and avoids parsing the whole multi-layer file in one task.
  */
-export async function GET(_request: Request, context: RouteContext): Promise<Response> {
+export async function GET(request: Request, context: RouteContext): Promise<Response> {
+  const limit = rateLimit(`snapshot:${clientIp(request)}`, 180, 60_000);
+  if (!limit.allowed) return rateLimited(limit.retryAfter);
   const { id } = await context.params;
   if (id === "manifest") {
     const manifest = await readSnapshotManifest();

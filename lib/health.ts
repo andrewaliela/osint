@@ -27,6 +27,7 @@ export function feedHealth(feed: LayerFeed): FeedHealth {
   switch (feed.state) {
     case "live":
     case "degraded":
+    case "reference":
       return { integration: "reachable", observations, lastSuccess, count };
     case "stale":
       // The provider answered earlier; the current refresh failed. The last

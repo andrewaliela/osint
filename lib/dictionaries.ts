@@ -8,10 +8,10 @@ export type GlobeDictionary = {
   feedSummary: string;
   layerPanelTitle: string;
   layerGroups: Record<LayerGroup, string>;
-  layerNames: Record<LayerId, string>;
+  layerNames: Record<string, string>;
   subLayerNames: Record<string, string>;
   /** Localized description of each source; used when the feed omits its provider label. */
-  sourceLabels: Record<LayerId, string>;
+  sourceLabels: Record<string, string>;
   status: Record<FeedState, string>;
   reasons: Record<ReasonKey, string>;
   updatedLabel: string;
@@ -108,7 +108,7 @@ const en: Dictionary = {
     },
     status: {
       live: "LIVE", degraded: "DEGRADED", stale: "STALE", unavailable: "UNAVAILABLE",
-      key_missing: "KEY MISSING", loading: "LOADING", snapshot: "SNAPSHOT",
+      key_missing: "KEY MISSING", loading: "LOADING", snapshot: "SNAPSHOT", reference: "REFERENCE",
     },
     reasons: {
       licensing: "Excluded: licence does not permit redistribution", keyRequired: "Source not configured",
@@ -193,7 +193,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       },
       status: {
         live: "WAWASI", degraded: "HAIJAKAMILIKA", stale: "YALIYOPITWA", unavailable: "HAIPATIKANI",
-        key_missing: "UFUNGUO UNAHITAJIKA", loading: "INAPAKIWA", snapshot: "SNAPSHOT",
+        key_missing: "UFUNGUO UNAHITAJIKA", loading: "INAPAKIWA", snapshot: "SNAPSHOT", reference: "REJEA",
       },
       reasons: {
         licensing: "Excluded: licence does not permit redistribution", keyRequired: "Source not configured",
@@ -275,7 +275,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       },
       status: {
         live: "EN DIRECT", degraded: "DÉGRADÉ", stale: "PÉRIMÉ", unavailable: "INDISPONIBLE",
-        key_missing: "CLÉ REQUISE", loading: "CHARGEMENT", snapshot: "INSTANTANÉ",
+        key_missing: "CLÉ REQUISE", loading: "CHARGEMENT", snapshot: "INSTANTANÉ", reference: "RÉFÉRENCE",
       },
       reasons: {
         licensing: "Excluded: licence does not permit redistribution", keyRequired: "Source not configured",
@@ -357,7 +357,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       },
       status: {
         live: "EN VIVO", degraded: "DEGRADADO", stale: "OBSOLETO", unavailable: "NO DISPONIBLE",
-        key_missing: "CLAVE REQUERIDA", loading: "CARGANDO", snapshot: "INSTANTÁNEA",
+        key_missing: "CLAVE REQUERIDA", loading: "CARGANDO", snapshot: "INSTANTÁNEA", reference: "REFERENCIA",
       },
       reasons: {
         licensing: "Excluded: licence does not permit redistribution", keyRequired: "Source not configured",
@@ -439,7 +439,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       },
       status: {
         live: "LIVE", degraded: "BEEINTRÄCHTIGT", stale: "VERALTET", unavailable: "NICHT VERFÜGBAR",
-        key_missing: "SCHLÜSSEL ERFORDERLICH", loading: "LÄDT", snapshot: "SNAPSHOT",
+        key_missing: "SCHLÜSSEL ERFORDERLICH", loading: "LÄDT", snapshot: "SNAPSHOT", reference: "REFERENZ",
       },
       reasons: {
         licensing: "Excluded: licence does not permit redistribution", keyRequired: "Source not configured",
@@ -521,7 +521,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       },
       status: {
         live: "ライブ", degraded: "劣化", stale: "古いデータ", unavailable: "利用不可",
-        key_missing: "キーが必要", loading: "読み込み中", snapshot: "スナップショット",
+        key_missing: "キーが必要", loading: "読み込み中", snapshot: "スナップショット", reference: "参照",
       },
       reasons: {
         licensing: "Excluded: licence does not permit redistribution", keyRequired: "Source not configured",
@@ -603,7 +603,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
       },
       status: {
         live: "EM DIRETO", degraded: "DEGRADADO", stale: "DESATUALIZADO", unavailable: "INDISPONÍVEL",
-        key_missing: "CHAVE NECESSÁRIA", loading: "A CARREGAR", snapshot: "INSTANTÂNEO",
+        key_missing: "CHAVE NECESSÁRIA", loading: "A CARREGAR", snapshot: "INSTANTÂNEO", reference: "REFERÊNCIA",
       },
       reasons: {
         licensing: "Excluded: licence does not permit redistribution", keyRequired: "Source not configured",

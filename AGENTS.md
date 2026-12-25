@@ -8,6 +8,14 @@ This block is written and re-added by `next dev`, verify at `node_modules/next/d
 
 <!-- END:nextjs-agent-rules -->
 
+## Public catalogue and licensing
+
+- Public layer catalogue: aviation, maritime, satellites, cctv, seismic, seismicLive, fires, cyber, news, conflict, weather, radio, infrastructure, regions, opensky, feodo, openMeteo, osmPois. Do not reintroduce nuclear, cables/cableLandings, traffic, malware, netOutages or attackOrigins.
+- Static reference layers use `state: "reference"` with a fixed date, not live.
+- The satellite basemap is NASA GIBS Blue Marble Level 8; do not use Esri World Imagery.
+- Code is MIT licensed (`LICENSE`); bundled data licences live in `data/local/LICENSES.md`.
+- Public handlers enforce per-IP rate limits; the privacy page discloses the first-party telemetry beacon and retention.
+
 ## Hosting
 
 This is a Next.js server application served from the production host behind Traefik at `osint.andrewaliela.com` (staging: `staging.invalid`). It is not a static export: `/api/geocode`, `/api/feeds/[id]`, `/api/snapshot`, `/api/snapshot/[id]`, `/api/cctv/frame` and the security.txt route are request-time handlers, so the container runs `next start`. Local work uses `npm run dev`; `npm run build` then `npm run start` reproduces the production build. The repository keeps `main` only; validated `main` commits are deployed to staging and production through private host-side pins, and the host agent builds `osint-website:local` and restarts the Compose project. Keep the seven locales, SEO metadata, progressive-boot behaviour and the security headers in `next.config.ts` intact.

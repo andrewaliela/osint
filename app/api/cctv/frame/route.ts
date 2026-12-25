@@ -1,5 +1,6 @@
 import { CCTV_MEDIA_HOSTS } from "@/lib/feeds/cctv";
 import { safeError } from "@/lib/feed-contract";
+import { clientIp, rateLimit, rateLimited } from "@/lib/rate-limit";
 
 // Camera frames are request-time bytes; pages stay statically prerenderable.
 export const dynamic = "force-dynamic";
@@ -123,6 +124,8 @@ function rewritePlaylist(text: string, playlistUrl: URL): string {
  * JSON, a broken camera never becomes a placeholder image.
  */
 export async function GET(request: Request): Promise<Response> {
+  const limit = rateLimit(`cctv:${clientIp(request)}`, 120, 60_000);
+  if (!limit.allowed) return rateLimited(limit.retryAfter);
   let url: URL;
   try {
     url = parseCameraUrl(new URL(request.url).searchParams.get("url"));

@@ -1,4 +1,5 @@
 import { readDemonstrationSnapshot } from "@/lib/snapshot";
+import { clientIp, rateLimit, rateLimited } from "@/lib/rate-limit";
 
 // The capture is read from disk at request time; the page stays prerenderable.
 export const dynamic = "force-dynamic";
@@ -12,7 +13,9 @@ export const runtime = "nodejs";
  * per layer, and an explicit "demonstration snapshot, not live" label. A build
  * with no capture returns `{ layers: {} }`; it never invents observations.
  */
-export async function GET(): Promise<Response> {
+export async function GET(request: Request): Promise<Response> {
+  const limit = rateLimit(`snapshot:${clientIp(request)}`, 120, 60_000);
+  if (!limit.allowed) return rateLimited(limit.retryAfter);
   const snapshot = await readDemonstrationSnapshot();
   return Response.json(snapshot ?? { label: "demonstration snapshot, not live", capturedAt: null, layers: {} }, {
     status: 200,

@@ -9,10 +9,9 @@ import type { Feature, FeatureCollection, LineString, Point } from "geojson";
  * format. Malformed or unknown responses are downgraded to `unavailable`, so
  * the client can never present them as a live observation.
  *
- * Submarine cable routes are a licensed-excluded source (TeleGeography). They
- * are listed in the HUD but reported as unavailable, licensing rather than
- * drawn from an unverified or substituted dataset. No data from God's Eye View
- * or World Monitor is included.
+ * Only active public sources are listed in the catalogue. Unconfigured,
+ * key-missing or licence-restricted sources are not part of the public layer
+ * list. No data from God's Eye View or World Monitor is included.
  */
 
 export const LAYER_IDS = [
@@ -26,21 +25,14 @@ export const LAYER_IDS = [
   "cyber",
   "news",
   "conflict",
-  "cables",
   "weather",
-  "netOutages",
-  "attackOrigins",
   "radio",
-  "traffic",
   "infrastructure",
   "regions",
-  "cableLandings",
   "opensky",
   "feodo",
   "openMeteo",
-  "nuclear",
   "osmPois",
-  "malware",
 ] as const;
 
 export type LayerId = (typeof LAYER_IDS)[number];
@@ -64,7 +56,7 @@ export type LayerKind = "point" | "line";
  * demonstration capture is shown because this visit has not received live data
  * for that layer yet).
  */
-export type FeedState = "live" | "degraded" | "stale" | "unavailable" | "key_missing" | "loading" | "snapshot";
+export type FeedState = "live" | "degraded" | "stale" | "unavailable" | "key_missing" | "loading" | "snapshot" | "reference";
 
 export const REASON_KEYS = ["licensing", "keyRequired", "timeout", "upstream", "empty", "unknown", "snapshot"] as const;
 export type ReasonKey = (typeof REASON_KEYS)[number];
@@ -105,29 +97,22 @@ export type LayerFeed = {
 export const LAYERS: LayerDefinition[] = [
   { id: "aviation", group: "aviation", kind: "point", color: "#00E5FF", radius: 4.5 },
   { id: "maritime", group: "maritime", kind: "point", color: "#448AFF", radius: 4.5 },
-  { id: "traffic", group: "mobility", kind: "point", color: "#FFB74D", radius: 4.5 },
   { id: "satellites", group: "space", kind: "point", color: "#B388FF", radius: 4.5 },
   { id: "cctv", group: "surveillance", kind: "point", color: "#00E676", radius: 4 },
   { id: "news", group: "surveillance", kind: "point", color: "#D4AF37", radius: 4 },
   { id: "radio", group: "streams", kind: "point", color: "#7E57C2", radius: 4 },
   { id: "infrastructure", group: "geodata", kind: "point", color: "#8D6E63", radius: 4 },
   { id: "regions", group: "geodata", kind: "point", color: "#26A69A", radius: 3 },
-  { id: "cableLandings", group: "geodata", kind: "point", color: "#4DD0E1", radius: 3 },
   { id: "opensky", group: "aviation", kind: "point", color: "#4FC3F7", radius: 4 },
   { id: "feodo", group: "network", kind: "point", color: "#EF5350", radius: 4 },
   { id: "openMeteo", group: "hazard", kind: "point", color: "#29C6A5", radius: 4 },
-  { id: "nuclear", group: "threat", kind: "point", color: "#FF7043", radius: 4 },
   { id: "osmPois", group: "geodata", kind: "point", color: "#9CCC65", radius: 3 },
-  { id: "malware", group: "network", kind: "point", color: "#FF5252", radius: 4 },
   { id: "seismic", group: "hazard", kind: "point", color: "#FF9500", radius: 5 },
   { id: "seismicLive", group: "hazard", kind: "point", color: "#FFB300", radius: 5 },
   { id: "fires", group: "hazard", kind: "point", color: "#FF6D00", radius: 5 },
   { id: "weather", group: "hazard", kind: "point", color: "#26C6DA", radius: 5 },
   { id: "conflict", group: "threat", kind: "point", color: "#FF3D3D", radius: 6 },
-  { id: "cables", group: "threat", kind: "line", color: "#4DD0E1", radius: 2 },
   { id: "cyber", group: "network", kind: "point", color: "#E040FB", radius: 4.5 },
-  { id: "netOutages", group: "netintel", kind: "point", color: "#FF8A65", radius: 4.5 },
-  { id: "attackOrigins", group: "netintel", kind: "point", color: "#F06292", radius: 4.5 },
 ];
 
 export const LAYER_GROUPS: LayerGroup[] = [
@@ -162,8 +147,7 @@ export const SUB_LAYERS: Record<LayerId, SubLayer[]> = {
     { id: "cctv-feeds", parent: "cctv", media: "feed" },
     { id: "cctv-locations", parent: "cctv", media: "location" },
   ],
-  maritime: [], seismic: [], seismicLive: [], fires: [], conflict: [], cyber: [],
-  netOutages: [], attackOrigins: [], radio: [], cableLandings: [],
+  maritime: [], seismic: [], seismicLive: [], fires: [], conflict: [], cyber: [], radio: [],
   aviation: [
     { id: "av-live", parent: "aviation", categories: ["aviation"] },
     { id: "av-military", parent: "aviation", categories: ["military-aircraft"] },
@@ -189,15 +173,7 @@ export const SUB_LAYERS: Record<LayerId, SubLayer[]> = {
     { id: "reg-marine", parent: "regions", categories: ["marine"] },
     { id: "reg-city", parent: "regions", categories: ["city"] },
   ],
-  traffic: [
-    { id: "tr-road", parent: "traffic", categories: ["traffic"] },
-    { id: "tr-bike", parent: "traffic", categories: ["bikeshare"] },
-  ],
-  cables: [
-    { id: "cab-lines", parent: "cables", categories: ["submarine-cable"] },
-  ],
-  opensky: [], feodo: [], openMeteo: [], nuclear: [],
-  malware: [],
+  opensky: [], feodo: [], openMeteo: [],
   osmPois: [
     { id: "osm-hospital", parent: "osmPois", categories: ["hospital"] },
     { id: "osm-education", parent: "osmPois", categories: ["education"] },
@@ -218,8 +194,6 @@ export function subLayerMatches(sub: SubLayer, feature: { properties?: { categor
 /**
  * Per-layer refresh cadence. Fast-moving transport and seismic feeds are
  * polled every 60–90s; slower event and imagery layers every 5–15 minutes.
- * The licensed-excluded cable layer keeps a slow cadence only so its
- * "unavailable, licensing" state can be refreshed if that ever changes.
  */
 export const FEED_INTERVAL_MS: Record<LayerId, number> = {
   aviation: 90_000,
@@ -232,21 +206,14 @@ export const FEED_INTERVAL_MS: Record<LayerId, number> = {
   cyber: 300_000,
   news: 600_000,
   conflict: 900_000,
-  cables: 900_000,
   weather: 600_000,
-  netOutages: 300_000,
-  attackOrigins: 300_000,
   radio: 900_000,
-  traffic: 120_000,
   infrastructure: 3_600_000,
   regions: 3_600_000,
-  cableLandings: 3_600_000,
   opensky: 300_000,
   feodo: 1_800_000,
   openMeteo: 900_000,
-  nuclear: 3_600_000,
   osmPois: 24 * 60 * 60_000,
-  malware: 30 * 60_000,
 };
 
 /** Per-request deadline. An aborted request keeps the last good response. */
@@ -258,15 +225,11 @@ export const FEED_TIMEOUT_MS = 25_000;
  * data, even if a development checkout still carries the source files. The
  * client forces these layers to `unavailable` with a licence reason.
  */
-export const LICENSING_EXCLUDED: ReadonlySet<LayerId> = new Set<LayerId>([
-  "cables",
-  "cableLandings",
-]);
+export const LICENSING_EXCLUDED: ReadonlySet<LayerId> = new Set<LayerId>();
 
 /**
- * Layers counted by the aggregate status chip. Licensing-excluded cables and
- * the non-geospatial CISA KEV catalogue are structurally unavailable, not a
- * feed failure, so they must not turn the whole HUD red.
+ * Layers counted by the aggregate status chip. The non-geospatial cyber
+ * context is not counted as a map layer so it never turns the HUD red.
  */
 export const AGGREGATE_LAYER_IDS: readonly LayerId[] = LAYER_IDS.filter(
   (id) => id !== "cyber" && !LICENSING_EXCLUDED.has(id),
@@ -279,7 +242,7 @@ export function emptyCollection(): FeatureCollection<Point | LineString, OsintPr
 
 export const EMPTY_COLLECTION = emptyCollection();
 
-const FEED_STATES: readonly FeedState[] = ["live", "degraded", "stale", "unavailable", "key_missing"];
+const FEED_STATES: readonly FeedState[] = ["live", "degraded", "stale", "unavailable", "key_missing", "reference"];
 
 /** Map a provider's free-text reason onto a key the UI can translate. */
 export function reasonKeyFor(reason?: string): ReasonKey {

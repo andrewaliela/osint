@@ -75,7 +75,7 @@ for (const id of feeds) {
 }
 
 // Boundary checks: licensing exclusion and unknown ids are never errors or fakes.
-for (const [path, expectedState] of [["/api/feeds/cables", "unavailable"], ["/api/feeds/not-a-feed", "unavailable"]]) {
+for (const [path, expectedState] of [["/api/feeds/cables", "unavailable"], ["/api/feeds/nuclear", "unavailable"], ["/api/feeds/not-a-feed", "unavailable"]]) {
   try {
     const { status, body } = await get(path);
     const errors = checkShape(path.split("/").pop(), body);

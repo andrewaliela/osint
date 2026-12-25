@@ -12,10 +12,10 @@ body {
 .osint-viewport { position: fixed; inset: 0; width: 100vw; height: 100dvh; overflow: hidden; }
 
 /* Language control floats above the status bar's reserved right edge. */
-.osint-language { position: fixed; top: 0.75rem; right: 0.75rem; z-index: 40; }
-.osint-language button { padding: 0.4rem 0.55rem; font-size: 0.6875rem; min-width: 42px; min-height: 42px; }
+.osint-language { position: fixed; bottom: 3.6rem; right: 0.75rem; z-index: 40; }
+.osint-language button { padding: 0.4rem 0.55rem; font-size: 0.75rem; min-width: 42px; min-height: 42px; }
 @media (min-width: 640px) {
-  .osint-language { right: 1.5rem; }
+  .osint-language { top: 0.75rem; bottom: auto; right: 1.5rem; }
   .osint-language button { padding: 0.5rem 0.75rem; font-size: 0.75rem; }
 }
 
@@ -297,7 +297,9 @@ body {
 }
 /* Keep the basemap attribution visible above the ticker strip. MapLibre sets
    an inline `bottom: 0` on this container, so the override must be important. */
-.maplibregl-ctrl-bottom-right { bottom: 28px !important; }
+.maplibregl-ctrl-bottom-right { bottom: 76px !important; }
+.maplibregl-ctrl-attrib { font-size: 11px !important; line-height: 1.4; }
+.osint-globe .maplibregl-ctrl-attrib { background: rgba(4, 4, 10, 0.9); color: #e2e8f0; }
 
 @media (prefers-reduced-motion: reduce) {
   .osint-starfield, .osint-starfield::before, .osint-starfield::after,
@@ -487,6 +489,7 @@ html:has(.osint-doc-page), body:has(.osint-doc-page) {
 
 /* Bundled demonstration capture: real data, explicitly not live. */
 .hud-chip--snapshot { color: #e8c15a; }
+.hud-chip--reference { color: #a78bfa; }
 
 /* Server-rendered fallback for readers without JavaScript. The globe is a
    client canvas; this panel states what the demonstration capture holds. */
@@ -517,3 +520,17 @@ html:has(.osint-doc-page), body:has(.osint-doc-page) {
 [data-testid="osint-mode-3d"],
 [data-testid="osint-mode-map"],
 [data-testid="osint-mode-sat"] { min-height: 42px; min-width: 42px; display: inline-flex; align-items: center; justify-content: center; }
+
+
+/* Accessibility pass: minimum readable type, contrast and target sizes inside the HUD. */
+.osint-globe [class*="text-[8px]"],
+.osint-globe [class*="text-[9px]"],
+.osint-globe [class*="text-[10px]"] { font-size: 11px; line-height: 1.45; }
+.osint-globe [class*="text-slate-500"],
+.osint-globe [class*="text-slate-600"] { color: #cbd5e1; }
+.osint-globe .hud-chip { font-size: 10px; line-height: 18px; }
+.osint-globe button, .osint-globe a, .osint-globe input, .osint-globe select { min-height: 24px; }
+@media (min-width: 640px) {
+  .osint-globe button, .osint-globe a, .osint-globe input, .osint-globe select { min-height: 30px; }
+  .osint-globe .tool-button { min-width: 38px; min-height: 38px; }
+}

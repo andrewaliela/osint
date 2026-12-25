@@ -37,14 +37,13 @@ const REQUEST_TIMEOUT_MS = 30_000;
  * under review, so no cable dataset is bundled into the public snapshot either.
  * The layers stay in the catalogue and report their real state.
  */
-const EXCLUDED_FROM_SNAPSHOT = new Set(["cables", "cableLandings"]);
+const EXCLUDED_FROM_SNAPSHOT = new Set();
 
 /** Client layer ids. `seismicLive` is an alias for the same USGS feed. */
 const LAYER_IDS = [
   "aviation", "maritime", "satellites", "cctv", "seismic", "seismicLive",
-  "fires", "cyber", "news", "conflict", "cables", "weather", "netOutages",
-  "attackOrigins", "radio", "traffic", "infrastructure", "regions",
-  "cableLandings", "opensky", "feodo", "openMeteo", "nuclear", "osmPois", "malware",
+  "fires", "cyber", "news", "conflict", "weather", "radio",
+  "infrastructure", "regions", "opensky", "feodo", "openMeteo", "osmPois",
 ];
 
 /**
@@ -54,10 +53,9 @@ const LAYER_IDS = [
  */
 const MAX_PER_LAYER = {
   aviation: 400, opensky: 400, satellites: 600, cctv: 250,
-  seismic: 250, seismicLive: 250, fires: 200, traffic: 200, maritime: 200,
+  seismic: 250, seismicLive: 250, fires: 200, maritime: 200,
   radio: 100, conflict: 100, weather: 80, regions: 100, osmPois: 100,
-  news: 50, infrastructure: 50, cableLandings: 50, nuclear: 40, malware: 40,
-  cables: 40, openMeteo: 30, cyber: 25, feodo: 20,
+  news: 50, infrastructure: 50, openMeteo: 30, cyber: 25, feodo: 20,
 };
 const DEFAULT_MAX = 100;
 
@@ -105,6 +103,7 @@ async function captureLayer(id) {
   return {
     source: clamp(typeof payload.source === "string" ? payload.source : "", 140),
     fetchedAt: clamp(typeof payload.fetchedAt === "string" ? payload.fetchedAt : "", 40),
+    state: payload.state === "reference" ? "reference" : undefined,
     features: { type: "FeatureCollection", features },
   };
 }

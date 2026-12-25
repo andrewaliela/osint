@@ -212,21 +212,14 @@ const LAYER_ICONS: Record<LayerId, LucideIcon> = {
   cyber: ShieldAlert,
   news: Newspaper,
   conflict: Crosshair,
-  cables: Cable,
   weather: CloudLightning,
-  netOutages: WifiOff,
-  attackOrigins: Zap,
   radio: Radio,
-  traffic: Route,
   infrastructure: Building2,
   regions: Globe2,
-  cableLandings: Cable,
   opensky: Plane,
   feodo: ShieldAlert,
   openMeteo: CloudLightning,
-  nuclear: Building2,
   osmPois: MapPin,
-  malware: ShieldAlert,
 };
 
 /** Distinct glyphs per sub-layer so a school of data is never confused with another. */
@@ -312,18 +305,18 @@ type SatVisual = SatPoint & { entity: Entity };
 type SatTrack = { lng: number; lat: number; altKm: number; at: number };
 
 const DEFAULT_ON: LayerId[] = [
-  "aviation", "opensky", "maritime", "traffic", "satellites", "cctv", "openMeteo", "weather",
+  "aviation", "opensky", "maritime", "satellites", "cctv", "openMeteo", "weather",
   "news", "radio",
-  "nuclear", "feodo", "cyber", "malware", "conflict",
-  "netOutages", "attackOrigins", "fires",
+  "feodo", "cyber", "conflict",
+  "fires",
 ];
 
 /** Light layers first; the heavy global layers join the bounded queue later. */
 const FEED_LOAD_ORDER: readonly LayerId[] = [
   "fires", "seismic", "seismicLive", "weather", "news", "conflict", "cyber",
-  "malware", "feodo", "openMeteo", "netOutages", "attackOrigins", "radio",
-  "nuclear", "maritime", "aviation", "opensky", "cctv", "satellites",
-  "traffic", "infrastructure", "regions", "osmPois",
+  "feodo", "openMeteo", "radio",
+  "maritime", "aviation", "opensky", "cctv", "satellites",
+  "infrastructure", "regions", "osmPois",
 ];
 
 /** Bounded concurrency: never burst every layer at the server at once. */
@@ -684,17 +677,17 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     [],
   );
 
-  /** Esri World Imagery raster beneath the data layers, as in the reference. */
+  /** NASA GIBS Blue Marble Level 8 raster beneath the data layers. */
   const applyImagery = useCallback((map: maplibregl.Map, enabled: boolean) => {
     if (enabled) {
       if (map.getSource("satellite-imagery")) return;
       try {
         map.addSource("satellite-imagery", {
           type: "raster",
-          tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+          tiles: ["https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg"],
           tileSize: 256,
-          maxzoom: 19,
-          attribution: "Imagery © Esri, Vantor, Earthstar Geographics and the GIS User Community",
+          maxzoom: 8,
+          attribution: "Imagery: NASA GIBS Blue Marble",
         });
         const firstDataLayer = LAYERS[0]?.id;
         map.addLayer({
@@ -2084,12 +2077,12 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
           which keeps integration health and observation availability apart. The
           right edge reserves room for the language control. */}
       <div
-        className="glass-panel hud-mono pointer-events-none absolute left-3 right-28 top-3 z-20 flex flex-col gap-1 px-3 py-2 text-[9px] text-slate-300 sm:left-6 sm:right-36 sm:gap-1.5 sm:px-4 sm:text-[10px]"
+        className="glass-panel hud-mono pointer-events-none absolute left-3 right-3 top-3 z-20 flex flex-col gap-1 px-3 py-2 text-[10px] text-slate-200 sm:left-6 sm:right-36 sm:gap-1.5 sm:px-4 sm:text-[11px]"
         data-testid="osint-status-bar"
       >
-        <div className="flex flex-nowrap items-center justify-between gap-2 whitespace-nowrap sm:gap-4 sm:tracking-[0.14em]">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 whitespace-nowrap sm:flex-nowrap sm:gap-4 sm:tracking-[0.14em]">
           <span className="flex min-w-0 shrink items-center gap-2 sm:gap-3">
-            <span className="shrink-0 font-semibold text-cyan-300">OPEN SOURCE INTELLIGENCE</span>
+            <span className="hidden shrink-0 font-semibold text-cyan-300 sm:inline">OPEN SOURCE INTELLIGENCE</span>
             <span className="hidden shrink-0 sm:inline-flex">
               {snapshotLayers > 0 ? (
                 <StatusChip
@@ -2135,7 +2128,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
           </span>
         </div>
         <div
-          className="flex items-center justify-between gap-3 border-t border-white/10 pt-1 text-[7px] font-normal tracking-[0.06em] text-slate-400 sm:text-[8px]"
+          className="flex items-center justify-between gap-3 border-t border-white/10 pt-1 text-[10px] font-normal tracking-[0.06em] text-slate-300 sm:text-[11px]"
           data-testid="osint-health-strip"
         >
           <span className="min-w-0 truncate" title={`${about.healthReachable} ${health.reachable}, ${about.healthFailing} ${health.failing}, ${about.healthUnconfigured} ${health.unconfigured}, ${about.healthExcluded} ${health.excluded}, ${about.healthPending} ${health.pending}`}>
@@ -2299,7 +2292,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         aria-expanded={panelOpen}
         aria-controls="osint-mobile-panel"
         onClick={() => setPanelOpen((open) => !open)}
-        className="glass-panel hud-mono pointer-events-auto absolute bottom-28 left-3 z-30 flex items-center gap-2 px-3 py-2 text-[10px] uppercase tracking-[0.18em] text-cyan-200 sm:hidden"
+        className={`glass-panel hud-mono pointer-events-auto absolute bottom-28 left-3 z-30 flex items-center gap-2 px-3 py-2 text-[11px] uppercase tracking-[0.18em] text-cyan-200 sm:hidden ${panelOpen ? "hidden" : ""}`}
       >
         <span aria-hidden="true">{panelOpen ? "✕" : "☰"}</span>{d.layerPanelTitle}
       </button>

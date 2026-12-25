@@ -190,7 +190,7 @@ export function AboutPanel({
                         <td className="border-b border-white/5 py-1 pr-2 text-slate-400">{globe.sourceLabels[id]}</td>
                         <td className={`border-b border-white/5 py-1 pr-2 ${row.integration === "failing" ? "text-amber-300" : row.integration === "unconfigured" || row.integration === "excluded" ? "text-slate-500" : "text-slate-300"}`}>
                           {integration} · {globe.status[feed.state]}
-                          {feed.state !== "live" ? (
+                          {feed.state !== "live" && feed.state !== "reference" ? (
                             <span className="mt-0.5 block text-[9px] leading-3 text-slate-500">{globe.reasons[feed.reasonKey]}</span>
                           ) : null}
                         </td>
@@ -240,6 +240,8 @@ export function AboutPanel({
           <Link href={localePath(locale, "docs")} className="text-cyan-300 underline underline-offset-2">{strings.docsLink}</Link>
           <span aria-hidden="true" className="text-slate-600">·</span>
           <Link href={localePath(locale, "privacy")} className="text-cyan-300 underline underline-offset-2">{strings.privacyLink}</Link>
+          <span aria-hidden="true" className="text-slate-600">·</span>
+          <Link href={localePath(locale, "acceptable-use")} className="text-cyan-300 underline underline-offset-2">{strings.aupLink}</Link>
         </footer>
       </section>
     </div>,

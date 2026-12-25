@@ -8,6 +8,7 @@ const STATE_ROWS = [
   ["live", "Fresh data was returned by the source in the current window."],
   ["degraded", "Real data is available but partial, capped, or last-good. Never presented as a complete live reading."],
   ["stale", "The last good response is older than the expected cadence."],
+  ["reference", "A bundled static reference dataset with a fixed date. It is not a live observation."],
   ["unavailable", "No data could be obtained. Nothing is drawn from a substitute dataset."],
   ["key_missing", "The source is not configured here. No records are simulated."],
   ["loading", "A request is in flight; no observations are shown until it resolves."],
@@ -48,6 +49,8 @@ function PageFrame({ locale, path, title, lead, children }: {
         <footer className="osint-doc-footer">
           <Link href={localePath(locale, "privacy")} className="osint-doc-link">{copy.privacyTitle}</Link>
           <span aria-hidden="true">·</span>
+          <Link href={localePath(locale, "acceptable-use")} className="osint-doc-link">{copy.aupTitle}</Link>
+          <span aria-hidden="true">·</span>
           <Link href={localePath(locale, "docs")} className="osint-doc-link">{copy.docsTitle}</Link>
         </footer>
       </div>
@@ -62,14 +65,8 @@ export function DocsContent({ locale }: { locale: Locale }) {
       <Section id="overview" title="Overview">
         <p>
           This is an independent Open Source Intelligence platform, built and maintained by
-          Andrew Aliela. It shows real observations from public sources. It bundles no observation
-          records of its own: every marker comes from a published source and is drawn only when that
-          source reports data. Stars, nebula and planets are decoration and carry no observations.
-        </p>
-        <p>
-          The first thing you see is the globe. Anything that explains, qualifies or credits it,
-          including the authorisation note, lives in the About and method drawer opened from the
-          status bar.
+          Andrew Aliela. It shows real observations from public sources. Stars, nebula and planets
+          are decoration and carry no observations.
         </p>
       </Section>
       <Section id="use-cases" title="What it is used for">
@@ -81,10 +78,11 @@ export function DocsContent({ locale }: { locale: Locale }) {
       </Section>
       <Section id="coverage" title="What is shown">
         <p>
-          The globe groups openly reported activity into layers: aircraft and vessel movements,
-          satellites, seismic events, fires, severe weather, public cameras, cyber and conflict
-          reporting, mapped infrastructure and physical regions. Each layer names its provider and
-          the count you see is the number of observations that provider returned.
+          The globe groups openly reported activity into active layers: aircraft and vessel
+          movements, satellites, seismic events, fires, severe weather, public cameras, cyber and
+          conflict reporting, mapped infrastructure, physical regions and mapped points of interest.
+          Each layer names its provider. Unconfigured, key-required and licence-restricted sources are
+          not part of the public catalogue.
         </p>
       </Section>
       <Section id="snapshot" title="Demonstration snapshot">
@@ -92,16 +90,14 @@ export function DocsContent({ locale }: { locale: Locale }) {
           A normal page load would start with every layer empty until a provider answers. Instead,
           this build bundles one capture taken from the same public sources, with a real collection
           time for every layer. It is labelled SNAPSHOT and never presented as a live reading. Live
-          answers replace it layer by layer as they arrive. If a build has no capture, layers stay
-          empty and no observation is invented.
+          answers replace it layer by layer as they arrive.
         </p>
       </Section>
       <Section id="health" title="Health">
         <p>
           The health strip separates integration health from observation availability. Integration
           health asks whether a provider answered. Observation availability asks whether it returned
-          data. The About panel lists every layer with its provider, state, observation count and
-          last successful collection. One unreachable provider is not reported as a platform outage.
+          data. Static datasets are shown as REFERENCE with a fixed date rather than live.
         </p>
       </Section>
       <Section id="states" title="Feed states">
@@ -117,23 +113,21 @@ export function DocsContent({ locale }: { locale: Locale }) {
       <Section id="limits" title="Known limits">
         <p>
           Aircraft can be reported as unavailable when a provider blocks requests from this site. The
-          OpenSky Network&apos;s terms do not allow public operational relay without a written licence, so
-          the live aircraft layer uses the keyless adsb.lol network and OpenSky state vectors stay
-          disabled unless a licensed deployment sets OPENSKY_LICENSED=1. Maritime AIS can show zero vessels even while a stream is connected. URLhaus indicators
-          can arrive without coordinates, so no marker is placed for them. Submarine cable routes are
-          not published. Satellite positions are derived from propagated orbital elements, and the
-          height shown for them is a labelled display scale rather than a measured altitude.
+          live aircraft layer uses the keyless adsb.lol network. Maritime AIS can show zero vessels
+          even while a stream is connected. Satellite positions are derived from propagated orbital
+          elements, and the height shown is a labelled display scale. Static maps carry a fixed
+          reference date and are labelled REFERENCE.
         </p>
         <p>
-          If WebGL cannot start, the map is replaced by a degraded panel and the layer list stays
-          available. A missing source never produces invented records.
+          Public request handlers are rate limited per source address. If WebGL cannot start, the map
+          is replaced by a status panel and the layer list stays available. A missing source never
+          produces invented records.
         </p>
       </Section>
       <Section id="interface" title="Using the globe">
         <p>
           Use the layer rail to toggle groups and sub-layers. Press <code>/</code> or Ctrl/Cmd+K for
           place search. The 2D/3D control switches projection, and MAP/SAT switches the basemap.
-          The scale strip reports the current zoom and ground distance.
         </p>
       </Section>
       <Section id="data" title="Data handling">
@@ -144,20 +138,21 @@ export function DocsContent({ locale }: { locale: Locale }) {
           cookie or advertising identifier is created. The language choice is kept in the browser.
         </p>
         <p>
-          The web server and application keep no request log: page, map, feed, search and camera
-          requests are not recorded. Only start-up and error messages are written to the runtime
-          output. The server&apos;s system logs rotate weekly and keep four generations, so at most
-          28 days. Only public observations are shown; camera frames are relayed and not recorded.
-          Optional analytics stay off unless the build supplies an identifier.
+          This site loads a first-party telemetry script that sends page views without query strings,
+          Web Vitals and script errors to metrics.raven-innovations-ltd.com only when your browser
+          does not send Do Not Track. It sets no cookies, stores nothing in your browser, sends no
+          identifier and never runs on legal pages. Vitals are kept for 30 days and error groups for
+          90 days. Only public observations are shown; camera frames are relayed and not recorded.
         </p>
       </Section>
       <Section id="licensing" title="Licensing and basemap terms">
         <p>
-          Satellite imagery is Esri World Imagery under the Esri Master License Agreement. It is not
-          open data. It is used here only as a live basemap with attribution, and tiles are not
-          exported, cached as a dataset or redistributed. Submarine cable routes and landing points
-          are not included: TeleGeography supplies that data under a paid licence and its interactive
-          map is not embeddable. Those layers are reported as unavailable with a licence reason.
+          The site code is MIT licensed, copyright Andrew Aliela; see the LICENSE file in the
+          repository. Third-party data keeps its own licence and attribution: OpenStreetMap and
+          OpenInfraMap (ODbL 1.0), Natural Earth (public domain), GeoNames (CC BY 4.0), OurAirports,
+          adsb.lol (ODbL) and abuse.ch (CC0 where stated). The satellite basemap is NASA GIBS Blue
+          Marble Level 8, credited to NASA. No restricted cable, nuclear or keyed feed is part of the
+          public catalogue.
         </p>
       </Section>
       <Section id="access" title="About and contact">
@@ -165,6 +160,43 @@ export function DocsContent({ locale }: { locale: Locale }) {
         <p>
           Corrections, source suggestions and privacy questions:{" "}
           <a href="mailto:andrew@andrewaliela.com" className="osint-doc-link">andrew@andrewaliela.com</a>.
+          Report misuse under the <Link href={localePath(locale, "acceptable-use")} className="osint-doc-link">acceptable-use policy</Link>.
+        </p>
+      </Section>
+    </PageFrame>
+  );
+}
+
+export function AcceptableUseContent({ locale }: { locale: Locale }) {
+  const copy = infoCopy[locale];
+  return (
+    <PageFrame locale={locale} path="/acceptable-use" title={copy.aupTitle} lead={copy.aupLead}>
+      <Section id="scope" title="Lawful and authorised use only">
+        <p>{copy.legalTerms}</p>
+      </Section>
+      <Section id="prohibited" title="Prohibited uses">
+        <ul className="osint-doc-list">
+          <li>Stalking, harassing, intimidating or profiling a private individual.</li>
+          <li>Attempting to identify an unnamed person or infer a home address, workplace or routine from observations.</li>
+          <li>Using public camera feeds to track or monitor identifiable people.</li>
+          <li>Automated scraping, bulk extraction, overloading the service or bypassing rate limits.</li>
+          <li>Accessing another account, probing internal services or interfering with the site.</li>
+          <li>Presenting observations as proof of wrongdoing without independent verification.</li>
+        </ul>
+      </Section>
+      <Section id="limits" title="Technical limits">
+        <p>
+          Public feed, search, snapshot and camera requests are rate limited per source address. A
+          request above the limit returns HTTP 429 with Retry-After. Repeated abuse may be blocked.
+          Observations are public data, not permission to act against a target.
+        </p>
+      </Section>
+      <Section id="report" title="Report misuse or a concern">
+        <p>
+          Report misuse, privacy concerns or a source correction to{" "}
+          <a href="mailto:andrew@andrewaliela.com" className="osint-doc-link">andrew@andrewaliela.com</a> with the
+          page, time and what you observed. Reports about a source or camera are reviewed and removed
+          when required.
         </p>
       </Section>
     </PageFrame>
@@ -192,36 +224,35 @@ export function PrivacyContent({ locale }: { locale: Locale }) {
         </p>
         <p>
           Your language choice is kept in the browser. This site creates no account, profile,
-          advertising identifier or session record. This site keeps no request log: page, map, feed,
-          search and camera requests are not recorded by the application. Only start-up and error
-          messages are written to its runtime output. The server&apos;s system logs rotate weekly and
-          keep four generations, so at most 28 days, and they are not used to profile visitors.
+          advertising identifier or session record. This site keeps no application request log.
+          Rate limiting keeps a short-lived in-memory count per source address for up to one minute
+          and does not write it to disk. Only start-up and error messages are written to runtime
+          output. The server&apos;s system logs rotate weekly and keep four generations, so at most
+          28 days.
         </p>
       </Section>
-      <Section id="analytics" title="Analytics">
+      <Section id="telemetry" title="Telemetry">
         <p>
-          Analytics scripts are optional and off by default. While they are off, no analytics,
-          advertising or verification script is requested or run.
+          This site loads a first-party telemetry script. It records page views without query strings
+          and Web Vitals, and script errors, only when your browser does not send Do Not Track. It
+          sets no cookies, stores nothing in your browser, sends no identifier and never runs on
+          legal pages such as this one. Web Vitals are kept for 30 days and error groups for 90 days.
+          There are no third-party analytics or advertising trackers.
         </p>
       </Section>
       <Section id="third-parties" title="Third parties">
         <p>
-          Basemap tiles come from OpenFreeMap and OpenMapTiles on OpenStreetMap data through a keyless public style,
-          optional terrain from Mapzen / AWS Open Data, and observations come from the sources named on each layer.
-          Their terms and attribution stay with those providers. Nothing is sold or shared for advertising.
-        </p>
-        <p>
-          Satellite imagery is Esri World Imagery under the Esri Master License Agreement. It is not
-          open data. It is used only as a live basemap with attribution, and tiles are not exported,
-          cached as a dataset or redistributed. Submarine cable routes and landing points from
-          TeleGeography are not used: that data requires a paid licence and its interactive map is not
-          embeddable.
+          Basemap tiles come from OpenFreeMap and OpenMapTiles on OpenStreetMap data through a keyless
+          public style, optional terrain from Mapzen / AWS Open Data, and observations come from the
+          sources named on each layer. The satellite basemap is NASA GIBS Blue Marble Level 8. Their
+          terms and attribution stay with those providers. Nothing is sold or shared for advertising.
         </p>
       </Section>
       <Section id="contact" title="Contact">
         <p>
           Questions about this project, corrections, source suggestions and data-handling requests:{" "}
           <a href="mailto:andrew@andrewaliela.com" className="osint-doc-link">andrew@andrewaliela.com</a>.
+          See also the <Link href={localePath(locale, "acceptable-use")} className="osint-doc-link">acceptable-use policy</Link>.
         </p>
         <AccessNote />
       </Section>

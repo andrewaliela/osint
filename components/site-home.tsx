@@ -79,6 +79,8 @@ export function SiteHome({ locale, snapshot = null }: { locale: Locale; snapshot
           </ul>
           <h2>{about.cadenceTitle}</h2>
           <p>{about.cadenceBody}</p>
+          <h2>{about.aupLink}</h2>
+          <p><a href={localePath(locale, "acceptable-use")}>{about.aupLink}</a></p>
           <h2>{d.noteTitle}</h2>
           <p>{d.noteBody}</p>
           <h2>{d.globe.feedNoteTitle}</h2>

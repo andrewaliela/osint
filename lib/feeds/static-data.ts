@@ -13,6 +13,8 @@ import { centroid } from "./generic";
 
 const DATA_DIR = path.join(process.cwd(), "data", "local");
 const TTL_MS = 24 * 60 * 60_000;
+/** Fixed reference dataset date shown on the map instead of a live timestamp. */
+export const REFERENCE_DATE = "2026-12-09T00:00:00.000Z";
 
 type Feature = {
   id?: unknown;
@@ -85,53 +87,10 @@ export async function infrastructureFeed(): Promise<FeedPayload> {
     return {
       features: collection(features),
       source: "OpenStreetMap / OpenInfraMap static mapped infrastructure (ODbL 1.0)",
-      fetchedAt: new Date().toISOString(),
+      fetchedAt: REFERENCE_DATE,
     };
   });
-  return payloadFrom("infrastructure", { ...value, state: "live" });
-}
-
-export async function nuclearFeed(): Promise<FeedPayload> {
-  const value = await getCached("static:nuclear", TTL_MS, async () => {
-    const rows = await readJson<Array<{ id?: string; name?: string; city?: string; country?: string; lat?: number; lng?: number; status?: string; reactors?: number; capacityMW?: number; owner?: string }>>("nuclear-facilities.json");
-    const features = rows
-      .filter((row) => typeof row.lat === "number" && typeof row.lng === "number")
-      .map((row, index) => pointFeature(
-        `nuclear-${row.id ?? index}`,
-        row.name ?? "Nuclear facility",
-        `Mapped nuclear facility · ${row.city ?? "city n/a"}, ${row.country ?? "country n/a"} · ${row.status ?? "status n/a"} · ${row.reactors ?? 0} reactors · ${row.capacityMW ?? 0} MW · ${row.owner ?? "owner n/a"} · reference dataset from OSIRIS`,
-        row.lng as number,
-        row.lat as number,
-        "nuclear",
-      ));
-    if (!features.length) throw new Error("nuclear facility dataset empty");
-    return { features: collection(features), source: "Global nuclear facility reference dataset (OSIRIS)", fetchedAt: new Date().toISOString() };
-  });
-  return payloadFrom("nuclear", { ...value, state: "live" });
-}
-
-/**
- * TeleGeography cable data is excluded at the integration boundary, not only
- * in the UI. The source files may remain in a development checkout for
- * reference, but this feed never reads or serves them: the current licence
- * requires a paid data agreement and forbids embedding the interactive map.
- */
-export async function cablesFeed(): Promise<FeedPayload> {
-  return emptyPayload(
-    "cables",
-    "TeleGeography Submarine Cable Map (licence not held; data not distributed)",
-    "unavailable",
-    "Submarine cable route data is not distributed by this service: TeleGeography supplies it under a paid licence and its interactive map is not embeddable.",
-  );
-}
-
-export async function cableLandingsFeed(): Promise<FeedPayload> {
-  return emptyPayload(
-    "cableLandings",
-    "TeleGeography Submarine Cable Map landing points (licence not held; data not distributed)",
-    "unavailable",
-    "Cable landing point data is not distributed by this service: TeleGeography supplies it under a paid licence and its interactive map is not embeddable.",
-  );
+  return payloadFrom("infrastructure", { ...value, state: "reference" });
 }
 
 export async function regionsFeed(): Promise<FeedPayload> {
@@ -172,8 +131,8 @@ export async function regionsFeed(): Promise<FeedPayload> {
     return {
       features: collection(features),
       source: "Natural Earth (public domain) + GeoNames cities (CC BY 4.0)",
-      fetchedAt: new Date().toISOString(),
+      fetchedAt: REFERENCE_DATE,
     };
   });
-  return payloadFrom("regions", { ...value, state: "live" });
+  return payloadFrom("regions", { ...value, state: "reference" });
 }

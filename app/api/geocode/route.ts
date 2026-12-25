@@ -1,4 +1,5 @@
 import { fetchJson } from "@/lib/feed-http";
+import { clientIp, rateLimit, rateLimited } from "@/lib/rate-limit";
 
 // Geocoding is request-time; pages stay statically prerenderable.
 export const dynamic = "force-dynamic";
@@ -254,6 +255,8 @@ function failure(error: string): Response {
 }
 
 export async function GET(request: Request): Promise<Response> {
+  const limit = rateLimit(`geocode:${clientIp(request)}`, 30, 60_000);
+  if (!limit.allowed) return rateLimited(limit.retryAfter);
   let q: string;
   try {
     q = (new URL(request.url).searchParams.get("q") ?? "").trim();

@@ -1,30 +1,25 @@
 import { emptyPayload, mergePayloads, safeError, type FeedPayload } from "../feed-contract";
-import { attackOriginsFeed } from "./attack-origins";
 import { aviationFeed } from "./aviation";
 import { cctvFeed } from "./cctv";
 import { conflictFeed } from "./conflict";
 import { cyberFeed } from "./cyber";
 import { firesFeed } from "./fires";
 import { maritimeFeed } from "./maritime";
-import { netOutagesFeed } from "./net-outages";
 import { newsFeed } from "./news";
 import { radioFeed } from "./radio";
 import { seismicFeed } from "./seismic";
 import { satellitesFeed } from "./satellites";
-import { trafficFeed } from "./traffic";
 import { weatherFeed } from "./weather";
-import { cableLandingsFeed, cablesFeed as teleGeographyCablesFeed, infrastructureFeed, nuclearFeed, regionsFeed } from "./static-data";
+import { infrastructureFeed, regionsFeed } from "./static-data";
 import { EXTRA_SOURCES } from "./catalog";
 import { feedFromSources } from "./generic";
-import { feodoFeed, malwareFeed, openMeteoFeed, openskyFeed } from "./restricted-sources";
+import { feodoFeed, openMeteoFeed, openskyFeed } from "./restricted-sources";
 import { bulkOsmFeed } from "./bulk";
 import type { ViewWindow } from "../feed-view";
 
 /** `seismicLive` is a client-layer alias for the same USGS feed as `seismic`. */
 export const FEED_ALIASES: Record<string, FeedId> = {
   seismicLive: "seismic",
-  netOutages: "net-outages",
-  attackOrigins: "attack-origins",
 };
 
 export const FEED_IDS = [
@@ -39,19 +34,12 @@ export const FEED_IDS = [
   "weather",
   "radio",
   "maritime",
-  "traffic",
-  "cables",
-  "net-outages",
-  "attack-origins",
   "infrastructure",
   "regions",
-  "cableLandings",
   "opensky",
   "feodo",
   "openMeteo",
-  "nuclear",
   "osmPois",
-  "malware",
 ] as const;
 
 export type FeedId = (typeof FEED_IDS)[number];
@@ -68,19 +56,12 @@ const PROVIDERS: Record<FeedId, (view?: ViewWindow) => Promise<FeedPayload>> = {
   weather: weatherFeed,
   radio: radioFeed,
   maritime: maritimeFeed,
-  traffic: trafficFeed,
-  "net-outages": netOutagesFeed,
-  "attack-origins": attackOriginsFeed,
   infrastructure: infrastructureFeed,
   regions: regionsFeed,
-  cables: teleGeographyCablesFeed,
-  cableLandings: cableLandingsFeed,
   opensky: openskyFeed,
   feodo: feodoFeed,
   openMeteo: openMeteoFeed,
-  nuclear: nuclearFeed,
   osmPois: bulkOsmFeed,
-  malware: malwareFeed,
 };
 
 export function isFeedId(id: string): id is FeedId {

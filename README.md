@@ -10,7 +10,7 @@ The home page **is** a fullscreen MapLibre GL JS globe: the map canvas is fixed 
 
 About, methodology, limitations, licensing, data handling, use cases and contact live in the **About and method drawer**, opened from the status bar (`About & method`, a compact `i` on small screens). The same copy remains in the prerendered HTML as screen-reader-only content so crawlers still read meaningful, localized page copy in all seven routes. The layer rail lists operational integrations only; unavailable, unconfigured and licensing-excluded integrations are counted in a health footer and listed with their reason in the About health view.
 
-It renders live data across 25 toggleable layers sourced through server-side `/api/feeds/*` routes: adsb.lol and OpenSky-linked aviation, AISStream vessels, CelesTrak satellites, USGS earthquakes, NASA FIRMS fires, GDELT news and conflict events, CISA KEV cyber advisories, keyless CCTV catalogues (TfL/Austin/Caltrans), NASA EONET and NOAA space weather, Radio Browser stations, OpenStreetMap reference data and more. Keyed sources (AISStream vessels, TomTom traffic, Cloudflare Radar) report `key_missing` until keys are supplied. Provider keys never reach the browser.
+It renders live data across 18 active toggleable layers sourced through server-side `/api/feeds/*` routes: adsb.lol and OpenSky-linked aviation, vessel positions, CelesTrak satellites, USGS earthquakes, NASA FIRMS fires, GDELT news and conflict events, cyber signals, keyless CCTV catalogues, NASA EONET and NOAA space weather, Radio Browser stations, OpenStreetMap reference data and more. Static reference layers carry a fixed reference date and are labelled REFERENCE. Key-required, unconfigured and licence-restricted layers (nuclear, submarine cables, traffic, malware, Cloudflare radar feeds) are not part of the public catalogue. Provider keys never reach the browser.
 
 Feed states are: `live` (fresh upstream response), `degraded` (a lower-fidelity fallback or last-good data was used), `stale` (refresh failed; last good observation served with its original timestamp), `unavailable` (no data and no cached value) and `key_missing` (keyed source has no key). A client-only `loading` state means no answer yet, and `snapshot` marks the bundled demonstration capture. No substitute records are fabricated, and nothing is presented as live collection unless a live source supplied it.
 
@@ -39,7 +39,7 @@ The `Case` control in the status bar opens a first, deliberately small investiga
 
 ## Basemap
 
-The dark basemap is the keyless OpenFreeMap `dark` style at `https://tiles.openfreemap.org/styles/dark`. CARTO now documents an API key for its basemaps, so it was replaced on 2026-12-09 by OpenFreeMap, which is free, requires no key and allows commercial use. Attribution `OpenFreeMap © OpenMapTiles, data © OpenStreetMap contributors` stays in the MapLibre attribution control plus the project attribution line. If the CDN is unreachable, the map falls back to a minimal offline style and the status chip reads **DEGRADED**; if WebGL is unavailable a readable **DEGRADED** panel replaces the map.
+The dark basemap is the keyless OpenFreeMap `dark` style at `https://tiles.openfreemap.org/styles/dark`. Attribution `OpenFreeMap © OpenMapTiles, data © OpenStreetMap contributors` stays in the MapLibre attribution control plus the project attribution line. The satellite basemap is NASA GIBS Blue Marble Level 8 (`https://gibs.earthdata.nasa.gov`), credited to NASA. If the CDN is unreachable, the map falls back to a minimal offline style and the status chip reads **DEGRADED**; if WebGL is unavailable a readable **DEGRADED** panel replaces the map.
 
 ## Local development
 
@@ -104,6 +104,14 @@ The build prerenders all seven locale pages and emits the request-time `/api/fee
 
 The public site is `osint.andrewaliela.com`. The repository keeps `main` only; validated `main` commits are promoted by operator pins. The image copies the unencumbered static reference data and the bundled snapshot into the runtime container; the TeleGeography cable files are not copied or served because that data licence is not held.
 
+## Licence and acceptable use
+
+The application code is MIT licensed; see `LICENSE`. Bundled third-party datasets keep their own licences and attribution in `data/local/LICENSES.md`. The public view has an acceptable-use page at `/acceptable-use/` (all seven locales) and a visible misuse-report contact.
+
+## Rate limits and telemetry
+
+Public feed, search, snapshot and camera handlers apply per-source-address rate limits and return HTTP 429 with `Retry-After` above them. The first-party `/telemetry.js` beacon sends page views without query strings, Web Vitals and script errors only when Do Not Track is not set; no cookies, identifiers or third-party trackers are used, and the privacy page discloses the 30-day Vitals and 90-day error retention.
+
 ## Documentation
 
-`docs/` holds the project documentation set. `AGENTS.md` holds agent-facing rules only.
+`AGENTS.md` holds agent-facing rules only. Public documentation lives on the `/docs/` route of the site.

@@ -10,7 +10,7 @@ import type { Feature, FeatureCollection, LineString, Point } from "geojson";
  * `fetchedAt`, so no cached data is ever presented as live.
  */
 
-export const FEED_STATES = ["live", "degraded", "stale", "unavailable", "key_missing"] as const;
+export const FEED_STATES = ["live", "degraded", "stale", "unavailable", "key_missing", "reference"] as const;
 export type FeedState = (typeof FEED_STATES)[number];
 
 export type FeedFeatureProperties = {
@@ -29,7 +29,7 @@ export type FeedValue = {
   features: FeedFeatures;
   source: string;
   fetchedAt: string;
-  state: "live" | "degraded";
+  state: "live" | "degraded" | "reference";
   reason?: string;
 };
 
@@ -116,6 +116,7 @@ export function mergePayloads(id: string, parts: FeedPayload[]): FeedPayload {
     : states.includes("degraded") ? "degraded"
     : states.includes("stale") ? "degraded"
     : states.includes("key_missing") ? "degraded"
+    : states.every((state) => state === "reference") ? "reference"
     : "live";
   const payload: FeedPayload = {
     id,
