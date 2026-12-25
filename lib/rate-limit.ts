@@ -1,6 +1,6 @@
 /**
  * Per-IP sliding-window rate limiter for the public request-time handlers.
- * In-memory per instance; sufficient at the edge alongside Traefik/Cloudflare.
+ * In-memory per instance; each handler process keeps its own short window.
  */
 type Bucket = { hits: number[]; };
 const buckets = new Map<string, Bucket>();

@@ -8,7 +8,7 @@
  *   - legal and authenticated paths are excluded entirely.
  *
  * One file, copied into each site's public directory, configured by the tag:
- *   <script src="/telemetry.js" data-endpoint="..." data-surface="osint" defer>
+ *   <script src="/telemetry.js" data-endpoint="..." data-surface="iyrin" defer>
  */
 (function () {
   "use strict";
