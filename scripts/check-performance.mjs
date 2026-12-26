@@ -88,12 +88,13 @@ test("map layers install on style JSON without waiting for basemap resources", (
   assert.ok(globe.includes("void installIconImages(map)"), "legend glyphs load in the background after layers are installed");
 });
 
-test("progressive boot guards: no blocking loader, no satellite-imagery wait, viewport requests, progressive snapshot", () => {
+test("progressive boot guards: animated boot screen has a hard deadline, no satellite-imagery wait, viewport requests, progressive snapshot", () => {
   const globe = source("components/osint-globe.tsx");
   const overlay = source("components/loading-overlay.tsx");
   const css = source("app/globals.css");
-  assert.ok(!overlay.includes("osint-loader__halo") && !overlay.includes("osint-loader__scan"));
-  assert.ok(!/\.osint-loader\s*\{[^}]*position:\s*fixed/s.test(css), "boot note must not be a full-screen fixed overlay");
+  assert.ok(overlay.includes("osint-loader__halo") && overlay.includes("osint-loader__scan") && overlay.includes("osint-loader__bar"));
+  assert.ok(/\.osint-loader\s*\{[^}]*position:\s*fixed/s.test(css), "animated boot screen must cover the shell until the first frame");
+  assert.ok(globe.includes("12_000"), "boot screen must have a hard deadline so it can never trap the user");
   assert.ok(!globe.includes('isSourceLoaded("satellite-imagery")'), "boot must not wait for external imagery tiles");
   assert.ok(globe.includes("/api/snapshot/manifest"), "snapshot manifest requested first");
   assert.ok(globe.includes("`/api/snapshot/${encodeURIComponent(id)}`"), "snapshot layers requested progressively");

@@ -20,8 +20,8 @@ test("default globe enables Fires and lands on the visitor's continent then regi
   assert.ok(startup?.includes("flyTo({ center: [longitude, latitude], zoom: 3.2"), "granted geolocation re-centres on the visitor at region zoom");
 });
 
-test("boot screen has no halo or scan sweep and live video has no playback controls", () => {
+test("boot screen shows the animated halo and scan sweep and live video has no playback controls", () => {
   const loader = source("loading-overlay");
-  assert.ok(!loader.includes("osint-loader__halo") && !loader.includes("osint-loader__scan"));
+  assert.ok(loader.includes("osint-loader__halo") && loader.includes("osint-loader__scan") && loader.includes("osint-loader__bar"));
   assert.ok(!/<video\b[^>]*\bcontrols\b/.test(source("camera-viewer")));
 });

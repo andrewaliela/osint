@@ -82,7 +82,7 @@ const en: Dictionary = {
   globe: {
     title: "OSINT globe",
     feedSummary: "feeds live",
-    layerPanelTitle: "Layers",
+    layerPanelTitle: "Intelligence Layers",
     layerGroups: { aviation: "Aviation", maritime: "Maritime", space: "Space", surveillance: "Surveillance", hazard: "Hazards", threat: "Threats", network: "Network", netintel: "Network intel" , mobility: "Mobility", streams: "Streams" , geodata: "Geodata" },
     layerNames: {
       aviation: "Aviation", maritime: "Maritime", satellites: "Satellites", cctv: "Public cameras",
@@ -162,7 +162,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
     globe: {
       title: "Globe ya OSINT",
       feedSummary: "vyanzo hai",
-      layerPanelTitle: "Safu",
+      layerPanelTitle: "Safu za ujasusi",
       layerGroups: { aviation: "Anga", maritime: "Baharini", space: "Anga za juu", surveillance: "Ufuatiliaji", hazard: "Majanga", threat: "Vitisho", network: "Mtandao", netintel: "Ujasusi wa mtandao" , mobility: "Uhamaji", streams: "Mitiriko" , geodata: "Data ya kijiografia" },
       layerNames: {
         aviation: "Anga", maritime: "Bahari", satellites: "Satelaiti", cctv: "Kamera za umma",
@@ -239,7 +239,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
     globe: {
       title: "Globe OSINT",
       feedSummary: "flux en direct",
-      layerPanelTitle: "Couches",
+      layerPanelTitle: "Couches de renseignement",
       layerGroups: { aviation: "Aviation", maritime: "Maritime", space: "Espace", surveillance: "Surveillance", hazard: "Aléas", threat: "Menaces", network: "Réseau", netintel: "Renseignement réseau" , mobility: "Mobilité", streams: "Flux" , geodata: "Géodonnées" },
       layerNames: {
         aviation: "Aviation", maritime: "Maritime", satellites: "Satellites", cctv: "Caméras publiques",
@@ -316,7 +316,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
     globe: {
       title: "Globo OSINT",
       feedSummary: "fuentes en vivo",
-      layerPanelTitle: "Capas",
+      layerPanelTitle: "Capas de inteligencia",
       layerGroups: { aviation: "Aviación", maritime: "Marítimo", space: "Espacio", surveillance: "Vigilancia", hazard: "Riesgos", threat: "Amenazas", network: "Red", netintel: "Inteligencia de red" , mobility: "Movilidad", streams: "Flujos" , geodata: "Geodatos" },
       layerNames: {
         aviation: "Aviación", maritime: "Marítimo", satellites: "Satélites", cctv: "Cámaras públicas",
@@ -393,7 +393,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
     globe: {
       title: "OSINT-Globus",
       feedSummary: "Feeds live",
-      layerPanelTitle: "Ebenen",
+      layerPanelTitle: "Intelligenz-Ebenen",
       layerGroups: { aviation: "Luftfahrt", maritime: "Schifffahrt", space: "Weltraum", surveillance: "Überwachung", hazard: "Gefahren", threat: "Bedrohungen", network: "Netzwerk", netintel: "Netzwerk-Intel" , mobility: "Mobilität", streams: "Ströme" , geodata: "Geodaten" },
       layerNames: {
         aviation: "Luftfahrt", maritime: "Schifffahrt", satellites: "Satelliten", cctv: "Öffentliche Kameras",
@@ -470,7 +470,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
     globe: {
       title: "OSINT グローブ",
       feedSummary: "稼働中のフィード",
-      layerPanelTitle: "レイヤー",
+      layerPanelTitle: "インテリジェンスレイヤー",
       layerGroups: { aviation: "航空", maritime: "海事", space: "宇宙", surveillance: "監視", hazard: "災害", threat: "脅威", network: "ネットワーク", netintel: "ネットワーク情報" , mobility: "移動", streams: "ストリーム" , geodata: "地理データ" },
       layerNames: {
         aviation: "航空", maritime: "船舶", satellites: "衛星", cctv: "公共カメラ",
@@ -547,7 +547,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
     globe: {
       title: "Globo OSINT",
       feedSummary: "feeds em direto",
-      layerPanelTitle: "Camadas",
+      layerPanelTitle: "Camadas de inteligência",
       layerGroups: { aviation: "Aviação", maritime: "Marítimo", space: "Espaço", surveillance: "Vigilância", hazard: "Riscos", threat: "Ameaças", network: "Rede", netintel: "Inteligência de rede" , mobility: "Mobilidade", streams: "Fluxos" , geodata: "Geodados" },
       layerNames: {
         aviation: "Aviação", maritime: "Marítimo", satellites: "Satélites", cctv: "Câmaras públicas",

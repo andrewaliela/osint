@@ -15,13 +15,14 @@ function check(label, condition, detail = "") {
   }
 }
 
-// 1. No blocking loader, hologram/globe artifact or scan sweep: the shell and
-//    HUD render immediately and only a small non-blocking status note remains.
+// 1. Animated boot screen: halo, scan sweep and progress bar run until the
+//    globe paints a frame or the hard deadline closes the overlay.
 const overlay = read("components/loading-overlay.tsx");
-check("loader: no halo or scan sweep", !/osint-loader__halo|osint-loader__scan/.test(overlay));
-check("loader: compact boot note", /osint-boot-note/.test(overlay));
+check("loader: halo and scan sweep present", /osint-loader__halo/.test(overlay) && /osint-loader__scan/.test(overlay));
+check("loader: animated progress bar present", /osint-loader__bar/.test(overlay));
 const loaderCss = uncomment(read("app/globals.css"));
-check("loader: boot note is not a full-screen fixed overlay", /\.osint-boot-note\s*\{/.test(loaderCss) && !/\.osint-loader\s*\{[^}]*position:\s*fixed/s.test(loaderCss));
+check("loader: full-screen animated boot overlay", /\.osint-loader\s*\{[^}]*position:\s*fixed/s.test(loaderCss) && /@keyframes osint-halo/.test(loaderCss) && /@keyframes osint-scan/.test(loaderCss) && /@keyframes osint-progress/.test(loaderCss));
+check("loader: reduced motion disables the animation", /prefers-reduced-motion: reduce[\s\S]*?\.osint-loader__halo/.test(loaderCss));
 
 // 2. Fires is on by default.
 const globe = read("components/osint-globe.tsx");

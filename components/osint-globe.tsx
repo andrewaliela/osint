@@ -597,7 +597,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       return () => window.clearTimeout(deadline);
     }
     if (loaderState === "ready" || loaderState === "degraded") {
-      const cleanup = window.setTimeout(() => setLoaderState("done"), 250);
+      const cleanup = window.setTimeout(() => setLoaderState("done"), 900);
       return () => window.clearTimeout(cleanup);
     }
   }, [loaderState]);
