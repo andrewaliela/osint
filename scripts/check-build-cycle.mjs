@@ -63,6 +63,17 @@ const expectedIcons = [
 const missingIcons = expectedIcons.filter((name) => !iconFiles.has(name));
 check("icons: every legend marker has one map image", missingIcons.length === 0, `missing ${missingIcons.join(", ")}`);
 check("icons: no duplicate layer/sub-layer ids", new Set(expectedIcons).size === expectedIcons.length);
+check("layers: exactly 17 canonical layers", LAYERS.length === 17 && new Set(LAYERS.map((l) => l.id)).size === 17, JSON.stringify(LAYERS.map((l) => l.id)));
+check("layers: single seismic layer, no duplicate alias", LAYERS.filter((l) => l.id === "seismic" || l.id === "seismicLive").map((l) => l.id).join(",") === "seismic");
+const feedIndex = uncomment(read("lib/feeds/index.ts"));
+check("feeds: no retired seismic alias", !/FEED_ALIASES/.test(feedIndex) && !/seismicLive/.test(feedIndex));
+const feedIdsBlock = (feedIndex.match(/export const FEED_IDS = \[([\s\S]*?)\] as const/) || [, ""])[1];
+check("feeds: canonical list has 17 ids", (feedIdsBlock.match(/"[^"]+"/g) || []).length === 17, feedIdsBlock.replace(/\s+/g, " "));
+check("snapshot: 17 layers only, single seismic", await (async () => {
+  const snapshot = JSON.parse(read("data/snapshot/demonstration-snapshot.json"));
+  const ids = Object.keys(snapshot.layers);
+  return ids.length === 17 && ids.includes("seismic") && !ids.includes("seismicLive");
+})());
 const dict = read("lib/dictionaries.ts");
 check("cameras: English labels name both classes", /"cctv-feeds":\s*"Source-backed/.test(dict) && /"cctv-locations":\s*"Catalogue-only/.test(dict));
 const localeBlocks = ["sw", "fr", "es", "de", "ja", "pt"].map((l) =>

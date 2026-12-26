@@ -107,8 +107,8 @@ export function AboutPanel({
             <p className="mt-1.5">{strings.introBody}</p>
           </section>
 
-          <section className="mb-5 rounded-lg border border-amber-400/25 bg-amber-400/[0.04] p-2.5" data-testid="osint-about-authorisation">
-            <h3 className="hud-mono text-[10px] uppercase tracking-[0.18em] text-amber-300">{strings.authorisationTitle}</h3>
+          <section className="mb-5 rounded-lg border border-white/10 bg-white/[0.03] p-2.5" data-testid="osint-about-authorisation">
+            <h3 className="hud-mono text-[10px] uppercase tracking-[0.18em] text-cyan-300">{strings.authorisationTitle}</h3>
             <p className="mt-1.5">{strings.authorisationBody}</p>
           </section>
 
@@ -121,8 +121,8 @@ export function AboutPanel({
             <span className="ml-2 mt-1 inline-block text-slate-500">MIT licence</span>
           </section>
 
-          <section className="mb-5 rounded-lg border border-red-400/25 bg-red-400/[0.03] p-2.5" data-testid="osint-about-misuse">
-            <h3 className="hud-mono text-[10px] uppercase tracking-[0.18em] text-red-300">{strings.misuseTitle}</h3>
+          <section className="mb-5 rounded-lg border border-white/10 bg-white/[0.03] p-2.5" data-testid="osint-about-misuse">
+            <h3 className="hud-mono text-[10px] uppercase tracking-[0.18em] text-cyan-300">{strings.misuseTitle}</h3>
             <p className="mt-1.5">
               {strings.misuseBody}{" "}
               <a href="mailto:andrew@andrewaliela.com" className="break-all text-cyan-300 underline underline-offset-2">
@@ -143,10 +143,10 @@ export function AboutPanel({
             </ul>
           </section>
 
-          <section className="mb-5 rounded-lg border border-amber-400/25 bg-amber-400/[0.04] p-2.5" data-testid="osint-about-snapshot">
-            <h3 className="hud-mono text-[10px] uppercase tracking-[0.18em] text-amber-300">{strings.snapshotTitle}</h3>
+          <section className="mb-5 rounded-lg border border-white/10 bg-white/[0.03] p-2.5" data-testid="osint-about-snapshot">
+            <h3 className="hud-mono text-[10px] uppercase tracking-[0.18em] text-cyan-300">{strings.snapshotTitle}</h3>
             <p className="mt-1.5">{strings.snapshotBody}</p>
-            <p className="hud-mono mt-1.5 text-[10px] text-amber-200/80">{snapshotCaptured}</p>
+            <p className="hud-mono mt-1.5 text-[10px] text-slate-400">{snapshotCaptured}</p>
           </section>
 
           <section ref={healthRef} id="osint-about-health" className="mb-5">
@@ -212,8 +212,8 @@ export function AboutPanel({
           </section>
 
           <section className="mb-5">
-            <h3 className="hud-mono text-[10px] uppercase tracking-[0.18em] text-cyan-300">{strings.limitationsTitle}</h3>
-            <p className="mt-1.5">{strings.limitationsBody}</p>
+            <h3 className="hud-mono text-[10px] uppercase tracking-[0.18em] text-cyan-300">{strings.scopeTitle}</h3>
+            <p className="mt-1.5">{strings.scopeBody}</p>
           </section>
 
           <section className="mb-5 rounded-lg border border-white/10 p-2.5" data-testid="osint-about-licence">

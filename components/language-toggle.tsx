@@ -26,7 +26,7 @@ export function LanguageToggle({
     <label className="osint-lang">
       <svg
         viewBox="0 0 24 24"
-        className="h-4 w-4 shrink-0 text-slate-400"
+        className="hidden h-4 w-4 shrink-0 text-slate-400 sm:block"
         fill="none"
         stroke="currentColor"
         strokeWidth={2}

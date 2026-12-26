@@ -1,4 +1,4 @@
-import type { FeedState, LayerGroup, LayerId, ReasonKey } from "./osint-data";
+import type { FeedState, LayerGroup, ReasonKey } from "./osint-data";
 import type { Locale } from "./i18n";
 
 export type Feature = { title: string; body: string };
@@ -82,16 +82,16 @@ const en: Dictionary = {
   globe: {
     title: "OSINT globe",
     feedSummary: "feeds live",
-    layerPanelTitle: "Intelligence layers",
+    layerPanelTitle: "Layers",
     layerGroups: { aviation: "Aviation", maritime: "Maritime", space: "Space", surveillance: "Surveillance", hazard: "Hazards", threat: "Threats", network: "Network", netintel: "Network intel" , mobility: "Mobility", streams: "Streams" , geodata: "Geodata" },
     layerNames: {
       aviation: "Aviation", maritime: "Maritime", satellites: "Satellites", cctv: "Public cameras",
-      seismic: "Earthquakes", seismicLive: "USGS earthquakes", fires: "Fires",
+      seismic: "Earthquakes", fires: "Fires",
       cyber: "Cyber signals", news: "News events", conflict: "Conflict zones", weather: "Severe weather", radio: "Radio stations", infrastructure: "Mapped infrastructure", regions: "Physical regions", opensky: "ADS-B aircraft", feodo: "Botnet C2 nodes", openMeteo: "Current weather", osmPois: "Mapped POIs", },
     sourceLabels: {
       aviation: "Flight transponders", maritime: "Vessel transponders",
       satellites: "Propagated orbital elements (derived)", cctv: "Public camera directory",
-      seismic: "Seismic observatories", seismicLive: "USGS earthquake feed",
+      seismic: "USGS / EMSC earthquake feeds",
       fires: "Thermal anomaly satellites", cyber: "Threat-intelligence sources",
       news: "Public news feeds", conflict: "Conflict event reports",
       weather: "NASA EONET events", radio: "Radio Browser directory", infrastructure: "OpenStreetMap / OpenInfraMap (ODbL)", regions: "Natural Earth (public domain)", opensky: "adsb.lol community ADS-B (ODbL)", feodo: "abuse.ch Feodo Tracker (CC0)", openMeteo: "Open-Meteo (CC BY 4.0)", osmPois: "OpenStreetMap Overpass (ODbL 1.0)", },
@@ -162,16 +162,16 @@ export const dictionaries: Record<Locale, Dictionary> = {
     globe: {
       title: "Globe ya OSINT",
       feedSummary: "vyanzo hai",
-      layerPanelTitle: "Safu za ujasusi",
+      layerPanelTitle: "Safu",
       layerGroups: { aviation: "Anga", maritime: "Baharini", space: "Anga za juu", surveillance: "Ufuatiliaji", hazard: "Majanga", threat: "Vitisho", network: "Mtandao", netintel: "Ujasusi wa mtandao" , mobility: "Uhamaji", streams: "Mitiriko" , geodata: "Data ya kijiografia" },
       layerNames: {
         aviation: "Anga", maritime: "Bahari", satellites: "Satelaiti", cctv: "Kamera za umma",
-        seismic: "Matetemeko", seismicLive: "Matetemeko ya USGS", fires: "Moto",
+        seismic: "Matetemeko", fires: "Moto",
         cyber: "Ishara za mtandao", news: "Habari", conflict: "Maeneo ya mgogoro", weather: "Hali ya hewa kali", radio: "Vituo vya redio", infrastructure: "Miundombinu iliyopangwa", regions: "Mikoa ya kiasili", opensky: "Ndege za ADS-B", feodo: "Vitu vya C2", openMeteo: "Hali ya hewa ya sasa", osmPois: "Vitu vilivyopangwa", },
       sourceLabels: {
         aviation: "Vipeo vya ndege", maritime: "Vipeo vya melini",
         satellites: "Vipengele vya obiti vilivyokokotwa (vinavyotokana)", cctv: "Sajili ya kamera za umma",
-        seismic: "Vituo vya mitetemeko", seismicLive: "Mpango wa matetemeko wa USGS",
+        seismic: "Vyanzo vya matetemeko vya USGS / EMSC",
         fires: "Satelaiti za joto", cyber: "Vyanzo vya ujasusi wa vitisho",
         news: "Mipango ya habari za umma", conflict: "Ripoti za matukio ya migogoro",
         weather: "Matukio ya NASA EONET", radio: "Radio Browser directory", infrastructure: "OpenStreetMap / OpenInfraMap (ODbL)", regions: "Natural Earth (public domain)", opensky: "adsb.lol community ADS-B (ODbL)", feodo: "abuse.ch Feodo Tracker (CC0)", openMeteo: "Open-Meteo (CC BY 4.0)", osmPois: "OpenStreetMap Overpass (ODbL 1.0)", },
@@ -239,16 +239,16 @@ export const dictionaries: Record<Locale, Dictionary> = {
     globe: {
       title: "Globe OSINT",
       feedSummary: "flux en direct",
-      layerPanelTitle: "Couches de renseignement",
+      layerPanelTitle: "Couches",
       layerGroups: { aviation: "Aviation", maritime: "Maritime", space: "Espace", surveillance: "Surveillance", hazard: "Aléas", threat: "Menaces", network: "Réseau", netintel: "Renseignement réseau" , mobility: "Mobilité", streams: "Flux" , geodata: "Géodonnées" },
       layerNames: {
         aviation: "Aviation", maritime: "Maritime", satellites: "Satellites", cctv: "Caméras publiques",
-        seismic: "Séismes", seismicLive: "Séismes USGS", fires: "Incendies",
+        seismic: "Séismes", fires: "Incendies",
         cyber: "Signaux cyber", news: "Événements d'actualité", conflict: "Zones de conflit", weather: "Météo sévère", radio: "Stations radio", infrastructure: "Infrastructures cartographiées", regions: "Régions physiques", opensky: "Aéronefs ADS-B", feodo: "Nœuds C2", openMeteo: "Météo actuelle", osmPois: "POI cartographiés", },
       sourceLabels: {
         aviation: "Transpondeurs d'aéronefs", maritime: "Transpondeurs de navires",
         satellites: "Éléments orbitaux propagés (dérivés)", cctv: "Répertoire des caméras publiques",
-        seismic: "Observatoires sismiques", seismicLive: "Flux sismique USGS",
+        seismic: "Flux sismiques USGS / EMSC",
         fires: "Satellites d'anomalies thermiques", cyber: "Sources de renseignement sur les menaces",
         news: "Flux d'actualité publics", conflict: "Rapports d'événements de conflit",
         weather: "Événements NASA EONET", radio: "Radio Browser directory", infrastructure: "OpenStreetMap / OpenInfraMap (ODbL)", regions: "Natural Earth (public domain)", opensky: "adsb.lol community ADS-B (ODbL)", feodo: "abuse.ch Feodo Tracker (CC0)", openMeteo: "Open-Meteo (CC BY 4.0)", osmPois: "OpenStreetMap Overpass (ODbL 1.0)", },
@@ -316,16 +316,16 @@ export const dictionaries: Record<Locale, Dictionary> = {
     globe: {
       title: "Globo OSINT",
       feedSummary: "fuentes en vivo",
-      layerPanelTitle: "Capas de inteligencia",
+      layerPanelTitle: "Capas",
       layerGroups: { aviation: "Aviación", maritime: "Marítimo", space: "Espacio", surveillance: "Vigilancia", hazard: "Riesgos", threat: "Amenazas", network: "Red", netintel: "Inteligencia de red" , mobility: "Movilidad", streams: "Flujos" , geodata: "Geodatos" },
       layerNames: {
         aviation: "Aviación", maritime: "Marítimo", satellites: "Satélites", cctv: "Cámaras públicas",
-        seismic: "Terremotos", seismicLive: "Terremotos de USGS", fires: "Incendios",
+        seismic: "Terremotos", fires: "Incendios",
         cyber: "Señales cibernéticas", news: "Eventos noticiosos", conflict: "Zonas de conflicto", weather: "Tiempo severo", radio: "Estaciones de radio", infrastructure: "Infraestructura cartografiada", regions: "Regiones físicas", opensky: "Aeronaves ADS-B", feodo: "Nodos C2", openMeteo: "Tiempo actual", osmPois: "POI cartografiados", },
       sourceLabels: {
         aviation: "Transpondedores de aeronaves", maritime: "Transpondedores de buques",
         satellites: "Elementos orbitales propagados (derivados)", cctv: "Directorio de cámaras públicas",
-        seismic: "Observatorios sísmicos", seismicLive: "Feed sísmico de USGS",
+        seismic: "Fuentes sísmicas USGS / EMSC",
         fires: "Satélites de anomalías térmicas", cyber: "Fuentes de inteligencia de amenazas",
         news: "Fuentes públicas de noticias", conflict: "Informes de eventos de conflicto",
         weather: "Eventos NASA EONET", radio: "Radio Browser directory", infrastructure: "OpenStreetMap / OpenInfraMap (ODbL)", regions: "Natural Earth (public domain)", opensky: "adsb.lol community ADS-B (ODbL)", feodo: "abuse.ch Feodo Tracker (CC0)", openMeteo: "Open-Meteo (CC BY 4.0)", osmPois: "OpenStreetMap Overpass (ODbL 1.0)", },
@@ -393,16 +393,16 @@ export const dictionaries: Record<Locale, Dictionary> = {
     globe: {
       title: "OSINT-Globus",
       feedSummary: "Feeds live",
-      layerPanelTitle: "Intelligenz-Ebenen",
+      layerPanelTitle: "Ebenen",
       layerGroups: { aviation: "Luftfahrt", maritime: "Schifffahrt", space: "Weltraum", surveillance: "Überwachung", hazard: "Gefahren", threat: "Bedrohungen", network: "Netzwerk", netintel: "Netzwerk-Intel" , mobility: "Mobilität", streams: "Ströme" , geodata: "Geodaten" },
       layerNames: {
         aviation: "Luftfahrt", maritime: "Schifffahrt", satellites: "Satelliten", cctv: "Öffentliche Kameras",
-        seismic: "Erdbeben", seismicLive: "USGS-Erdbeben", fires: "Brände",
+        seismic: "Erdbeben", fires: "Brände",
         cyber: "Cyber-Signale", news: "Nachrichtenereignisse", conflict: "Konfliktzonen", weather: "Unwetter", radio: "Radiostationen", infrastructure: "Kartierte Infrastruktur", regions: "Physische Regionen", opensky: "ADS-B-Flugzeuge", feodo: "Botnet-C2-Knoten", openMeteo: "Aktuelles Wetter", osmPois: "Kartierte POI", },
       sourceLabels: {
         aviation: "Flugzeug-Transponder", maritime: "Schiffs-Transponder",
         satellites: "Fortgepflanzte Bahnelemente (abgeleitet)", cctv: "Verzeichnis öffentlicher Kameras",
-        seismic: "Seismische Observatorien", seismicLive: "USGS-Erdbebenfeed",
+        seismic: "USGS-/EMSC-Erdbebenfeeds",
         fires: "Satelliten für thermische Anomalien", cyber: "Quellen für Bedrohungsnachrichten",
         news: "Öffentliche Nachrichtenfeeds", conflict: "Berichte über Konfliktereignisse",
         weather: "NASA EONET Ereignisse", radio: "Radio Browser directory", infrastructure: "OpenStreetMap / OpenInfraMap (ODbL)", regions: "Natural Earth (public domain)", opensky: "adsb.lol community ADS-B (ODbL)", feodo: "abuse.ch Feodo Tracker (CC0)", openMeteo: "Open-Meteo (CC BY 4.0)", osmPois: "OpenStreetMap Overpass (ODbL 1.0)", },
@@ -470,16 +470,16 @@ export const dictionaries: Record<Locale, Dictionary> = {
     globe: {
       title: "OSINT グローブ",
       feedSummary: "稼働中のフィード",
-      layerPanelTitle: "インテリジェンスレイヤー",
+      layerPanelTitle: "レイヤー",
       layerGroups: { aviation: "航空", maritime: "海事", space: "宇宙", surveillance: "監視", hazard: "災害", threat: "脅威", network: "ネットワーク", netintel: "ネットワーク情報" , mobility: "移動", streams: "ストリーム" , geodata: "地理データ" },
       layerNames: {
         aviation: "航空", maritime: "船舶", satellites: "衛星", cctv: "公共カメラ",
-        seismic: "地震", seismicLive: "USGS の地震", fires: "火災",
+        seismic: "地震", fires: "火災",
         cyber: "サイバーシグナル", news: "ニュース出来事", conflict: "紛争地域", weather: "重大気象", radio: "ラジオ局", infrastructure: "地図上のインフラ", regions: "自然地理区", opensky: "ADS-B 航空機", feodo: "ボットネット C2", openMeteo: "現在の天気", osmPois: "地図上の地点", },
       sourceLabels: {
         aviation: "航空機トランスポンダ", maritime: "船舶トランスポンダ",
         satellites: "伝播された軌道要素（派生）", cctv: "公共カメラ一覧",
-        seismic: "地震観測所", seismicLive: "USGS 地震フィード",
+        seismic: "USGS / EMSC 地震フィード",
         fires: "熱異常観測衛星", cyber: "脅威インテリジェンス情報源",
         news: "公共ニュースフィード", conflict: "紛争事件レポート",
         weather: "NASA EONET イベント", radio: "Radio Browser directory", infrastructure: "OpenStreetMap / OpenInfraMap (ODbL)", regions: "Natural Earth (public domain)", opensky: "adsb.lol community ADS-B (ODbL)", feodo: "abuse.ch Feodo Tracker (CC0)", openMeteo: "Open-Meteo (CC BY 4.0)", osmPois: "OpenStreetMap Overpass (ODbL 1.0)", },
@@ -547,16 +547,16 @@ export const dictionaries: Record<Locale, Dictionary> = {
     globe: {
       title: "Globo OSINT",
       feedSummary: "feeds em direto",
-      layerPanelTitle: "Camadas de inteligência",
+      layerPanelTitle: "Camadas",
       layerGroups: { aviation: "Aviação", maritime: "Marítimo", space: "Espaço", surveillance: "Vigilância", hazard: "Riscos", threat: "Ameaças", network: "Rede", netintel: "Inteligência de rede" , mobility: "Mobilidade", streams: "Fluxos" , geodata: "Geodados" },
       layerNames: {
         aviation: "Aviação", maritime: "Marítimo", satellites: "Satélites", cctv: "Câmaras públicas",
-        seismic: "Sismos", seismicLive: "Sismos da USGS", fires: "Incêndios",
+        seismic: "Sismos", fires: "Incêndios",
         cyber: "Sinais cibernéticos", news: "Eventos noticiosos", conflict: "Zonas de conflito", weather: "Tempo severo", radio: "Estações de rádio", infrastructure: "Infraestrutura mapeada", regions: "Regiões físicas", opensky: "Aeronaves ADS-B", feodo: "Nós C2 de botnet", openMeteo: "Tempo atual", osmPois: "POIs mapeados", },
       sourceLabels: {
         aviation: "Transponders de aeronaves", maritime: "Transponders de embarcações",
         satellites: "Elementos orbitais propagados (derivados)", cctv: "Diretório de câmaras públicas",
-        seismic: "Observatórios sísmicos", seismicLive: "Feed sísmico da USGS",
+        seismic: "Feeds sísmicos USGS / EMSC",
         fires: "Satélites de anomalias térmicas", cyber: "Fontes de inteligência de ameaças",
         news: "Fontes públicas de notícias", conflict: "Relatórios de eventos de conflito",
         weather: "Eventos NASA EONET", radio: "Radio Browser directory", infrastructure: "OpenStreetMap / OpenInfraMap (ODbL)", regions: "Natural Earth (public domain)", opensky: "adsb.lol community ADS-B (ODbL)", feodo: "abuse.ch Feodo Tracker (CC0)", openMeteo: "Open-Meteo (CC BY 4.0)", osmPois: "OpenStreetMap Overpass (ODbL 1.0)", },

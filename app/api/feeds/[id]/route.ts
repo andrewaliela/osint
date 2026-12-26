@@ -17,7 +17,6 @@ const CDN_TTL_SECONDS: Record<string, number> = {
   aviation: 60,
   maritime: 45,
   seismic: 60,
-  seismicLive: 60,
   fires: 180,
   cyber: 300,
   news: 300,
@@ -49,6 +48,14 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
   if (!limit.allowed) return rateLimited(limit.retryAfter);
   const { id } = await context.params;
   const feedId = decodeURIComponent(id);
+  // Retired duplicate layer id: keep the canonical `seismic` feed only and
+  // answer the old alias with a real 404 instead of silently serving it.
+  if (feedId === "seismicLive") {
+    return Response.json(
+      { error: "unknown feed id", id: feedId },
+      { status: 404, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } },
+    );
+  }
   const view = parseViewParams(new URL(request.url).searchParams);
   const payload = filterFeedToView(await getFeed(feedId, view), view);
   const healthy = payload.state === "live" || payload.state === "degraded";

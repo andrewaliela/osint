@@ -10,8 +10,8 @@
  * MapLibre GL JS is BSD-3-Clause. The dark basemap is the keyless OpenFreeMap
  * Dark style (OpenFreeMap / OpenMapTiles, data from OpenStreetMap contributors);
  * its attribution control stays enabled. The day/night terminator and the altitude-lifted satellite
- * custom layer are adapted from MIT-licensed reference code, see
- * docs/third-party-libraries.md for attribution.
+ * custom layer are adapted from MIT-licensed reference code; see
+ * data/local/LICENSES.md for attribution and licence notes.
  * see components/satellite-layer.ts.
  */
 
@@ -19,7 +19,7 @@ import Link from "next/link";
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Feature, FeatureCollection, LineString, Point, Polygon } from "geojson";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { GlobeDictionary } from "@/lib/dictionaries";
 import type { Locale } from "@/lib/i18n";
 import { requestVisitorCenter, resolveInitialCenter } from "@/lib/initial-view";
@@ -28,7 +28,7 @@ import {
   Activity, Bike, Building2, Cable, Camera as CameraIcon, Circle, CloudLightning, Compass, Crosshair,
   FlaskConical, Flame, Globe2, Landmark, MapPin, MapPinned, Mountain, Newspaper, Plane, Radio,
   Route, Satellite as SatelliteIcon, Search as SearchIcon, Send, Server, Shield, ShieldAlert, Ship,
-  TriangleAlert, Video, Waves, WifiOff, Wind, Zap,
+  TriangleAlert, Video, Waves, Wind, Zap,
   type LucideIcon,
 } from "lucide-react";
 import { searchStrings, type SearchStrings } from "./osint-search-strings";
@@ -207,7 +207,6 @@ const LAYER_ICONS: Record<LayerId, LucideIcon> = {
   satellites: SatelliteIcon,
   cctv: CameraIcon,
   seismic: Activity,
-  seismicLive: Activity,
   fires: Flame,
   cyber: ShieldAlert,
   news: Newspaper,
@@ -304,23 +303,27 @@ function graticuleCollection(): FeatureCollection<LineString> {
 type SatVisual = SatPoint & { entity: Entity };
 type SatTrack = { lng: number; lat: number; altKm: number; at: number };
 
+/** Low-noise default set: a few clear global layers, with heavier datasets
+ *  and alert feeds loaded only when the visitor turns them on. */
 const DEFAULT_ON: LayerId[] = [
-  "aviation", "opensky", "maritime", "satellites", "cctv", "openMeteo", "weather",
-  "news", "radio",
-  "feodo", "cyber", "conflict",
-  "fires",
+  "aviation", "maritime", "satellites", "fires", "openMeteo",
 ];
 
-/** Light layers first; the heavy global layers join the bounded queue later. */
+/** Light layers first; heavier layers load lazily when enabled. */
 const FEED_LOAD_ORDER: readonly LayerId[] = [
-  "fires", "seismic", "seismicLive", "weather", "news", "conflict", "cyber",
+  "fires", "seismic", "weather", "news", "conflict", "cyber",
   "feodo", "openMeteo", "radio",
   "maritime", "aviation", "opensky", "cctv", "satellites",
   "infrastructure", "regions", "osmPois",
 ];
 
 /** Bounded concurrency: never burst every layer at the server at once. */
-const MAX_PARALLEL_FEEDS = 4;
+const MAX_PARALLEL_FEEDS = 3;
+/** Snapshot streaming is bounded separately so it cannot compete with feeds. */
+const MAX_PARALLEL_SNAPSHOTS = 2;
+/** Camera movement settles before viewport-aware feeds refresh, coalescing pans. */
+const VIEW_REFRESH_DEBOUNCE_MS = 600;
+const GUIDE_STORAGE_KEY = "osint-guide-dismissed-v1";
 
 /** Current viewport and zoom as a query string for viewport-aware feeds. */
 function viewQueryFor(map: maplibregl.Map | null): string {
@@ -378,7 +381,7 @@ function webglAvailable(): boolean {
   }
 }
 
-function StatusChip({ kind, text }: { kind: string; text: string }) {
+function StatusChip({ kind, text }: { kind: string; text: ReactNode }) {
   return <span className={`hud-chip hud-chip--${kind}`}>{text}</span>;
 }
 
@@ -392,6 +395,18 @@ function utcStamp(value?: string | null, includeDate = false): string {
   if (!Number.isFinite(at)) return "";
   const iso = new Date(at).toISOString();
   return includeDate ? `${iso.slice(0, 10)} ${iso.slice(11, 16)}Z` : `${iso.slice(11, 16)}Z`;
+}
+
+/** Isolated one-second clock so the globe HUD is not re-rendered every tick. */
+function ZuluClock({ label }: { label: string }) {
+  const [stamp, setStamp] = useState("");
+  useEffect(() => {
+    const tick = () => setStamp(new Date().toISOString().slice(11, 19));
+    queueMicrotask(tick);
+    const timer = window.setInterval(tick, 1_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return <span className="hud-mono">{label} {stamp || "--:--:--"}</span>;
 }
 
 /**
@@ -455,6 +470,9 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   // The desktop layer rail opens expanded; the mobile drawer stays closed
   // until the visitor taps the layers button.
   const [railCollapsed, setRailCollapsed] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [tickerOpen, setTickerOpen] = useState(true);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [mapUnavailable, setMapUnavailable] = useState(false);
   const [offlineStyle, setOfflineStyle] = useState(false);
   const [projection, setProjection] = useState<"globe" | "mercator">("globe");
@@ -474,6 +492,10 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   const liveResolvedRef = useRef<Set<LayerId>>(new Set());
   const loadNowRef = useRef<((id: LayerId) => void) | null>(null);
   const refreshViewRef = useRef<(() => void) | null>(null);
+  const snapshotLayerRef = useRef<((id: LayerId) => void) | null>(null);
+  const snapshotReadyIdsRef = useRef<Set<LayerId>>(new Set());
+  const snapshotLoadedRef = useRef<Set<LayerId>>(new Set());
+  const snapshotInFlightRef = useRef<Set<LayerId>>(new Set());
   const [snapshotMeta, setSnapshotMeta] = useState<SnapshotMeta | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [aboutFocus, setAboutFocus] = useState<"top" | "health">("top");
@@ -500,10 +522,8 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   const ui = globeUi[locale] ?? globeUi.en;
   const about = aboutStrings[locale] ?? aboutStrings.en;
   const caseStrings = investigationStrings[locale] ?? investigationStrings.en;
-  // Deterministic on the server: the real clock starts only after hydration,
-  // otherwise the prerendered second and the browser's second differ and React
-  // reports a hydration mismatch (#418).
-  const [zulu, setZulu] = useState("");
+  // Deterministic on the server: the clock lives in ZuluClock inside the
+  // Tools sheet and starts only after hydration.
   const [feed, setFeed] = useState<FeedEntry[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
@@ -523,6 +543,17 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   useEffect(() => {
     localeRef.current = locale;
   }, [locale]);
+
+  // Dismissible first-use guide: remembered per browser after it is dismissed.
+  useEffect(() => {
+    let shouldShow = true;
+    try {
+      shouldShow = window.localStorage.getItem(GUIDE_STORAGE_KEY) !== "1";
+    } catch {
+      shouldShow = true;
+    }
+    if (shouldShow) queueMicrotask(() => setGuideOpen(true));
+  }, []);
   useEffect(() => {
     feedsRef.current = feeds;
   }, [feeds]);
@@ -944,7 +975,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       moveTimer = window.setTimeout(() => {
         moveTimer = null;
         if (!cancelled) refreshViewRef.current?.();
-      }, 350);
+      }, VIEW_REFRESH_DEBOUNCE_MS);
     };
     map.on("moveend", onMoveEnd);
 
@@ -1352,12 +1383,12 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
           : { zoom, label, width },
       );
     };
-    map.on("move", update);
-    map.on("zoom", update);
+    map.on("moveend", update);
+    map.on("zoomend", update);
     update();
     return () => {
-      map.off("move", update);
-      map.off("zoom", update);
+      map.off("moveend", update);
+      map.off("zoomend", update);
     };
   }, [ready]);
 
@@ -1425,10 +1456,12 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     const inFlight = new Set<LayerId>();
     const queued = new Set<LayerId>();
     const reloadAfter = new Set<LayerId>();
+    const staleAborts = new Set<LayerId>();
     const queue: LayerId[] = [];
     const timeouts: number[] = [];
     const intervals: number[] = [];
     let active = 0;
+    let currentQuery = viewQueryFor(mapRef.current);
 
     function pump() {
       while (active < MAX_PARALLEL_FEEDS && queue.length > 0) {
@@ -1456,16 +1489,19 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       active += 1;
       const controller = new AbortController();
       controllers.set(id, controller);
+      const requestedQuery = currentQuery;
       const deadline = window.setTimeout(() => controller.abort(), FEED_TIMEOUT_MS);
 
       try {
-        const response = await fetch(`/api/feeds/${encodeURIComponent(id)}?${viewQueryFor(mapRef.current)}`, {
+        const response = await fetch(`/api/feeds/${encodeURIComponent(id)}?${requestedQuery}`, {
           signal: controller.signal,
           headers: { Accept: "application/json" },
         });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const normalized = normalizeFeed(id, await response.json());
         if (cancelled) return;
+        // A viewport change after this request started makes its answer stale.
+        if (requestedQuery !== currentQuery && activeRef.current[id]) return;
         liveResolvedRef.current.add(id);
         commit(
           id,
@@ -1481,6 +1517,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         );
       } catch (error) {
         if (cancelled) return;
+        if (staleAborts.has(id)) return;
         const previous = feedsRef.current[id];
         // The bundled capture is labelled as such; a failed live request does
         // not turn it into "degraded last-good live data".
@@ -1495,6 +1532,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         });
       } finally {
         window.clearTimeout(deadline);
+        staleAborts.delete(id);
         if (controllers.get(id) === controller) controllers.delete(id);
         inFlight.delete(id);
         active -= 1;
@@ -1510,6 +1548,18 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
 
     loadNowRef.current = (id) => enqueue(id);
     refreshViewRef.current = () => {
+      if (cancelled) return;
+      const nextQuery = viewQueryFor(mapRef.current);
+      if (nextQuery === currentQuery) return;
+      currentQuery = nextQuery;
+      // Cancel answers requested for the previous viewport, then coalesce one
+      // refresh for every active layer.
+      for (const [id, controller] of controllers) {
+        if (activeRef.current[id]) {
+          staleAborts.add(id);
+          controller.abort();
+        }
+      }
       for (const id of LAYER_IDS) {
         if (activeRef.current[id]) enqueue(id);
       }
@@ -1537,6 +1587,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       for (const timer of intervals) window.clearInterval(timer);
       for (const controller of controllers.values()) controller.abort();
       controllers.clear();
+      staleAborts.clear();
       inFlight.clear();
       queued.clear();
       queue.length = 0;
@@ -1544,8 +1595,10 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   }, [commit, ready, mapUnavailable]);
 
   // Demonstration capture --------------------------------------------------
-  // Fetch the small manifest first, then each real layer progressively. A
-  // layer that already answered live is never replaced by older capture data.
+  // Fetch the small manifest first, then stream the active layers' capture
+  // progressively with bounded workers. Inactive layers load their capture
+  // lazily when enabled. A layer that answered live is never overwritten by
+  // older capture data, and live answers replace the snapshot layer by layer.
   useEffect(() => {
     if (!ready && !mapUnavailable) return;
     let cancelled = false;
@@ -1564,48 +1617,71 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
           .filter((row) => typeof row?.id === "string" && (LAYER_IDS as readonly string[]).includes(row.id) && Number(row.count) > 0)
           .map((row) => row.id as LayerId);
         if (!rows.length) return;
-        // Active layers first; inactive layers still receive the labelled
-        // capture shortly after, without live polling.
+        snapshotReadyIdsRef.current = new Set(rows);
+        // Only active layers stream at start; the rest stay lazy until toggled.
         const ordered = rows.slice().sort(
           (a, b) => Number(Boolean(activeRef.current[b])) - Number(Boolean(activeRef.current[a])),
-        );
+        ).filter((id) => activeRef.current[id]);
         setSnapshotMeta({
           capturedAt: manifest.capturedAt,
           layers: rows.length,
           observations: Number(manifest.observations) || 0,
         });
-        let cursor = 0;
-        async function worker() {
-          for (;;) {
-            if (cancelled) return;
-            const id = ordered[cursor++] as LayerId | undefined;
-            if (!id) return;
-            const controller = new AbortController();
-            controllers.push(controller);
-            try {
-              const layerResponse = await fetch(`/api/snapshot/${encodeURIComponent(id)}`, {
-                signal: controller.signal,
-                headers: { Accept: "application/json" },
-              });
-              if (!layerResponse.ok) continue;
-              const data = await layerResponse.json() as {
-                source?: string;
-                fetchedAt?: string;
-                features?: SnapshotLayer["features"];
-              };
-              if (cancelled || !data?.features || !data?.fetchedAt) continue;
-              if (liveResolvedRef.current.has(id)) continue;
-              applySnapshotLayer(id, {
-                source: typeof data.source === "string" ? data.source : "",
-                fetchedAt: data.fetchedAt,
-                features: data.features,
-              });
-            } catch {
-              // A missing layer leaves the live state in place.
-            }
+        const snapshotQueue: LayerId[] = [];
+        let snapshotActive = 0;
+
+        async function runSnapshotLayer(id: LayerId) {
+          snapshotActive += 1;
+          const controller = new AbortController();
+          controllers.push(controller);
+          try {
+            const layerResponse = await fetch(`/api/snapshot/${encodeURIComponent(id)}`, {
+              signal: controller.signal,
+              headers: { Accept: "application/json" },
+            });
+            if (!layerResponse.ok) return;
+            const data = await layerResponse.json() as {
+              source?: string;
+              fetchedAt?: string;
+              features?: SnapshotLayer["features"];
+            };
+            if (cancelled || !data?.features || !data?.fetchedAt) return;
+            if (liveResolvedRef.current.has(id)) return;
+            applySnapshotLayer(id, {
+              source: typeof data.source === "string" ? data.source : "",
+              fetchedAt: data.fetchedAt,
+              features: data.features,
+            });
+            snapshotLoadedRef.current.add(id);
+          } catch {
+            // A missing layer leaves the live state in place.
+          } finally {
+            snapshotActive -= 1;
+            snapshotInFlightRef.current.delete(id);
+            if (!cancelled) pumpSnapshot();
           }
         }
-        await Promise.all([worker(), worker(), worker()]);
+
+        function pumpSnapshot() {
+          while (!cancelled && snapshotActive < MAX_PARALLEL_SNAPSHOTS && snapshotQueue.length > 0) {
+            const id = snapshotQueue.shift() as LayerId;
+            void runSnapshotLayer(id);
+          }
+        }
+
+        function enqueueSnapshot(id: LayerId) {
+          if (cancelled || liveResolvedRef.current.has(id)) return;
+          if (!snapshotReadyIdsRef.current.has(id)) return;
+          if (snapshotLoadedRef.current.has(id) || snapshotInFlightRef.current.has(id)) return;
+          snapshotInFlightRef.current.add(id);
+          snapshotQueue.push(id);
+          pumpSnapshot();
+        }
+
+        snapshotLayerRef.current = (id) => {
+          if (!cancelled) enqueueSnapshot(id);
+        };
+        for (const id of ordered) enqueueSnapshot(id);
       } catch {
         // No capture or no network: the layer catalogue and health panel
         // remain, and no observation is invented.
@@ -1613,16 +1689,10 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     })();
     return () => {
       cancelled = true;
+      snapshotLayerRef.current = null;
       for (const controller of controllers) controller.abort();
     };
   }, [applySnapshotLayer, ready, mapUnavailable]);
-
-  useEffect(() => {
-    const tick = () => setZulu(new Date().toISOString().slice(11, 19));
-    queueMicrotask(tick);
-    const timer = window.setInterval(tick, 1_000);
-    return () => window.clearInterval(timer);
-  }, []);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -1676,6 +1746,9 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         window.setTimeout(() => searchInputRef.current?.focus(), 0);
       } else if (event.key === "Escape") {
         setSearchOpen(false);
+        setToolsOpen(false);
+        setPanelOpen(false);
+        setGuideOpen(false);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -1769,7 +1842,10 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   function toggleLayer(id: LayerId) {
     const turningOn = !activeLayers[id];
     setActiveLayers((previous) => ({ ...previous, [id]: !previous[id] }));
-    if (turningOn) loadNowRef.current?.(id);
+    if (turningOn) {
+      loadNowRef.current?.(id);
+      snapshotLayerRef.current?.(id);
+    }
     pushFeed(`${dictionaryRef.current.layerNames[id]} · #${counts[id]}`);
   }
 
@@ -1781,7 +1857,12 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       for (const layer of rows) next[layer.id] = !anyOn;
       return next;
     });
-    if (!anyOn) for (const layer of rows) loadNowRef.current?.(layer.id);
+    if (!anyOn) {
+      for (const layer of rows) {
+        loadNowRef.current?.(layer.id);
+        snapshotLayerRef.current?.(layer.id);
+      }
+    }
   }
 
   function toggleSubLayer(id: string) {
@@ -1890,20 +1971,47 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   }
 
   function openCase() {
+    setToolsOpen(false);
     setAboutOpen(false);
     setCaseOpen(true);
   }
 
   function openAbout() {
+    setToolsOpen(false);
     setCaseOpen(false);
     setAboutFocus("top");
     setAboutOpen(true);
   }
 
   function openHealth() {
+    setToolsOpen(false);
     setCaseOpen(false);
     setAboutFocus("health");
     setAboutOpen(true);
+  }
+
+  function toggleTools() {
+    const next = !toolsOpen;
+    setToolsOpen(next);
+    if (next) {
+      setAboutOpen(false);
+      setCaseOpen(false);
+      setPanelOpen(false);
+    }
+  }
+
+  function dismissGuide() {
+    setGuideOpen(false);
+    try {
+      window.localStorage.setItem(GUIDE_STORAGE_KEY, "1");
+    } catch {
+      // Storage may be blocked; the guide stays dismissed for this visit.
+    }
+  }
+
+  function openGuide() {
+    setToolsOpen(false);
+    setGuideOpen(true);
   }
 
   const selectedInCase = selected
@@ -2000,24 +2108,6 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       </div>
           );
         })}
-        <div className="mt-3 border-t border-white/10 pt-2" data-testid="osint-health-summary">
-          <p className="hud-mono text-[9px] uppercase tracking-[0.18em] text-cyan-300/80">{about.healthTitle}</p>
-          <p className="hud-mono mt-1 text-[8px] leading-4 text-slate-500">
-            {about.healthIntegration} {health.reachable}/{LAYER_IDS.length} · {about.healthObservations} {health.withObservations}/{LAYER_IDS.length}
-          </p>
-          {hiddenUnavailable.length > 0 && settled ? (
-            <button
-              type="button"
-              data-testid="osint-health-link"
-              onClick={() => {
-                openHealth();
-              }}
-              className="hud-mono mt-1.5 w-full rounded border border-white/10 px-2 py-1 text-left text-[8px] uppercase tracking-wider text-slate-400 hover:border-cyan-400/40 hover:text-cyan-200"
-            >
-              {about.healthUnavailableLink.replace("{n}", String(hiddenUnavailable.length))}
-            </button>
-          ) : null}
-        </div>
       </>
     );
   }
@@ -2025,7 +2115,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   return (
     <div
       ref={rootRef}
-      className="osint-globe fixed inset-0 z-0 overflow-hidden bg-[#04040A]"
+      className={`osint-globe fixed inset-0 z-0 overflow-hidden bg-[#04040A]${tickerOpen ? "" : " osint-globe--no-ticker"}`}
       style={{ position: "fixed", inset: 0, width: "100vw", height: "100dvh" }}
       data-testid="osint-globe"
       data-satellites-3d={sat3dInstalled ? "installed" : "pending"}
@@ -2072,36 +2162,43 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         </div>
       ) : null}
 
-      {/* Top status bar: two rows on desktop. The first row carries identity,
-          freshness and the whole-platform state; the second is the health strip,
-          which keeps integration health and observation availability apart. The
-          right edge reserves room for the language control. */}
-      <div
-        className="glass-panel hud-mono pointer-events-none absolute left-3 right-3 top-3 z-20 flex flex-col gap-1 px-3 py-2 text-[10px] text-slate-200 sm:left-6 sm:right-36 sm:gap-1.5 sm:px-4 sm:text-[11px]"
-        data-testid="osint-status-bar"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-1.5 whitespace-nowrap sm:flex-nowrap sm:gap-4 sm:tracking-[0.14em]">
-          <span className="flex min-w-0 shrink items-center gap-2 sm:gap-3">
-            <span className="hidden shrink-0 font-semibold text-cyan-300 sm:inline">OPEN SOURCE INTELLIGENCE</span>
-            <span className="hidden shrink-0 sm:inline-flex">
-              {snapshotLayers > 0 ? (
-                <StatusChip
-                  kind="snapshot"
-                  text={snapshotMeta?.capturedAt ? `SNAPSHOT · ${utcStamp(snapshotMeta.capturedAt)}` : d.status.snapshot}
-                />
-              ) : overallState !== "loading" ? (
-                <StatusChip kind="summary" text={`${liveCount}/${AGGREGATE_LAYER_IDS.length} ${d.feedSummary}`} />
-              ) : null}
-            </span>
+      {/* Compact top HUD: one status row plus the place search, with the right
+          edge reserved for the language control so nothing overlaps. */}
+      <div className="pointer-events-none absolute left-3 right-3 top-3 z-30 flex flex-col gap-2 sm:left-6 sm:right-6">
+        <div
+          className="glass-panel hud-mono pointer-events-auto mr-[6.75rem] flex min-w-0 items-center gap-2 px-2 py-1.5 text-[11px] text-slate-200 sm:mr-[9.75rem] sm:gap-3 sm:px-3"
+          data-testid="osint-status-bar"
+        >
+          <span className="hidden min-w-0 shrink-0 items-center font-semibold tracking-[0.12em] text-cyan-300 sm:inline-flex">OPEN SOURCE INTELLIGENCE</span>
+          <span className="min-w-0 flex-1 truncate sm:flex-none">
+            {snapshotLayers > 0 ? (
+              <StatusChip
+                kind="snapshot"
+                text={<>
+                  <span className="sm:hidden">{d.status.snapshot}</span>
+                  <span className="hidden sm:inline">{snapshotMeta?.capturedAt ? `SNAPSHOT · ${utcStamp(snapshotMeta.capturedAt)}` : d.status.snapshot}</span>
+                </>}
+              />
+            ) : overallState !== "loading" ? (
+              <StatusChip
+                kind="summary"
+                text={<>
+                  <span className="sm:hidden">{liveCount}/{AGGREGATE_LAYER_IDS.length}</span>
+                  <span className="hidden sm:inline">{liveCount}/{AGGREGATE_LAYER_IDS.length} {d.feedSummary}</span>
+                </>}
+              />
+            ) : null}
+          </span>
+          <span className="ml-auto flex shrink-0 items-center gap-1.5">
             <button
               type="button"
               data-testid="osint-about-open"
               aria-label={about.open}
               title={about.open}
               onClick={openAbout}
-              className="pointer-events-auto shrink-0 rounded border border-cyan-400/25 px-1.5 py-0.5 text-[8px] uppercase tracking-[0.12em] text-cyan-200 hover:border-cyan-300/60 hover:text-white"
+              className="pointer-events-auto shrink-0 rounded border border-cyan-400/25 px-1.5 py-0.5 text-[11px] font-medium text-cyan-200 hover:border-cyan-300/60 hover:text-white"
             >
-              <span className="sm:hidden" aria-hidden="true">ⓘ</span>
+              <span className="sm:hidden">{ui.aboutShort}</span>
               <span className="hidden sm:inline">{about.open}</span>
             </button>
             <button
@@ -2110,169 +2207,131 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
               aria-label={`${caseStrings.title} (${caseItems.length})`}
               title={`${caseStrings.title} (${caseItems.length})`}
               onClick={openCase}
-              className="pointer-events-auto shrink-0 rounded border border-amber-400/25 px-1.5 py-0.5 text-[8px] uppercase tracking-[0.12em] text-amber-200 hover:border-amber-300/60 hover:text-white"
+              className="pointer-events-auto shrink-0 rounded border border-white/15 px-1.5 py-0.5 text-[11px] font-medium text-slate-200 hover:border-cyan-300/60 hover:text-white"
             >
-              <span className="sm:hidden" aria-hidden="true">◫ {caseItems.length}</span>
-              <span className="hidden sm:inline">{caseStrings.open} ({caseItems.length})</span>
+              {caseStrings.open} ({caseItems.length})
+            </button>
+            <button
+              type="button"
+              data-testid="osint-tools-toggle"
+              aria-expanded={toolsOpen}
+              aria-controls="osint-tools-panel"
+              title={ui.toolsTitle}
+              onClick={toggleTools}
+              className={`pointer-events-auto shrink-0 rounded border px-1.5 py-0.5 text-[11px] font-medium ${toolsOpen ? "border-cyan-300/70 bg-cyan-400/10 text-white" : "border-white/15 text-slate-200 hover:border-cyan-300/60 hover:text-white"}`}
+            >
+              {ui.toolsOpen}
             </button>
           </span>
-          <span className="flex shrink-0 items-center gap-2 sm:gap-4">
-            <span className="hidden sm:inline">{d.zulu} {zulu || "--:--:--"}</span>
-            <span className="hidden sm:inline">{visibleTotal} {d.entities}</span>
-            <span title={`${liveCount}/${AGGREGATE_LAYER_IDS.length} feeds live; per-layer states are listed on the intelligence panel`}>
-              <StatusChip
-                kind={offlineStyle ? "degraded" : chipKind(overallState)}
-                text={offlineStyle ? d.status.degraded : d.status[overallState]}
-              />
-            </span>
-          </span>
         </div>
+
+        {/* Layered place search. Results are real geocoder/coordinate data. */}
         <div
-          className="flex items-center justify-between gap-3 border-t border-white/10 pt-1 text-[10px] font-normal tracking-[0.06em] text-slate-300 sm:text-[11px]"
-          data-testid="osint-health-strip"
+          className="osint-search glass-panel pointer-events-auto relative mx-auto w-full max-w-[32rem] sm:mx-0 sm:ml-[17rem] sm:mr-auto sm:w-[calc(100%-17rem)]"
+          data-testid="osint-search"
         >
-          <span className="min-w-0 truncate" title={`${about.healthReachable} ${health.reachable}, ${about.healthFailing} ${health.failing}, ${about.healthUnconfigured} ${health.unconfigured}, ${about.healthExcluded} ${health.excluded}, ${about.healthPending} ${health.pending}`}>
-            <span className="text-cyan-300/80">{about.healthIntegration}</span> {health.reachable}/{LAYER_IDS.length} ·{" "}
-            <span className="text-cyan-300/80">{about.healthObservations}</span> {health.withObservations}/{LAYER_IDS.length} ·{" "}
-            {health.observations.toLocaleString()}
-          </span>
-          <span className="hidden shrink-0 sm:inline">
-            {snapshotLayers > 0 && snapshotMeta?.capturedAt ? (
-              <span className="text-amber-300/90">{about.snapshotTitle}: {utcStamp(snapshotMeta.capturedAt, true)}</span>
-            ) : (
-              <span>{about.healthLast}: {utcStamp(health.lastSuccess, true) || about.healthNone}</span>
-            )}
-          </span>
-        </div>
-      </div>
-
-      {/* Compact view control: camera presets and an optional coordinate grid.
-          These move the camera only, no layer or feed is added or removed. */}
-      <div
-        className="osint-view-control glass-panel pointer-events-auto hidden absolute left-1/2 top-14 z-20 hidden max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-nowrap items-center justify-center gap-0.5 overflow-x-auto p-1 sm:top-[7.4rem] sm:flex-wrap sm:overflow-visible"
-        role="group"
-        aria-label={ui.viewTitle}
-        data-testid="osint-view-control"
-      >
-        {CONTINENT_IDS.map((preset) => (
-          <button
-            key={preset}
-            type="button"
-            data-testid={`osint-view-${preset}`}
-            title={ui.viewFull[preset]}
-            aria-label={ui.viewFull[preset]}
-            aria-pressed={viewPreset === preset}
-            onClick={() => focusView(preset)}
-            className={`osint-view-chip hud-mono shrink-0 ${viewPreset === preset ? "osint-view-chip--active" : ""}`}
-          >
-            {ui.view[preset]}
-          </button>
-        ))}
-      </div>
-
-      {/* Layered place search. Results are real geocoder/coordinate data. */}
-      <div className="osint-search glass-panel pointer-events-auto absolute left-1/2 top-14 z-30 w-[min(90vw,32rem)] -translate-x-1/2 sm:top-[4.7rem]" data-testid="osint-search">
-        <div className="flex items-center gap-2 px-3 py-2">
-          <SearchIcon size={14} className="shrink-0 text-cyan-300" aria-hidden="true" />
-          <input
-            ref={searchInputRef}
-            type="text"
-            value={searchQuery}
-            onChange={(event) => {
-              const value = event.target.value;
-              setSearchQuery(value);
-              setSearchOpen(true);
-              const pair = value.trim().match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
-              if (pair) {
-                setSearchResults([{
-                  id: `coords:${pair[1]},${pair[2]}`,
-                  name: `${search.coordinates} ${pair[1]}, ${pair[2]}`,
-                  detail: search.coordinates,
-                  lat: Number(pair[1]),
-                  lng: Number(pair[2]),
-                  category: "coordinates",
-                }]);
-                setSearchBusy(false);
-                setSearchFailed(false);
-              } else if (!value.trim()) {
-                setSearchResults([]); setSearchFailed(false); setSearchBusy(false);
-              }
-              queueMicrotask(() => { lastInteractionRef.current = Date.now(); });
-            }}
-            onFocus={() => setSearchOpen(true)}
-            placeholder={search.placeholder}
-            aria-label={search.placeholder}
-            className="hud-mono min-w-0 flex-1 bg-transparent text-[11px] text-white outline-none placeholder:text-slate-500"
-          />
-          <span className="hud-mono hidden shrink-0 text-[9px] text-slate-500 sm:inline">{search.shortcut}</span>
-          {searchQuery ? (
-            <button type="button" aria-label={d.close} onClick={() => { setSearchQuery(""); setSearchResults([]); }} className="px-1 text-xs text-slate-400 hover:text-white">✕</button>
+          <div className="flex items-center gap-2 px-3 py-1">
+            <SearchIcon size={14} className="shrink-0 text-cyan-300" aria-hidden="true" />
+            <input
+              ref={searchInputRef}
+              type="text"
+              value={searchQuery}
+              onChange={(event) => {
+                const value = event.target.value;
+                setSearchQuery(value);
+                setSearchOpen(true);
+                const pair = value.trim().match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
+                if (pair) {
+                  setSearchResults([{
+                    id: `coords:${pair[1]},${pair[2]}`,
+                    name: `${search.coordinates} ${pair[1]}, ${pair[2]}`,
+                    detail: search.coordinates,
+                    lat: Number(pair[1]),
+                    lng: Number(pair[2]),
+                    category: "coordinates",
+                  }]);
+                  setSearchBusy(false);
+                  setSearchFailed(false);
+                } else if (!value.trim()) {
+                  setSearchResults([]); setSearchFailed(false); setSearchBusy(false);
+                }
+                queueMicrotask(() => { lastInteractionRef.current = Date.now(); });
+              }}
+              onFocus={() => setSearchOpen(true)}
+              placeholder={search.placeholder}
+              aria-label={search.placeholder}
+              className="hud-mono min-w-0 flex-1 bg-transparent text-[11px] text-white outline-none placeholder:text-slate-500"
+            />
+            <span className="hud-mono hidden shrink-0 text-[10px] text-slate-500 sm:inline">{search.shortcut}</span>
+            {searchQuery ? (
+              <button type="button" aria-label={d.close} onClick={() => { setSearchQuery(""); setSearchResults([]); }} className="px-1 text-xs text-slate-400 hover:text-white">✕</button>
+            ) : null}
+          </div>
+          {searchOpen && searchQuery.trim() ? (
+            <div className="border-t border-white/10 px-3 py-2" data-testid="osint-search-results">
+              {searchBusy ? <p className="hud-mono text-[10px] text-slate-400">{search.placeholder}…</p> : null}
+              {searchFailed ? <p className="text-[10px] text-amber-300">{search.failed}</p> : null}
+              {!searchBusy && !searchFailed && searchResults.length === 0 ? <p className="text-[10px] text-slate-400">{search.empty}</p> : null}
+              <ul className="osint-layer-scroll max-h-56 space-y-1 overflow-y-auto" data-testid="osint-search-result-list">
+                {searchResults.map((result) => {
+                  const category = searchCategory(result.category);
+                  const Icon = SEARCH_CATEGORY_ICONS[category];
+                  const distance = typeof result.distance === "number" && Number.isFinite(result.distance)
+                    ? search.distance.replace("{n}", result.distance.toFixed(1))
+                    : "";
+                  return (
+                    <li key={result.id}>
+                      <button
+                        type="button"
+                        onClick={() => flyToResult(result)}
+                        data-testid={`osint-search-result-${category}`}
+                        className="flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-left hover:bg-white/5"
+                      >
+                        <span className="flex min-w-0 items-start gap-2">
+                          <Icon size={13} strokeWidth={1.8} className="mt-px shrink-0 text-cyan-300" aria-hidden="true" />
+                          <span className="min-w-0">
+                            <span className="block truncate text-[11px] text-white">{result.name}</span>
+                            <span className="block truncate text-[10px] text-slate-400">{result.detail}</span>
+                            {distance ? <span className="hud-mono block text-[10px] text-slate-500">{distance}</span> : null}
+                          </span>
+                        </span>
+                        <span className="hud-mono shrink-0 text-[10px] text-cyan-300">{search.category[category]}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className="hud-mono mt-1 text-[10px] text-slate-500">{search.attribution}</p>
+            </div>
           ) : null}
         </div>
-        {searchOpen && searchQuery.trim() ? (
-          <div className="border-t border-white/10 px-3 py-2" data-testid="osint-search-results">
-            {searchBusy ? <p className="hud-mono text-[10px] text-slate-400">{search.placeholder}…</p> : null}
-            {searchFailed ? <p className="text-[10px] text-amber-300">{search.failed}</p> : null}
-            {!searchBusy && !searchFailed && searchResults.length === 0 ? <p className="text-[10px] text-slate-400">{search.empty}</p> : null}
-            <ul className="osint-layer-scroll max-h-56 space-y-1 overflow-y-auto" data-testid="osint-search-result-list">
-              {searchResults.map((result) => {
-                const category = searchCategory(result.category);
-                const Icon = SEARCH_CATEGORY_ICONS[category];
-                const distance = typeof result.distance === "number" && Number.isFinite(result.distance)
-                  ? search.distance.replace("{n}", result.distance.toFixed(1))
-                  : "";
-                return (
-                  <li key={result.id}>
-                    <button
-                      type="button"
-                      onClick={() => flyToResult(result)}
-                      data-testid={`osint-search-result-${category}`}
-                      className="flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-left hover:bg-white/5"
-                    >
-                      <span className="flex min-w-0 items-start gap-2">
-                        <Icon size={13} strokeWidth={1.8} className="mt-px shrink-0 text-cyan-300" aria-hidden="true" />
-                        <span className="min-w-0">
-                          <span className="block truncate text-[11px] text-white">{result.name}</span>
-                          <span className="block truncate text-[9px] text-slate-400">{result.detail}</span>
-                          {distance ? <span className="hud-mono block text-[8px] text-slate-500">{distance}</span> : null}
-                        </span>
-                      </span>
-                      <span className="hud-mono shrink-0 text-[9px] text-cyan-300">{search.category[category]}</span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-            <p className="hud-mono mt-1 text-[8px] text-slate-500">{search.attribution}</p>
-          </div>
-        ) : null}
       </div>
 
-      {/* Desktop left rail: collapsible, padded at the foot now that the feed is gone. */}
+      {/* Desktop left panel: one collapsible layer list, below the top HUD. */}
       <div
-        className={`pointer-events-none absolute bottom-10 left-6 top-[3.8rem] z-10 hidden flex-col gap-2 sm:top-[5.2rem] sm:flex ${railCollapsed ? "w-12" : "w-64"}`}
+        className={`pointer-events-none absolute bottom-10 left-3 top-[8.75rem] z-20 hidden flex-col gap-2 sm:left-6 sm:flex ${railCollapsed ? "w-12" : "w-64"}`}
         data-testid="osint-layer-rail"
       >
         {railCollapsed ? (
           <button
             type="button"
             data-testid="osint-rail-expand"
-            aria-label={d.layerPanelTitle}
-            title={d.layerPanelTitle}
+            aria-label={ui.expandLayers}
+            title={ui.expandLayers}
             onClick={() => setRailCollapsed(false)}
             className="osint-rail-cta glass-panel pointer-events-auto flex h-12 w-12 shrink-0 items-center justify-center text-lg hover:text-white"
           >
             ☰
           </button>
         ) : (
-          <aside aria-label={d.layerPanelTitle} className="glass-panel pointer-events-auto flex min-h-0 flex-1 flex-col p-3 pb-5">
+          <aside aria-label={d.layerPanelTitle} className="glass-panel pointer-events-auto flex min-h-0 flex-1 flex-col p-3 pb-4">
             <div className="mb-2 flex shrink-0 items-center justify-between gap-2">
-              <p className="hud-mono text-[10px] uppercase tracking-[0.2em] text-cyan-300">{d.layerPanelTitle}</p>
+              <p className="hud-mono text-[10px] uppercase tracking-[0.18em] text-cyan-300">{d.layerPanelTitle}</p>
               <button
                 type="button"
                 data-testid="osint-rail-collapse"
-                aria-label="Collapse intelligence layers"
-                title="Collapse"
+                aria-label={ui.collapseLayers}
+                title={ui.collapseLayers}
                 onClick={() => setRailCollapsed(true)}
                 className="hud-mono rounded px-1 text-[11px] text-slate-500 hover:bg-white/5 hover:text-white"
               >
@@ -2284,102 +2343,237 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         )}
       </div>
 
-      {/* Small screens: the layers and feed collapse behind one toggle so the
-          globe keeps the whole viewport. The sheet stops above the attribution. */}
+      {/* Small screens: one layers toggle opens the shared layer list as a sheet. */}
       <button
         type="button"
         data-testid="osint-layers-toggle"
         aria-expanded={panelOpen}
         aria-controls="osint-mobile-panel"
         onClick={() => setPanelOpen((open) => !open)}
-        className={`glass-panel hud-mono pointer-events-auto absolute bottom-28 left-3 z-30 flex items-center gap-2 px-3 py-2 text-[11px] uppercase tracking-[0.18em] text-cyan-200 sm:hidden ${panelOpen ? "hidden" : ""}`}
+        className={`glass-panel hud-mono pointer-events-auto absolute bottom-12 left-3 z-30 flex items-center gap-2 px-3 py-2 text-[11px] text-cyan-200 sm:hidden ${panelOpen || toolsOpen ? "hidden" : ""}`}
       >
-        <span aria-hidden="true">{panelOpen ? "✕" : "☰"}</span>{d.layerPanelTitle}
+        <span aria-hidden="true">☰</span>{d.layerPanelTitle}
       </button>
       {panelOpen ? (
         <div
           id="osint-mobile-panel"
           data-testid="osint-mobile-panel"
-          className="glass-panel fixed inset-x-2 bottom-10 z-30 flex max-h-[68dvh] flex-col gap-2 p-3 pb-5 sm:hidden"
+          className="glass-panel fixed inset-x-2 bottom-20 z-40 flex max-h-[68dvh] flex-col gap-2 p-3 pb-4 sm:hidden"
         >
           <div className="flex shrink-0 items-center justify-between">
-            <p className="hud-mono text-[10px] uppercase tracking-[0.2em] text-cyan-300">{d.layerPanelTitle}</p>
+            <p className="hud-mono text-[10px] uppercase tracking-[0.18em] text-cyan-300">{d.layerPanelTitle}</p>
             <button type="button" onClick={() => setPanelOpen(false)} aria-label={d.close} className="px-2 text-sm text-slate-400 hover:text-white">✕</button>
           </div>
           <div className="osint-layer-scroll min-h-0 flex-1 overflow-y-auto">{layerList()}</div>
         </div>
       ) : null}
 
-      {/* Floating bottom-left controls: two layers (MAP/SAT) and two views (2D/3D). */}
-      <div
-        className="glass-panel hud-mono pointer-events-auto absolute bottom-16 right-3 z-20 flex items-center gap-1 p-1 text-[9px] sm:right-6"
-        data-testid="osint-view-modes"
-        role="group"
-        aria-label="Map view controls"
-      >
-        <button type="button" data-testid="osint-mode-2d" aria-pressed={projection === "mercator"} onClick={() => chooseProjection("2d")}
-          className={`rounded px-1.5 py-1 uppercase tracking-wider ${projection === "mercator" ? "bg-cyan-400/15 text-cyan-200" : "text-slate-400 hover:text-white"}`}>2D</button>
-        <button type="button" data-testid="osint-mode-3d" aria-pressed={projection === "globe"} onClick={() => chooseProjection("3d")}
-          className={`rounded px-1.5 py-1 uppercase tracking-wider ${projection === "globe" ? "bg-cyan-400/15 text-cyan-200" : "text-slate-400 hover:text-white"}`}>3D</button>
-        <span className="mx-0.5 h-3 w-px bg-white/15" aria-hidden="true" />
-        <button type="button" data-testid="osint-mode-map" aria-pressed={!imagery} onClick={() => setImagery(false)}
-          className={`rounded px-1.5 py-1 uppercase tracking-wider ${!imagery ? "bg-cyan-400/15 text-cyan-200" : "text-slate-400 hover:text-white"}`}>MAP</button>
-        <button type="button" data-testid="osint-mode-sat" aria-pressed={imagery} onClick={() => setImagery(true)}
-          className={`rounded px-1.5 py-1 uppercase tracking-wider ${imagery ? "bg-cyan-400/15 text-cyan-200" : "text-slate-400 hover:text-white"}`}>SAT</button>
-        <span className="hidden items-center gap-1 sm:flex">
-          <span className="mx-0.5 h-3 w-px bg-white/15" aria-hidden="true" />
-          <Link href={localePath(locale, "docs")} className="px-1 hover:text-cyan-300">Docs</Link>
-          <span aria-hidden="true" className="text-slate-600">·</span>
-          <Link href={localePath(locale, "privacy")} className="px-1 hover:text-cyan-300">Privacy</Link>
-        </span>
-      </div>
-      <div
-        className="glass-panel hud-mono pointer-events-none absolute bottom-8 right-3 z-20 flex items-center gap-2 px-2 py-1 text-[9px] text-slate-400 sm:right-6"
-        data-testid="osint-scale"
-        aria-label="Map scale"
-      >
-        <span className="text-cyan-300">Z {mapScale.zoom.toFixed(1)}</span>
-        <span className="relative block h-2 border-b border-l border-r border-slate-400" style={{ width: mapScale.width }} aria-hidden="true" />
-        <span>{mapScale.label}</span>
-      </div>
-
-      {/* Tool rail: vertically centred and height-capped so it clears both
-          markers near the top and the attribution at the bottom. */}
-      <div
-        className="glass-panel absolute right-3 top-1/2 z-10 flex max-h-[calc(100%-16rem)] -translate-y-1/2 flex-col gap-1 overflow-y-auto p-1 sm:right-6"
-        data-testid="osint-tool-rail"
-      >
-        <button type="button" title={d.zoomIn} aria-label={d.zoomIn} onClick={() => zoomBy(1)} disabled={mapUnavailable} className="tool-button">+</button>
-        <button type="button" title={d.zoomOut} aria-label={d.zoomOut} onClick={() => zoomBy(-1)} disabled={mapUnavailable} className="tool-button">−</button>
-        <button type="button" title={d.rotateLeft} aria-label={d.rotateLeft} onClick={() => rotateBy(-45)} disabled={mapUnavailable} className="tool-button">↶</button>
-        <button type="button" title={d.rotateRight} aria-label={d.rotateRight} onClick={() => rotateBy(45)} disabled={mapUnavailable} className="tool-button">↷</button>
-        <button
-          type="button"
-          title="Find my location"
-          aria-label="Find my location"
-          onClick={() => {
-            if (!navigator.geolocation) return;
-            navigator.geolocation.getCurrentPosition(
-              (position) => {
-                const { latitude, longitude } = position.coords;
-                mapRef.current?.flyTo({ center: [longitude, latitude], zoom: 10, duration: 1400, essential: true });
-                pushFeed(`Location · ${latitude.toFixed(3)}, ${longitude.toFixed(3)}`);
-              },
-              () => pushFeed("Location unavailable"),
-              { enableHighAccuracy: true, timeout: 12_000 },
-            );
-          }}
-          disabled={mapUnavailable}
-          className="tool-button"
+      {/* Secondary Tools and details sheet: clocks, health counters, view
+          presets, projection/basemap controls, zoom/rotate/locate, scale, ticker
+          toggle and guide re-open. Keeps the main HUD compact and uncluttered. */}
+      {toolsOpen ? (
+        <aside
+          id="osint-tools-panel"
+          data-testid="osint-tools-panel"
+          role="dialog"
+          aria-modal="false"
+          aria-label={ui.toolsTitle}
+          className="glass-panel fixed bottom-20 right-3 top-[8.75rem] z-50 flex w-[min(92vw,21rem)] flex-col overflow-hidden sm:right-6"
         >
-          ⌖
-        </button>
-        <button type="button" title={d.resetView} aria-label={d.resetView} onClick={() => resetView()} disabled={mapUnavailable} className="tool-button">⌂</button>
-      </div>
+          <header className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-3 py-2">
+            <p className="hud-mono text-[10px] uppercase tracking-[0.16em] text-cyan-300">{ui.toolsTitle}</p>
+            <button
+              type="button"
+              data-testid="osint-tools-close"
+              onClick={() => setToolsOpen(false)}
+              className="hud-mono rounded border border-white/15 px-2 py-0.5 text-[11px] text-slate-300 hover:border-cyan-400/50 hover:text-white"
+            >
+              {ui.toolsClose}
+            </button>
+          </header>
+          <div className="osint-layer-scroll min-h-0 flex-1 space-y-4 overflow-y-auto p-3 text-[11px] text-slate-300">
+            <section aria-label={ui.statsTitle}>
+              <p className="hud-mono text-[10px] uppercase tracking-[0.16em] text-cyan-300/80">{ui.statsTitle}</p>
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                <StatusChip
+                  kind={offlineStyle ? "degraded" : chipKind(overallState)}
+                  text={offlineStyle ? d.status.degraded : d.status[overallState]}
+                />
+                <ZuluClock label={d.zulu} />
+                <span>{visibleTotal} {d.entities}</span>
+              </div>
+              <div
+                className="mt-2 border-t border-white/10 pt-2 text-[10px] leading-5 text-slate-300"
+                data-testid="osint-health-strip"
+                title={`${about.healthReachable} ${health.reachable}, ${about.healthFailing} ${health.failing}, ${about.healthUnconfigured} ${health.unconfigured}, ${about.healthExcluded} ${health.excluded}, ${about.healthPending} ${health.pending}`}
+              >
+                <p>
+                  <span className="text-cyan-300/80">{about.healthIntegration}</span> {health.reachable}/{LAYER_IDS.length} ·{" "}
+                  <span className="text-cyan-300/80">{about.healthObservations}</span> {health.withObservations}/{LAYER_IDS.length} ·{" "}
+                  {health.observations.toLocaleString()}
+                </p>
+                <p className="mt-1 text-slate-400">
+                  {snapshotLayers > 0 && snapshotMeta?.capturedAt
+                    ? `${about.snapshotTitle}: ${utcStamp(snapshotMeta.capturedAt, true)}`
+                    : `${about.healthLast}: ${utcStamp(health.lastSuccess, true) || about.healthNone}`}
+                </p>
+              </div>
+              <div className="mt-2 border-t border-white/10 pt-2" data-testid="osint-health-summary">
+                <p className="hud-mono text-[10px] uppercase tracking-[0.16em] text-cyan-300/80">{about.healthTitle}</p>
+                <p className="hud-mono mt-1 text-[10px] leading-4 text-slate-400">
+                  {about.healthIntegration} {health.reachable}/{LAYER_IDS.length} · {about.healthObservations} {health.withObservations}/{LAYER_IDS.length}
+                </p>
+                {hiddenUnavailable.length > 0 && settled ? (
+                  <button
+                    type="button"
+                    data-testid="osint-health-link"
+                    onClick={openHealth}
+                    className="hud-mono mt-1.5 w-full rounded border border-white/10 px-2 py-1 text-left text-[10px] text-slate-400 hover:border-cyan-400/40 hover:text-cyan-200"
+                  >
+                    {about.healthUnavailableLink.replace("{n}", String(hiddenUnavailable.length))}
+                  </button>
+                ) : null}
+              </div>
+            </section>
 
-      {/* Selection card */}
-      {selected ? (
-        <div className="glass-panel absolute bottom-16 right-3 z-20 w-56 p-3 sm:bottom-24 sm:right-6 sm:w-72" data-testid="osint-selection-card">
+            <section>
+              <p className="hud-mono text-[10px] uppercase tracking-[0.16em] text-cyan-300/80">{ui.viewTitle}</p>
+              <div
+                className="mt-2 flex flex-wrap gap-1"
+                role="group"
+                aria-label={ui.viewTitle}
+                data-testid="osint-view-control"
+              >
+                {CONTINENT_IDS.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    data-testid={`osint-view-${preset}`}
+                    title={ui.viewFull[preset]}
+                    aria-label={ui.viewFull[preset]}
+                    aria-pressed={viewPreset === preset}
+                    onClick={() => focusView(preset)}
+                    className={`osint-view-chip hud-mono shrink-0 ${viewPreset === preset ? "osint-view-chip--active" : ""}`}
+                  >
+                    {ui.view[preset]}
+                  </button>
+                ))}
+              </div>
+              <div
+                className="mt-2 flex items-center gap-1"
+                data-testid="osint-view-modes"
+                role="group"
+                aria-label="Map view controls"
+              >
+                <button type="button" data-testid="osint-mode-2d" aria-pressed={projection === "mercator"} onClick={() => chooseProjection("2d")}
+                  className={`rounded px-1.5 py-1 uppercase tracking-wider ${projection === "mercator" ? "bg-cyan-400/15 text-cyan-200" : "text-slate-400 hover:text-white"}`}>2D</button>
+                <button type="button" data-testid="osint-mode-3d" aria-pressed={projection === "globe"} onClick={() => chooseProjection("3d")}
+                  className={`rounded px-1.5 py-1 uppercase tracking-wider ${projection === "globe" ? "bg-cyan-400/15 text-cyan-200" : "text-slate-400 hover:text-white"}`}>3D</button>
+                <span className="mx-0.5 h-3 w-px bg-white/15" aria-hidden="true" />
+                <button type="button" data-testid="osint-mode-map" aria-pressed={!imagery} onClick={() => setImagery(false)}
+                  className={`rounded px-1.5 py-1 uppercase tracking-wider ${!imagery ? "bg-cyan-400/15 text-cyan-200" : "text-slate-400 hover:text-white"}`}>MAP</button>
+                <button type="button" data-testid="osint-mode-sat" aria-pressed={imagery} onClick={() => setImagery(true)}
+                  className={`rounded px-1.5 py-1 uppercase tracking-wider ${imagery ? "bg-cyan-400/15 text-cyan-200" : "text-slate-400 hover:text-white"}`}>SAT</button>
+              </div>
+              <div
+                className="mt-2 flex flex-wrap items-center gap-1"
+                data-testid="osint-tool-rail"
+              >
+                <button type="button" title={d.zoomIn} aria-label={d.zoomIn} onClick={() => zoomBy(1)} disabled={mapUnavailable} className="tool-button">+</button>
+                <button type="button" title={d.zoomOut} aria-label={d.zoomOut} onClick={() => zoomBy(-1)} disabled={mapUnavailable} className="tool-button">−</button>
+                <button type="button" title={d.rotateLeft} aria-label={d.rotateLeft} onClick={() => rotateBy(-45)} disabled={mapUnavailable} className="tool-button">↶</button>
+                <button type="button" title={d.rotateRight} aria-label={d.rotateRight} onClick={() => rotateBy(45)} disabled={mapUnavailable} className="tool-button">↷</button>
+                <button
+                  type="button"
+                  title="Find my location"
+                  aria-label="Find my location"
+                  onClick={() => {
+                    if (!navigator.geolocation) return;
+                    navigator.geolocation.getCurrentPosition(
+                      (position) => {
+                        const { latitude, longitude } = position.coords;
+                        mapRef.current?.flyTo({ center: [longitude, latitude], zoom: 10, duration: 1400, essential: true });
+                        pushFeed(`Location · ${latitude.toFixed(3)}, ${longitude.toFixed(3)}`);
+                      },
+                      () => pushFeed("Location unavailable"),
+                      { enableHighAccuracy: true, timeout: 12_000 },
+                    );
+                  }}
+                  disabled={mapUnavailable}
+                  className="tool-button"
+                >
+                  ⌖
+                </button>
+                <button type="button" title={d.resetView} aria-label={d.resetView} onClick={() => resetView()} disabled={mapUnavailable} className="tool-button">⌂</button>
+              </div>
+              <div
+                className="mt-2 flex items-center gap-2 text-[10px] text-slate-400"
+                data-testid="osint-scale"
+                aria-label="Map scale"
+              >
+                <span className="text-cyan-300">Z {mapScale.zoom.toFixed(1)}</span>
+                <span className="relative block h-2 border-b border-l border-r border-slate-400" style={{ width: mapScale.width }} aria-hidden="true" />
+                <span>{mapScale.label}</span>
+              </div>
+            </section>
+
+            <section className="space-y-2 border-t border-white/10 pt-3">
+              <button
+                type="button"
+                data-testid="osint-ticker-toggle"
+                onClick={() => setTickerOpen((open) => !open)}
+                className="w-full rounded border border-white/10 px-2 py-1.5 text-left hover:border-cyan-400/40 hover:text-white"
+              >
+                {tickerOpen ? ui.tickerHide : ui.tickerShow}
+              </button>
+              <button
+                type="button"
+                data-testid="osint-guide-open"
+                onClick={openGuide}
+                className="w-full rounded border border-white/10 px-2 py-1.5 text-left hover:border-cyan-400/40 hover:text-white"
+              >
+                {ui.guideOpen}
+              </button>
+              <div className="flex items-center gap-3 text-[11px]">
+                <Link href={localePath(locale, "docs")} className="text-cyan-300 underline underline-offset-2 hover:text-white">Docs</Link>
+                <span aria-hidden="true" className="text-slate-600">·</span>
+                <Link href={localePath(locale, "privacy")} className="text-cyan-300 underline underline-offset-2 hover:text-white">Privacy</Link>
+              </div>
+            </section>
+          </div>
+        </aside>
+      ) : null}
+
+      {/* First-use guide: three short steps, dismissible and remembered. */}
+      {guideOpen && !toolsOpen && !aboutOpen && !caseOpen ? (
+        <aside
+          data-testid="osint-guide"
+          role="note"
+          aria-label={ui.guideTitle}
+          className="glass-panel pointer-events-auto absolute left-1/2 top-1/2 z-40 w-[min(92vw,22rem)] -translate-x-1/2 -translate-y-1/2 p-4"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <p className="hud-mono text-[10px] uppercase tracking-[0.18em] text-cyan-300">{ui.guideTitle}</p>
+            <button
+              type="button"
+              data-testid="osint-guide-dismiss"
+              onClick={dismissGuide}
+              className="hud-mono shrink-0 rounded border border-cyan-400/30 px-2 py-0.5 text-[11px] text-cyan-200 hover:border-cyan-300/60 hover:text-white"
+            >
+              {ui.guideDismiss}
+            </button>
+          </div>
+          <ol className="mt-3 list-decimal space-y-2 pl-4 text-[12px] leading-5 text-slate-300">
+            <li>{ui.guideStepSearch}</li>
+            <li>{ui.guideStepLayer}</li>
+            <li>{ui.guideStepMarker}</li>
+          </ol>
+        </aside>
+      ) : null}
+
+      {/* Selection card / details tray, above the ticker. */}
+      {selected && !toolsOpen ? (
+        <div className="glass-panel absolute bottom-16 right-3 z-20 w-[min(calc(100vw-7.5rem),18rem)] p-3 sm:right-6 sm:w-72" data-testid="osint-selection-card">
           <div className="flex items-start justify-between gap-2">
             <p className="hud-mono text-[9px] uppercase tracking-[0.18em] text-amber-300">{d.selectionTitle}</p>
             <button type="button" onClick={clearSelection} aria-label={d.close} className="text-xs text-slate-400 hover:text-white">✕</button>
@@ -2387,11 +2581,11 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
           <p className="mt-2 text-sm font-semibold text-white">{selected.name}</p>
           <p className="mt-1 text-[11px] leading-5 text-slate-300">{selected.detail}</p>
           {selected.layerId === "satellites" ? (
-            <p className="mt-1 text-[9px] leading-4 text-slate-400">{ui.altitudeNote}</p>
+            <p className="mt-1 text-[10px] leading-4 text-slate-400">{ui.altitudeNote}</p>
           ) : null}
           <div className="mt-2 flex items-center gap-2">
             <StatusChip kind={chipKind(feeds[selected.layerId].state)} text={d.status[feeds[selected.layerId].state]} />
-            <span className="hud-mono min-w-0 truncate text-[9px] text-slate-500" title={feedDetail(d, selected.layerId, feeds[selected.layerId])}>
+            <span className="hud-mono min-w-0 truncate text-[10px] text-slate-500" title={feedDetail(d, selected.layerId, feeds[selected.layerId])}>
               {feedDetail(d, selected.layerId, feeds[selected.layerId])}
             </span>
           </div>
@@ -2400,22 +2594,22 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
             onClick={() => addToCase(selected)}
             disabled={selectedInCase}
             data-testid="osint-case-add"
-            className="hud-mono mt-2 w-full rounded border border-cyan-400/30 px-2 py-1 text-[9px] uppercase tracking-wider text-cyan-200 hover:border-cyan-300/60 hover:text-white disabled:cursor-default disabled:border-white/10 disabled:text-slate-500"
+            className="hud-mono mt-2 w-full rounded border border-cyan-400/30 px-2 py-1 text-[10px] uppercase tracking-wider text-cyan-200 hover:border-cyan-300/60 hover:text-white disabled:cursor-default disabled:border-white/10 disabled:text-slate-500"
           >
             {selectedInCase ? caseStrings.inCase : caseStrings.addToCase}
           </button>
         </div>
       ) : null}
 
-      {searchSelection && !selected ? (
-        <div className="glass-panel absolute bottom-16 right-3 z-20 w-56 p-3 sm:bottom-24 sm:right-6 sm:w-72" data-testid="osint-search-selection">
+      {searchSelection && !selected && !toolsOpen ? (
+        <div className="glass-panel absolute bottom-16 right-3 z-20 w-[min(calc(100vw-7.5rem),18rem)] p-3 sm:right-6 sm:w-72" data-testid="osint-search-selection">
           <div className="flex items-start justify-between gap-2">
             <p className="hud-mono text-[9px] uppercase tracking-[0.18em] text-cyan-300">{d.selectionTitle}</p>
             <button type="button" onClick={clearSearchSelection} aria-label={d.close} className="text-xs text-slate-400 hover:text-white">✕</button>
           </div>
           <p className="mt-2 text-sm font-semibold text-white">{searchSelection.name}</p>
           <p className="mt-1 text-[11px] leading-5 text-slate-300">{searchSelection.detail}</p>
-          <p className="hud-mono mt-2 truncate text-[9px] text-slate-500">
+          <p className="hud-mono mt-2 truncate text-[10px] text-slate-500">
             {search.category[searchCategory(searchSelection.category)]} · {searchSelection.lat.toFixed(4)}, {searchSelection.lng.toFixed(4)}
           </p>
         </div>
@@ -2429,30 +2623,31 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         />
       ) : null}
 
-      {/* Live intel ticker: real feed summaries and recent events, left-to-right
-          motion, pauses on hover/focus and under prefers-reduced-motion. */}
-      <div className="osint-ticker pointer-events-auto absolute bottom-0 left-0 right-0 z-10 h-7 overflow-hidden border-t border-white/10 bg-[#04040A]/80" data-testid="osint-ticker" aria-label={d.feedTitle}>
-        <div className="osint-ticker-track hud-mono flex h-full w-max items-center whitespace-nowrap text-[9px] text-slate-400">
-          {[0, 1].map((copy) => (
-            <span key={copy} className="flex shrink-0 items-center">
-              <span className="mx-4 flex items-center gap-2">
-                <span className="text-cyan-300" aria-hidden="true">◆</span>
-                <span className="text-slate-300">{d.feedTitle}</span>
-                <span className="truncate text-slate-500">{feed[0]?.text ?? d.feedHint}</span>
-              </span>
-              {LAYERS.filter((layer) => ["live", "degraded", "snapshot"].includes(feeds[layer.id].state)).map((layer) => (
-                <span key={`${copy}-${layer.id}`} className="mx-4 flex items-center gap-2">
-                  <span style={{ color: layer.color }} aria-hidden="true">◆</span>
-                  <span className="text-slate-300">{d.layerNames[layer.id]}</span>
-                  <span>{counts[layer.id]} {d.entities}</span>
-                  <span className="text-slate-600">•</span>
-                  <span className="truncate text-slate-500">{feedDetail(d, layer.id, feeds[layer.id]).slice(0, 110)}</span>
+      {/* Optional live intel ticker: toggle from Tools and details. */}
+      {tickerOpen ? (
+        <div className="osint-ticker pointer-events-auto absolute bottom-0 left-0 right-0 z-10 h-7 overflow-hidden border-t border-white/10 bg-[#04040A]/80" data-testid="osint-ticker" aria-label={d.feedTitle}>
+          <div className="osint-ticker-track hud-mono flex h-full w-max items-center whitespace-nowrap text-[10px] text-slate-400">
+            {[0, 1].map((copy) => (
+              <span key={copy} className="flex shrink-0 items-center">
+                <span className="mx-4 flex items-center gap-2">
+                  <span className="text-cyan-300" aria-hidden="true">◆</span>
+                  <span className="text-slate-300">{d.feedTitle}</span>
+                  <span className="truncate text-slate-500">{feed[0]?.text ?? d.feedHint}</span>
                 </span>
-              ))}
-            </span>
-          ))}
+                {LAYERS.filter((layer) => ["live", "degraded", "snapshot"].includes(feeds[layer.id].state)).map((layer) => (
+                  <span key={`${copy}-${layer.id}`} className="mx-4 flex items-center gap-2">
+                    <span style={{ color: layer.color }} aria-hidden="true">◆</span>
+                    <span className="text-slate-300">{d.layerNames[layer.id]}</span>
+                    <span>{counts[layer.id]} {d.entities}</span>
+                    <span className="text-slate-600">•</span>
+                    <span className="truncate text-slate-500">{feedDetail(d, layer.id, feeds[layer.id]).slice(0, 110)}</span>
+                  </span>
+                ))}
+              </span>
+            ))}
+          </div>
         </div>
-      </div>
+      ) : null}
 
       <LoadingOverlay state={loaderState} strings={d.loading} />
 

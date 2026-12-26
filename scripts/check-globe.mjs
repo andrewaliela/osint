@@ -1,0 +1,519 @@
+#!/usr/bin/env node
+/**
+ * Browser verification for the OSINT globe HUD.
+ *
+ * Runs at desktop, tablet and mobile viewports against `next start` (or BASE_URL)
+ * and checks: zero console/page errors, zero horizontal overflow, no unintended
+ * overlap between persistent HUD panels, no dead desktop/mobile layer toggle,
+ * working search/layers/tools/ticker/guide controls, bounded feed/snapshot
+ * concurrency, lazy loading of inactive/heavy layers and long-task timings.
+ *
+ * Playwright is optional. Use `npm install -D playwright` or point
+ * PLAYWRIGHT_MODULE at a package.json file in a project where playwright is
+ * installed, for example:
+ *   PLAYWRIGHT_MODULE=/path/to/project/package.json node scripts/check-globe.mjs
+ * The script resolves `playwright` relative to that package.json.
+ */
+import { spawn } from "node:child_process";
+import { createRequire } from "node:module";
+import { mkdir } from "node:fs/promises";
+import path from "node:path";
+import process from "node:process";
+
+const ROOT = path.resolve(import.meta.dirname, "..");
+const EVIDENCE_DIR = process.env.GLOBE_EVIDENCE_DIR ?? "/tmp/opencode/osint-globe-evidence";
+const VIEWPORTS = [
+  { name: "1440x900", width: 1440, height: 900 },
+  { name: "1366x768", width: 1366, height: 768 },
+  { name: "1024x768", width: 1024, height: 768 },
+  { name: "768x1024", width: 768, height: 1024 },
+  { name: "390x844", width: 390, height: 844 },
+  { name: "320x700", width: 320, height: 700 },
+];
+const TINY_PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+  "base64",
+);
+const MIN_STYLE = {
+  version: 8,
+  name: "osint-test-style",
+  sources: {},
+  layers: [{ id: "background", type: "background", paint: { "background-color": "#04040A" } }],
+};
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function loadPlaywright() {
+  try {
+    return await import("playwright");
+  } catch {
+    // Optional explicit module location.
+  }
+  const modulePackage = process.env.PLAYWRIGHT_MODULE;
+  if (modulePackage) {
+    try {
+      const require = createRequire(path.resolve(modulePackage));
+      return require("playwright");
+    } catch {
+      // Fall through to the skip message.
+    }
+  }
+  return null;
+}
+
+const playwright = await loadPlaywright();
+if (!playwright) {
+  console.log("check-globe: Playwright not found; skipping browser checks.");
+  console.log("check-globe: install playwright or set PLAYWRIGHT_MODULE=/path/to/package.json");
+  process.exit(0);
+}
+
+let server = null;
+let base = process.env.BASE_URL ?? "";
+
+async function waitForServer(url) {
+  const deadline = Date.now() + 45_000;
+  while (Date.now() < deadline) {
+    try {
+      const response = await fetch(`${url}/health`);
+      if (response.ok) return;
+    } catch {
+      // Server still starting.
+    }
+    await sleep(300);
+  }
+  throw new Error(`server did not become ready at ${url}`);
+}
+
+if (!base) {
+  const port = Number(process.env.PORT ?? 3210);
+  base = `http://127.0.0.1:${port}`;
+  server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(port)], {
+    cwd: ROOT,
+    env: { ...process.env, NEXT_TELEMETRY_DISABLED: "1" },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  server.stdout?.resume();
+  server.stderr?.resume();
+  await waitForServer(base);
+}
+base = base.replace(/\/$/, "");
+
+function fixtureFeatures(id) {
+  return [0, 1].map((index) => ({
+    type: "Feature",
+    id: `${id}-${index}`,
+    geometry: { type: "Point", coordinates: [18 + index * 0.4, 2 + index * 0.3] },
+    properties: { id: `${id}-${index}`, name: `${id} ${index + 1}`, detail: "Fixture observation", category: id },
+  }));
+}
+
+const chrome = playwright.chromium ?? playwright.default?.chromium;
+let browser;
+try {
+  browser = await chrome.launch({ channel: process.env.CHROME_CHANNEL ?? "chrome", headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
+} catch {
+  browser = await chrome.launch({ executablePath: process.env.CHROME_PATH ?? "/usr/bin/google-chrome", headless: true, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
+}
+
+await mkdir(EVIDENCE_DIR, { recursive: true });
+const report = { base, viewports: [], failures: [] };
+function fail(message) {
+  report.failures.push(message);
+  console.error(`FAIL ${message}`);
+}
+function pass(message) {
+  console.log(`PASS ${message}`);
+}
+
+async function waitUntil(predicate, timeoutMs = 5000, interval = 50) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (predicate()) return true;
+    await sleep(interval);
+  }
+  return predicate();
+}
+
+async function measure(page) {
+  return page.evaluate(() => {
+    const selectors = [
+      ["status-bar", '[data-testid="osint-status-bar"]'],
+      ["search", '[data-testid="osint-search"]'],
+      ["language", ".osint-language"],
+      ["layer-rail", '[data-testid="osint-layer-rail"]'],
+      ["layers-toggle", '[data-testid="osint-layers-toggle"]'],
+      ["mobile-panel", '[data-testid="osint-mobile-panel"]'],
+      ["ticker", '[data-testid="osint-ticker"]'],
+      ["tools-panel", '[data-testid="osint-tools-panel"]'],
+      ["selection-card", '[data-testid="osint-selection-card"]'],
+      ["search-selection", '[data-testid="osint-search-selection"]'],
+      ["guide", '[data-testid="osint-guide"]'],
+      ["attribution", ".maplibregl-ctrl-bottom-right"],
+    ];
+    const visible = [];
+    for (const [name, selector] of selectors) {
+      const element = document.querySelector(selector);
+      if (!element) continue;
+      const style = getComputedStyle(element);
+      const rect = element.getBoundingClientRect();
+      if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0 || rect.width < 2 || rect.height < 2) continue;
+      visible.push({
+        name,
+        selector,
+        left: rect.left,
+        top: rect.top,
+        right: rect.right,
+        bottom: rect.bottom,
+        width: rect.width,
+        height: rect.height,
+      });
+    }
+    const overlaps = [];
+    for (let i = 0; i < visible.length; i += 1) {
+      for (let j = i + 1; j < visible.length; j += 1) {
+        const a = visible[i];
+        const b = visible[j];
+        const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+        const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        if (w > 1 && h > 1) overlaps.push({ a: a.name, b: b.name, width: Math.round(w), height: Math.round(h) });
+      }
+    }
+    const outOfBounds = visible
+      .filter((v) => v.left < -1 || v.right > window.innerWidth + 1 || v.top < -1 || v.bottom > window.innerHeight + 1)
+      .map((v) => ({ name: v.name, left: Math.round(v.left), top: Math.round(v.top), right: Math.round(v.right), bottom: Math.round(v.bottom) }));
+    const toggle = document.querySelector('[data-testid="osint-layers-toggle"]');
+    const rail = document.querySelector('[data-testid="osint-layer-rail"]');
+    return {
+      innerWidth: window.innerWidth,
+      innerHeight: window.innerHeight,
+      scrollWidth: document.documentElement.scrollWidth,
+      bodyScrollWidth: document.body.scrollWidth,
+      visible,
+      overlaps,
+      outOfBounds,
+      layersToggleDisplay: toggle ? getComputedStyle(toggle).display : "missing",
+      railDisplay: rail ? getComputedStyle(rail).display : "missing",
+      longTasks: Array.isArray(window.__osintLongTasks) ? window.__osintLongTasks : [],
+    };
+  });
+}
+
+function assertLayout(label, metrics) {
+  const before = report.failures.length;
+  if (metrics.scrollWidth > metrics.innerWidth + 1 || metrics.bodyScrollWidth > metrics.innerWidth + 1) {
+    fail(`${label}: horizontal overflow scrollWidth=${metrics.scrollWidth} body=${metrics.bodyScrollWidth} viewport=${metrics.innerWidth}`);
+  }
+  if (metrics.outOfBounds.length) fail(`${label}: out-of-bounds HUD panels ${JSON.stringify(metrics.outOfBounds)}`);
+  if (metrics.overlaps.length) fail(`${label}: overlapping HUD panels ${JSON.stringify(metrics.overlaps)}`);
+  if (report.failures.length === before) pass(`${label}: no horizontal overflow, no out-of-bounds panels, zero HUD panel overlaps (${metrics.visible.length} panels)`);
+}
+
+try {
+  for (const viewport of VIEWPORTS) {
+    const label = viewport.name;
+    const context = await browser.newContext({
+      viewport: { width: viewport.width, height: viewport.height },
+      deviceScaleFactor: 1,
+      reducedMotion: "reduce",
+      locale: "en-US",
+    });
+    const page = await context.newPage();
+    const consoleErrors = [];
+    const pageErrors = [];
+    const failedLocal = [];
+    const abortedLocal = [];
+    const feedRequests = [];
+    const snapshotRequests = [];
+    const allLocalRequests = [];
+    const trackedFeeds = new Map();
+    const trackedSnapshots = new Map();
+    let peakFeeds = 0;
+    let peakSnapshots = 0;
+
+    page.on("console", (message) => {
+      if (message.type() === "error") consoleErrors.push(message.text());
+    });
+    page.on("pageerror", (error) => pageErrors.push(error.message));
+    page.on("requestfailed", (request) => {
+      if (!request.url().startsWith(base)) return;
+      // A stale viewport fetch aborted by the app still appears as a pending
+      // route handler in Node until its sleep ends; release the tracker now so
+      // peak concurrency reflects live browser requests.
+      for (const [id, trackedUrl] of trackedFeeds) if (trackedUrl === request.url()) trackedFeeds.delete(id);
+      for (const [id, trackedUrl] of trackedSnapshots) if (trackedUrl === request.url()) trackedSnapshots.delete(id);
+      const entry = `${request.method()} ${request.url()} ${request.failure()?.errorText ?? ""}`;
+      if ((request.failure()?.errorText ?? "").includes("ERR_ABORTED")) abortedLocal.push(entry);
+      else failedLocal.push(entry);
+    });
+
+    await page.addInitScript(() => {
+      window.__osintLongTasks = [];
+      try {
+        new PerformanceObserver((list) => {
+          for (const entry of list.getEntries()) {
+            window.__osintLongTasks.push({ start: Math.round(entry.startTime), duration: Math.round(entry.duration) });
+          }
+        }).observe({ type: "longtask", buffered: true });
+      } catch {
+        // Long-task observer unavailable.
+      }
+    });
+
+    await context.route("**/*", async (route) => {
+      try {
+        const request = route.request();
+        const url = request.url();
+        if (url.startsWith(base)) {
+          allLocalRequests.push(url.slice(base.length));
+          const feedMatch = url.match(/\/api\/feeds\/([^/?]+)/);
+          if (feedMatch) {
+            const id = decodeURIComponent(feedMatch[1]);
+            feedRequests.push(id);
+            trackedFeeds.set(id, url);
+            peakFeeds = Math.max(peakFeeds, trackedFeeds.size);
+            try {
+              await sleep(120);
+              if (id === "seismicLive") {
+                await route.continue();
+                return;
+              }
+              await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({
+                  id,
+                  state: "live",
+                  source: "Public test fixture",
+                  fetchedAt: new Date().toISOString(),
+                  features: { type: "FeatureCollection", features: fixtureFeatures(id) },
+                }),
+              });
+            } finally {
+              if (trackedFeeds.get(id) === url) trackedFeeds.delete(id);
+            }
+            return;
+          }
+          const snapshotMatch = url.match(/\/api\/snapshot\/(?!manifest)([^/?]+)/);
+          if (snapshotMatch) {
+            const id = decodeURIComponent(snapshotMatch[1]);
+            snapshotRequests.push(id);
+            trackedSnapshots.set(id, url);
+            peakSnapshots = Math.max(peakSnapshots, trackedSnapshots.size);
+            try {
+              const response = await route.fetch();
+              await sleep(90);
+              await route.fulfill({ response });
+            } finally {
+              if (trackedSnapshots.get(id) === url) trackedSnapshots.delete(id);
+            }
+            return;
+          }
+          await route.continue();
+          return;
+        }
+        if (url.includes("tiles.openfreemap.org/styles/dark")) {
+          await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(MIN_STYLE) });
+          return;
+        }
+        if (url.includes("gibs.earthdata.nasa.gov") || /\.(png|jpe?g|webp)(\?|$)/i.test(url)) {
+          await route.fulfill({ status: 200, contentType: "image/png", body: TINY_PNG });
+          return;
+        }
+        await route.fulfill({ status: 204, body: "" });
+      } catch {
+        // The page navigated or closed while a request was still in flight.
+      }
+    });
+
+    await page.goto(`${base}/`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector('[data-testid="osint-globe"]', { timeout: 15_000 });
+    // First-use guide appears on a first visit and is dismissible.
+    await page.waitForSelector('[data-testid="osint-guide"]', { timeout: 5000 });
+    const guideText = await page.locator('[data-testid="osint-guide"]').innerText();
+    if (!/search/i.test(guideText) || !/layer/i.test(guideText) || !/marker/i.test(guideText)) {
+      fail(`${label}: first-use guide is missing search/layer/marker steps`);
+    }
+    await page.locator('[data-testid="osint-guide-dismiss"]').click();
+    await page.waitForSelector('[data-testid="osint-guide"]', { state: "detached" });
+
+    // Wait for the minimal style to install, feeds to settle and snapshot layers to complete.
+    await page.waitForFunction(() => {
+      const globe = document.querySelector('[data-testid="osint-globe"]');
+      return globe?.getAttribute("data-satellites-3d") === "installed";
+    }, null, { timeout: 15_000 }).catch(() => {});
+    await waitUntil(() => feedRequests.length >= 5, 6000);
+    await sleep(900);
+
+    const initialFeedRequests = [...feedRequests];
+    const initialSnapshotRequests = [...snapshotRequests];
+    const expectedDefaults = ["aviation", "maritime", "satellites", "fires", "openMeteo"];
+    for (const id of expectedDefaults) {
+      if (!initialFeedRequests.includes(id)) fail(`${label}: default layer ${id} was not requested`);
+    }
+    for (const heavy of ["infrastructure", "regions", "osmPois"]) {
+      if (initialFeedRequests.includes(heavy)) fail(`${label}: heavy layer ${heavy} loaded eagerly`);
+      if (initialSnapshotRequests.includes(heavy)) fail(`${label}: heavy snapshot ${heavy} loaded eagerly`);
+    }
+    if (initialFeedRequests.length !== 5) fail(`${label}: expected 5 initial feed requests, got ${initialFeedRequests.length} (${initialFeedRequests.join(",")})`);
+    if (initialSnapshotRequests.length > 5) fail(`${label}: expected at most 5 initial snapshot layer requests, got ${initialSnapshotRequests.length}`);
+    pass(`${label}: initial requests feeds=[${initialFeedRequests.join(",")}] snapshot=[${initialSnapshotRequests.join(",")}]`);
+
+    const desktop = viewport.width >= 640;
+    const layout = await measure(page);
+    if (desktop) {
+      if (layout.layersToggleDisplay !== "none") fail(`${label}: desktop mobile-layers toggle is visible (${layout.layersToggleDisplay})`);
+      if (layout.railDisplay === "none") fail(`${label}: desktop layer rail is hidden`);
+    } else {
+      if (layout.layersToggleDisplay === "none") fail(`${label}: mobile layers toggle is hidden`);
+      if (layout.railDisplay !== "none") fail(`${label}: desktop layer rail is visible on mobile`);
+    }
+    assertLayout(label, layout);
+
+    // Search flow: coordinate result reuses the details card without overlap.
+    const searchInput = page.locator('[data-testid="osint-search"] input');
+    await searchInput.fill("18, 2");
+    await page.waitForSelector('[data-testid="osint-search-result-coordinates"]', { timeout: 3000 });
+    await page.locator('[data-testid="osint-search-result-coordinates"]').click();
+    await page.waitForSelector('[data-testid="osint-search-selection"]', { timeout: 3000 });
+    const selectionLayout = await measure(page);
+    assertLayout(`${label} (search selection)`, selectionLayout);
+    await page.locator('[data-testid="osint-search-selection"] button').click();
+
+    if (desktop) {
+      // Layer rail collapse/expand.
+      await page.locator('[data-testid="osint-rail-collapse"]').click();
+      await page.waitForSelector('[data-testid="osint-rail-expand"]');
+      await page.locator('[data-testid="osint-rail-expand"]').click();
+      await page.waitForSelector('[data-testid="osint-rail-collapse"]');
+
+      // Tools sheet controls, all live.
+      await page.locator('[data-testid="osint-tools-toggle"]').click();
+      await page.waitForSelector('[data-testid="osint-tools-panel"]');
+      const toolsLayout = await measure(page);
+      assertLayout(`${label} (tools open)`, toolsLayout);
+      await page.locator('[data-testid="osint-mode-2d"]').click();
+      if ((await page.locator('[data-testid="osint-mode-2d"]').getAttribute("aria-pressed")) !== "true") fail(`${label}: 2D control did not activate`);
+      await page.locator('[data-testid="osint-mode-3d"]').click();
+      if ((await page.locator('[data-testid="osint-mode-3d"]').getAttribute("aria-pressed")) !== "true") fail(`${label}: 3D control did not activate`);
+      await page.locator('[data-testid="osint-mode-map"]').click();
+      if ((await page.locator('[data-testid="osint-mode-map"]').getAttribute("aria-pressed")) !== "true") fail(`${label}: MAP control did not activate`);
+      await page.locator('[data-testid="osint-mode-sat"]').click();
+      if ((await page.locator('[data-testid="osint-mode-sat"]').getAttribute("aria-pressed")) !== "true") fail(`${label}: SAT control did not activate`);
+      const zoomBefore = await page.locator('[data-testid="osint-scale"]').innerText();
+      await page.locator('[data-testid="osint-tool-rail"] button').first().click();
+      await sleep(500);
+      const zoomAfter = await page.locator('[data-testid="osint-scale"]').innerText();
+      if (zoomBefore === zoomAfter) fail(`${label}: zoom-in control did not change the scale readout (${zoomBefore})`);
+      await page.locator('[data-testid="osint-view-europe"]').click();
+      await page.waitForFunction(() => document.querySelector('[data-testid="osint-globe"]')?.getAttribute("data-view") === "europe", null, { timeout: 3000 }).catch(() => fail(`${label}: view preset did not update data-view`));
+      const tickerToggle = page.locator('[data-testid="osint-ticker-toggle"]');
+      const hideLabel = await tickerToggle.innerText();
+      await tickerToggle.click();
+      await page.waitForFunction(() => !document.querySelector('[data-testid="osint-ticker"]'), null, { timeout: 3000 }).catch(() => fail(`${label}: ticker did not hide`));
+      await page.waitForFunction((before) => document.querySelector('[data-testid="osint-ticker-toggle"]')?.textContent !== before, hideLabel, { timeout: 3000 }).catch(() => fail(`${label}: ticker toggle label did not change`));
+      await tickerToggle.click();
+      await page.waitForSelector('[data-testid="osint-ticker"]');
+      await page.waitForFunction((before) => document.querySelector('[data-testid="osint-ticker-toggle"]')?.textContent === before, hideLabel, { timeout: 3000 }).catch(() => fail(`${label}: ticker toggle label did not restore`));
+      await page.locator('[data-testid="osint-guide-open"]').click();
+      await page.waitForSelector('[data-testid="osint-guide"]');
+      await page.locator('[data-testid="osint-guide-dismiss"]').click();
+      await page.waitForSelector('[data-testid="osint-tools-panel"]', { state: "detached" });
+      pass(`${label}: desktop layer rail, tools controls, view presets and ticker verified`);
+
+      // Lazy loading and concurrency cap: enable several inactive heavy layers quickly.
+      await page.locator('[data-testid="osint-layer-icon-aviation"]').waitFor();
+      const targets = ["regions", "infrastructure", "osmPois", "cctv", "cyber"];
+      for (const id of targets) {
+        const checkbox = page.locator(`label:has([data-testid="osint-layer-icon-${id}"]) input[type="checkbox"]`);
+        await checkbox.check({ force: true });
+      }
+      await waitUntil(() => targets.every((id) => feedRequests.includes(id)) && targets.every((id) => snapshotRequests.includes(id)), 6000);
+      for (const id of targets) {
+        if (!feedRequests.includes(id)) fail(`${label}: enabling ${id} did not request its feed`);
+        if (!snapshotRequests.includes(id)) fail(`${label}: enabling ${id} did not request its snapshot`);
+      }
+      pass(`${label}: lazy layers requested on enable; peak feed concurrency=${peakFeeds}, snapshot concurrency=${peakSnapshots}`);
+    } else {
+      // Mobile layer sheet works and hides the toggle while open.
+      await page.locator('[data-testid="osint-layers-toggle"]').click();
+      await page.waitForSelector('[data-testid="osint-mobile-panel"]');
+      const mobilePanelLayout = await measure(page);
+      assertLayout(`${label} (mobile panel)`, mobilePanelLayout);
+      await page.locator('[data-testid="osint-mobile-panel"] button').first().click();
+      await page.waitForSelector('[data-testid="osint-mobile-panel"]', { state: "detached" });
+      await page.waitForSelector('[data-testid="osint-layers-toggle"]');
+      // Mobile tools sheet fits cleanly too.
+      await page.locator('[data-testid="osint-tools-toggle"]').click();
+      await page.waitForSelector('[data-testid="osint-tools-panel"]');
+      const mobileToolsLayout = await measure(page);
+      assertLayout(`${label} (tools open)`, mobileToolsLayout);
+      await page.locator('[data-testid="osint-tools-close"]').click();
+      await page.waitForSelector('[data-testid="osint-tools-panel"]', { state: "detached" });
+      pass(`${label}: mobile layer sheet and Tools sheet verified`);
+    }
+
+    if (peakFeeds > 3) fail(`${label}: feed concurrency exceeded cap 3 (peak ${peakFeeds})`);
+    if (peakSnapshots > 2) fail(`${label}: snapshot concurrency exceeded cap 2 (peak ${peakSnapshots})`);
+    // Let any viewport-driven refresh and in-flight lazy layers settle so the
+    // reload below does not cancel app requests intentionally.
+    await sleep(1900);
+    await waitUntil(() => trackedFeeds.size === 0 && trackedSnapshots.size === 0, 6000);
+    await sleep(250);
+
+    // First-use guide memory after reload.
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector('[data-testid="osint-globe"]', { timeout: 15_000 });
+    await sleep(700);
+    if (await page.locator('[data-testid="osint-guide"]').count() !== 0) fail(`${label}: dismissed guide returned after reload`);
+
+    const finalMetrics = await measure(page);
+    const longTasks = finalMetrics.longTasks;
+    const maxLongTask = longTasks.reduce((max, entry) => Math.max(max, entry.duration), 0);
+    const longTaskTotal = longTasks.reduce((sum, entry) => sum + entry.duration, 0);
+    await page.screenshot({ path: path.join(EVIDENCE_DIR, `${label}.png`), fullPage: false });
+
+    const failBefore = report.failures.length;
+    if (consoleErrors.length) fail(`${label}: console errors: ${JSON.stringify(consoleErrors.slice(0, 5))}`);
+    if (pageErrors.length) fail(`${label}: page errors: ${JSON.stringify(pageErrors.slice(0, 5))}`);
+    if (failedLocal.length) fail(`${label}: failed local requests: ${JSON.stringify(failedLocal.slice(0, 5))}`);
+    if (maxLongTask > 400) fail(`${label}: long task exceeded 400ms (max ${maxLongTask}ms)`);
+    if (report.failures.length === failBefore) {
+      pass(`${label}: console errors=0 page errors=0 failed local requests=0 aborted(stale)=${abortedLocal.length} longTasks=${longTasks.length} max=${maxLongTask}ms total=${longTaskTotal}ms peakFeeds=${peakFeeds} peakSnapshots=${peakSnapshots}`);
+    }
+
+    report.viewports.push({
+      viewport: label,
+      initialFeedRequests,
+      initialSnapshotRequests,
+      feedRequests,
+      snapshotRequests,
+      localRequestCount: allLocalRequests.length,
+      peakFeeds,
+      peakSnapshots,
+      longTasks,
+      maxLongTask,
+      consoleErrors,
+      pageErrors,
+      failedLocal,
+      abortedLocal,
+      layout: {
+        visible: finalMetrics.visible.map((v) => v.name),
+        overlaps: finalMetrics.overlaps,
+        outOfBounds: finalMetrics.outOfBounds,
+      },
+    });
+    await context.close();
+  }
+} catch (error) {
+  fail(`unexpected error: ${error.stack ?? error.message}`);
+} finally {
+  await browser.close().catch(() => {});
+  if (server) server.kill("SIGTERM");
+}
+
+console.log(`check-globe: evidence directory ${EVIDENCE_DIR}`);
+console.log(`check-globe: ${report.failures.length ? `FAILED (${report.failures.length})` : "passed"}`);
+await import("node:fs/promises").then(({ writeFile }) =>
+  writeFile(path.join(EVIDENCE_DIR, "report.json"), `${JSON.stringify(report, null, 2)}\n`),
+);
+if (report.failures.length) process.exit(1);

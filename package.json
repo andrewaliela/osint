@@ -11,7 +11,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "geodata": "node scripts/build-geodata-chunks.mjs"
+    "geodata": "node scripts/build-geodata-chunks.mjs",
+    "check-hud": "node --test scripts/check-hud.mjs",
+    "check-globe": "node scripts/check-globe.mjs"
   },
   "dependencies": {
     "fflate": "^0.8.3",

@@ -110,18 +110,24 @@ export function DocsContent({ locale }: { locale: Locale }) {
           </tbody>
         </table>
       </Section>
-      <Section id="limits" title="Known limits">
+      <Section id="scope" title="Coverage and operating scope">
         <p>
-          Aircraft can be reported as unavailable when a provider blocks requests from this site. The
-          live aircraft layer uses the keyless adsb.lol network. Maritime AIS can show zero vessels
-          even while a stream is connected. Satellite positions are derived from propagated orbital
-          elements, and the height shown is a labelled display scale. Static maps carry a fixed
-          reference date and are labelled REFERENCE.
+          Coverage reflects what each public provider returns in the current view. Aircraft coverage
+          uses the public keyless adsb.lol network. Maritime AIS can report zero vessels while a stream
+          is connected. Satellite positions are derived from propagated orbital elements, and the
+          height shown is a labelled display scale. Static maps carry a fixed reference date and are
+          labelled REFERENCE.
         </p>
         <p>
           Public request handlers are rate limited per source address. If WebGL cannot start, the map
-          is replaced by a status panel and the layer list stays available. A missing source never
-          produces invented records.
+          area shows a status panel and the layer list stays available. A missing source never produces
+          invented records.
+        </p>
+      </Section>
+      <Section id="how-built" title="How this was built">
+        <p>
+          This project was built with an approximately 99% agentic workflow under Andrew Aliela’s
+          direction and review. Commits are authored by Andrew Aliela.
         </p>
       </Section>
       <Section id="interface" title="Using the globe">
@@ -184,7 +190,7 @@ export function AcceptableUseContent({ locale }: { locale: Locale }) {
           <li>Presenting observations as proof of wrongdoing without independent verification.</li>
         </ul>
       </Section>
-      <Section id="limits" title="Technical limits">
+      <Section id="scope" title="Operating scope">
         <p>
           Public feed, search, snapshot and camera requests are rate limited per source address. A
           request above the limit returns HTTP 429 with Retry-After. Repeated abuse may be blocked.

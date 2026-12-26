@@ -93,6 +93,24 @@ for (const [path, expectedState] of [["/api/feeds/cables", "unavailable"], ["/ap
   }
 }
 
+// The retired duplicate earthquake alias must not answer as a live feed.
+try {
+  const response = await fetch(`${base}/api/feeds/seismicLive`, {
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+    redirect: "manual",
+    headers: { "User-Agent": "raven-osint-website-check/1.0" },
+  });
+  if (response.status !== 404) {
+    failures += 1;
+    console.error(`/api/feeds/seismicLive FAIL: expected 404, got HTTP ${response.status}`);
+  } else {
+    console.log("/api/feeds/seismicLive  status=404 (retired alias absent)");
+  }
+} catch (error) {
+  failures += 1;
+  console.error(`/api/feeds/seismicLive FAIL: ${error.message}`);
+}
+
 if (failures) {
   console.error(`check-feeds: FAILED (${failures})`);
   process.exit(1);

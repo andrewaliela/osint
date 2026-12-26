@@ -1,0 +1,131 @@
+// Static HUD, copy and catalogue regression checks that need no browser.
+// Run with: node --test scripts/check-hud.mjs
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { test } from "node:test";
+
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const countMatches = (source, pattern) => (source.match(pattern) || []).length;
+
+test("HUD CSS cascade never forces display on data-testid controls", () => {
+  const css = read("app/globals.css");
+  // The old unlayered rule set display:inline-flex on data-testid buttons,
+  // overriding Tailwind hidden/sm:hidden. Only sizing may be set there.
+  const blocks = [...css.matchAll(/([^{}]*\[data-testid[^{}]*)\{([^}]*)\}/g)];
+  assert.ok(blocks.length > 0, "expected data-testid sizing rule");
+  for (const [, selector, body] of blocks) {
+    assert.ok(!/\bdisplay\s*:/.test(body), `data-testid rule overrides display: ${selector.trim()}`);
+  }
+  assert.ok(/\.osint-language\s*\{[^}]*top:\s*0\.75rem/.test(css), "language control anchors top-right");
+  assert.ok(!/\.osint-language\s*\{[^}]*bottom:/.test(css), "language control no longer floats over bottom controls");
+});
+
+test("HUD hierarchy keeps one layer panel, secondary Tools sheet and optional ticker", () => {
+  const globe = read("components/osint-globe.tsx");
+  assert.ok(globe.includes('data-testid="osint-status-bar"'));
+  assert.ok(globe.includes('data-testid="osint-search"'));
+  assert.ok(globe.includes('data-testid="osint-layer-rail"'));
+  assert.ok(globe.includes('data-testid="osint-layers-toggle"'));
+  assert.ok(globe.includes("sm:hidden"), "mobile layers toggle must be hidden on desktop");
+  assert.ok(globe.includes('data-testid="osint-tools-panel"'));
+  assert.ok(globe.includes('data-testid="osint-tools-toggle"'));
+  assert.ok(globe.includes('data-testid="osint-ticker-toggle"'));
+  assert.ok(globe.includes('data-testid="osint-guide"'));
+  assert.ok(globe.includes('data-testid="osint-guide-dismiss"'));
+  // Clock state is isolated so the globe HUD is not re-rendered every second.
+  assert.ok(!globe.includes("const [zulu"));
+  assert.ok(globe.includes("function ZuluClock"));
+  assert.ok(!globe.includes("setZulu("));
+  // Scale updates settle with the camera, not on every animation frame.
+  assert.ok(globe.includes('map.on("moveend", update)'));
+  assert.ok(globe.includes('map.on("zoomend", update)'));
+  assert.ok(!globe.includes('map.on("move", update)'));
+});
+
+test("default active layers are the curated low-noise set", () => {
+  const globe = read("components/osint-globe.tsx");
+  const defaults = globe.match(/const DEFAULT_ON: LayerId\[\] = \[([\s\S]*?)\];/)?.[1] ?? "";
+  const ids = [...defaults.matchAll(/"([^"]+)"/g)].map((match) => match[1]);
+  assert.deepEqual(ids, ["aviation", "maritime", "satellites", "fires", "openMeteo"]);
+});
+
+test("viewport refresh is debounced/coalesced with bounded concurrency and lazy snapshots", () => {
+  const globe = read("components/osint-globe.tsx");
+  assert.match(globe, /const MAX_PARALLEL_FEEDS = 3;/);
+  assert.match(globe, /const MAX_PARALLEL_SNAPSHOTS = 2;/);
+  assert.match(globe, /const VIEW_REFRESH_DEBOUNCE_MS = 600;/);
+  assert.ok(globe.includes("if (nextQuery === currentQuery) return;"), "duplicate viewport refresh is skipped");
+  assert.ok(globe.includes("controller.abort()") && globe.includes("staleAborts"), "stale viewport fetches are cancelled");
+  assert.ok(globe.includes(".filter((id) => activeRef.current[id])"), "snapshot streams active layers only");
+  assert.ok(globe.includes("snapshotLayerRef.current?.(id)"), "snapshot layers load lazily when enabled");
+});
+
+test("seismicLive is removed from every layer surface and snapshot", () => {
+  const data = read("lib/osint-data.ts");
+  assert.ok(!data.includes("seismicLive"));
+  assert.ok(data.includes('"seismic"'));
+  assert.ok(data.includes('{ id: "seismic"'));
+  const index = read("lib/feeds/index.ts");
+  assert.ok(!index.includes("seismicLive"));
+  assert.ok(!index.includes("FEED_ALIASES"));
+  const route = read("app/api/feeds/[id]/route.ts");
+  assert.ok(route.includes("seismicLive") && route.includes("status: 404"), "retired alias answers 404");
+  const snapshot = JSON.parse(read("data/snapshot/demonstration-snapshot.json"));
+  assert.equal(Object.keys(snapshot.layers).length, 17);
+  assert.ok("seismic" in snapshot.layers);
+  assert.ok(!("seismicLive" in snapshot.layers));
+  assert.equal(snapshot.observations, Object.values(snapshot.layers).reduce((sum, layer) => sum + layer.features.features.length, 0));
+  assert.ok(!existsSync(new URL("../public/icons/osint-seismicLive.png", import.meta.url)));
+  const docs = read("AGENTS.md") + read("README.md");
+  assert.ok(!docs.includes("seismicLive"));
+  assert.ok(docs.includes("17"));
+  const dict = read("lib/dictionaries.ts");
+  assert.ok(!dict.includes("seismicLive"));
+  assert.ok(dict.includes("USGS / EMSC earthquake feeds"));
+  const capture = read("scripts/capture-snapshot.mjs");
+  assert.ok(!capture.includes("seismicLive"));
+});
+
+test("first-use guide copy exists in all seven locales", () => {
+  const ui = read("components/osint-ui-strings.ts");
+  for (const field of ["guideTitle", "guideStepSearch", "guideStepLayer", "guideStepMarker", "guideDismiss", "toolsTitle", "toolsOpen", "tickerHide", "tickerShow"]) {
+    assert.equal(countMatches(ui, new RegExp(`${field}:`, "g")), 8, `${field} must be declared once plus seven locales`);
+  }
+  const globe = read("components/osint-globe.tsx");
+  assert.ok(globe.includes("osint-guide-dismissed-v1"));
+  assert.ok(globe.includes("localStorage"));
+});
+
+test("scope framing replaces limitation wording in seven locales and README", () => {
+  const about = read("components/osint-about-strings.ts");
+  assert.ok(!/limitationsTitle|limitationsBody/.test(about));
+  assert.equal(countMatches(about, /scopeTitle["']?:/g), 8);
+  assert.equal(countMatches(about, /scopeBody["']?:/g), 8);
+  for (const bad of ['"Limitations"', '"Limites"', '"Limitaciones"', '"Grenzen"', '"制限"', '"Limitações"', '"Mipaka"']) {
+    assert.ok(!about.includes(bad), `old limitation heading remains: ${bad}`);
+  }
+  const panel = read("components/about-panel.tsx");
+  assert.ok(!panel.includes("limitationsTitle") && !panel.includes("limitationsBody"));
+  assert.ok(!/border-(amber|red)-400/.test(panel), "no warning-card borders in the About drawer");
+  const pages = read("components/info-pages.tsx");
+  assert.ok(!/Known limits|Technical limits|Limitations/.test(pages));
+  assert.ok(pages.includes("Coverage and operating scope"));
+  assert.ok(pages.includes("Operating scope"));
+  assert.ok(!pages.includes("[!]"));
+  const readme = read("README.md");
+  assert.ok(!/Limitations|Known limitations|Technical limits/.test(readme));
+  assert.ok(readme.includes("## Coverage and operating scope"));
+  assert.ok(!readme.includes("docs/third-party-libraries.md"));
+  assert.ok(readme.includes("## How this was built"));
+  assert.ok(readme.includes("This project was built with an approximately 99% agentic workflow under Andrew Aliela’s direction and review. Commits are authored by Andrew Aliela."));
+  assert.ok(pages.includes("This project was built with an approximately 99% agentic workflow under Andrew Aliela’s"));
+});
+
+test("LICENSE is the standard MIT text so license detection recognises it", () => {
+  const license = read("LICENSE");
+  assert.ok(license.startsWith("MIT License\n\nCopyright (c) 2026 Andrew Aliela\n"));
+  assert.ok(license.includes("Permission is hereby granted, free of charge"));
+  assert.ok(license.includes("THE SOFTWARE IS PROVIDED \"AS IS\""));
+  assert.ok(license.trimEnd().endsWith("SOFTWARE."));
+  assert.ok(!/Third-party datasets/.test(license), "extra trailing prose can defeat MIT detection");
+});

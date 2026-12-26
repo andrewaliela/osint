@@ -11,11 +11,11 @@ body {
 /* The globe is the page. No document flow, no scroll, no content behind it. */
 .osint-viewport { position: fixed; inset: 0; width: 100vw; height: 100dvh; overflow: hidden; }
 
-/* Language control floats above the status bar's reserved right edge. */
-.osint-language { position: fixed; bottom: 3.6rem; right: 0.75rem; z-index: 40; }
+/* Language control floats at the top-right and reserves space in the status bar. */
+.osint-language { position: fixed; top: 0.75rem; right: 0.75rem; z-index: 50; }
 .osint-language button { padding: 0.4rem 0.55rem; font-size: 0.75rem; min-width: 42px; min-height: 42px; }
 @media (min-width: 640px) {
-  .osint-language { top: 0.75rem; bottom: auto; right: 1.5rem; }
+  .osint-language { top: 0.75rem; right: 1.5rem; }
   .osint-language button { padding: 0.5rem 0.75rem; font-size: 0.75rem; }
 }
 
@@ -122,10 +122,9 @@ body {
 .osint-popup-content .hud-chip { margin-top: 8px; }
 
 /* ---------------------------------------------------------------------------
-   Boot overlay styling; see
-   docs/third-party-libraries.md. The overlay is
-   removed by OsintGlobe after MapLibre paints a frame (or after a hard
-   deadline), so it can never become a permanent screen.
+   Boot overlay styling; see data/local/LICENSES.md for bundled attribution.
+   The overlay is removed by OsintGlobe after MapLibre paints a frame (or after
+   a hard deadline), so it can never become a permanent screen.
 --------------------------------------------------------------------------- */
 .osint-boot-note {
   position: fixed;
@@ -182,7 +181,7 @@ body {
    View control: camera presets + coordinate grid. Kept compact enough to sit
    between the status bar and the globe at 390px without covering the HUD.
 --------------------------------------------------------------------------- */
-.osint-view-control { max-width: calc(100vw - 1rem); overflow: hidden; }
+.osint-view-control { max-width: 100%; overflow: visible; }
 .osint-view-chip {
   display: inline-flex;
   align-items: center;
@@ -297,7 +296,8 @@ body {
 }
 /* Keep the basemap attribution visible above the ticker strip. MapLibre sets
    an inline `bottom: 0` on this container, so the override must be important. */
-.maplibregl-ctrl-bottom-right { bottom: 76px !important; }
+.maplibregl-ctrl-bottom-right { bottom: 38px !important; }
+.osint-globe--no-ticker .maplibregl-ctrl-bottom-right { bottom: 12px !important; }
 .maplibregl-ctrl-attrib { font-size: 11px !important; line-height: 1.4; }
 .osint-globe .maplibregl-ctrl-attrib { background: rgba(4, 4, 10, 0.9); color: #e2e8f0; }
 
@@ -511,25 +511,40 @@ html:has(.osint-doc-page), body:has(.osint-doc-page) {
 .osint-nojs li { margin: 0.2rem 0; }
 .osint-nojs a { color: #67e8f9; text-decoration: underline; }
 
-/* Touch targets: search input and compact HUD controls. */
+/* Touch targets: search input and compact HUD controls. The rule intentionally
+   sets only minimum size, never `display`, so Tailwind `hidden`/`sm:hidden`
+   keeps control of the responsive cascade. */
 .osint-search input { min-height: 42px; }
 [data-testid="osint-layers-toggle"],
 [data-testid="osint-about-open"],
 [data-testid="osint-case-open"],
+[data-testid="osint-tools-toggle"],
+[data-testid="osint-guide-dismiss"],
 [data-testid="osint-mode-2d"],
 [data-testid="osint-mode-3d"],
 [data-testid="osint-mode-map"],
-[data-testid="osint-mode-sat"] { min-height: 42px; min-width: 42px; display: inline-flex; align-items: center; justify-content: center; }
+[data-testid="osint-mode-sat"] { min-height: 42px; min-width: 42px; }
 
 
-/* Accessibility pass: minimum readable type, contrast and target sizes inside the HUD. */
+/* Accessibility pass: a consistent, reflowed type scale and target sizes inside
+   the HUD. Small HUD labels never drop below 11px; panels keep min-width:0 so
+   long localized labels truncate instead of pushing columns into each other. */
+.osint-globe {
+  --osint-text-xs: 11px;
+  --osint-text-sm: 12px;
+  --osint-leading: 1.45;
+}
 .osint-globe [class*="text-[8px]"],
 .osint-globe [class*="text-[9px]"],
-.osint-globe [class*="text-[10px]"] { font-size: 11px; line-height: 1.45; }
+.osint-globe [class*="text-[10px]"] { font-size: var(--osint-text-xs); line-height: var(--osint-leading); }
 .osint-globe [class*="text-slate-500"],
 .osint-globe [class*="text-slate-600"] { color: #cbd5e1; }
 .osint-globe .hud-chip { font-size: 10px; line-height: 18px; }
 .osint-globe button, .osint-globe a, .osint-globe input, .osint-globe select { min-height: 24px; }
+.osint-globe [data-testid="osint-status-bar"],
+.osint-globe [data-testid="osint-search"],
+.osint-globe [data-testid="osint-layer-rail"],
+.osint-globe [data-testid="osint-tools-panel"] { min-width: 0; }
 @media (min-width: 640px) {
   .osint-globe button, .osint-globe a, .osint-globe input, .osint-globe select { min-height: 30px; }
   .osint-globe .tool-button { min-width: 38px; min-height: 38px; }

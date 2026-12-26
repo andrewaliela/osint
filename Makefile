@@ -1,4 +1,4 @@
-.PHONY: dev build start ci check-secrets check-i18n check-performance
+.PHONY: dev build start ci check-secrets check-i18n check-performance check-hud
 
 dev:
 	npm run dev
@@ -9,7 +9,7 @@ build:
 start:
 	npm run start
 
-ci: check-secrets check-i18n check-performance
+ci: check-secrets check-i18n check-performance check-hud
 	npm run lint
 	npm run build
 
@@ -21,3 +21,6 @@ check-i18n:
 
 check-performance:
 	node --test scripts/check-performance.mjs
+
+check-hud:
+	node --test scripts/check-hud.mjs

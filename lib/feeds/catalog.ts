@@ -6,7 +6,7 @@ import type { SourceSpec } from "./generic";
  * Only keyless or already-configured sources with a documented reuse position
  * are listed. Restricted sources (Open-Meteo free tier, OpenSky, Google News,
  * abuse.ch URLhaus/ThreatFox, TeleGeography, ACLED/UCDP) are deliberately
- * absent; see data/local/LICENSES.md and docs/third-party-libraries.md.
+ * absent; see data/local/LICENSES.md.
  */
 const UA = "OSINT-FRAMEWORK/1.0 (+https://osint.andrewaliela.com; an independent open-source intelligence project)";
 const agent = { "User-Agent": UA };

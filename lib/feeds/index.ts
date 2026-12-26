@@ -17,11 +17,6 @@ import { feodoFeed, openMeteoFeed, openskyFeed } from "./restricted-sources";
 import { bulkOsmFeed } from "./bulk";
 import type { ViewWindow } from "../feed-view";
 
-/** `seismicLive` is a client-layer alias for the same USGS feed as `seismic`. */
-export const FEED_ALIASES: Record<string, FeedId> = {
-  seismicLive: "seismic",
-};
-
 export const FEED_IDS = [
   "seismic",
   "fires",
@@ -70,7 +65,7 @@ export function isFeedId(id: string): id is FeedId {
 
 /** Never throws: every request yields a well-formed HTTP-200 payload. */
 export async function getFeed(rawId: string, view?: ViewWindow): Promise<FeedPayload> {
-  const id = FEED_ALIASES[rawId] ?? rawId;
+  const id = rawId;
   if (!isFeedId(id)) {
     return emptyPayload(
       rawId.slice(0, 64),

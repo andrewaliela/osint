@@ -9,8 +9,8 @@ import { SiteShell } from "./site-shell";
 
 /**
  * The home surface is the fullscreen globe and its HUD. The globe comes first
- * and there is no visible introductory wall; About, methodology, limitations,
- * data handling and contact live in the drawer opened from the status bar. The
+ * and there is no visible introductory wall; About, methodology, coverage and
+ * operating scope, data handling and contact live in the drawer opened from the status bar. The
  * same copy stays in the prerendered HTML as screen-reader-only content so
  * crawlers still read meaningful, localized page copy in all seven routes.
  */
@@ -67,8 +67,8 @@ export function SiteHome({ locale, snapshot = null }: { locale: Locale; snapshot
           <p>{about.snapshotBody}</p>
           <h2>{about.methodTitle}</h2>
           <p>{about.methodBody}</p>
-          <h2>{about.limitationsTitle}</h2>
-          <p>{about.limitationsBody}</p>
+          <h2>{about.scopeTitle}</h2>
+          <p>{about.scopeBody}</p>
           <h2>{about.licenceTitle}</h2>
           <p>{about.licenceBody}</p>
           <h2>{about.authorisationTitle}</h2>
@@ -104,8 +104,8 @@ export function SiteHome({ locale, snapshot = null }: { locale: Locale; snapshot
               <p>{snapshotNote}</p>
               <ul>{snapshotLayers}</ul>
               <p><a href={localePath(locale, "docs")}>{d.snapshotText.docs}</a></p>
-              <h2>{about.limitationsTitle}</h2>
-              <p>{about.limitationsBody}</p>
+              <h2>{about.scopeTitle}</h2>
+              <p>{about.scopeBody}</p>
               <p>{d.globe.feedNoteBody}</p>
               <p>{d.globe.attribution}</p>
             </div>
