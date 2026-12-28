@@ -39,7 +39,7 @@ import { aboutStrings } from "./osint-about-strings";
 import { investigationStrings } from "./osint-investigation-strings";
 import { AboutPanel, type SnapshotMeta } from "./about-panel";
 import { InvestigationPanel } from "./investigation-panel";
-import { summariseHealth } from "@/lib/health";
+import { summariseHealth, uniqueObservationCount } from "@/lib/health";
 import {
   buildCaseObservation,
   caseFileName,
@@ -648,7 +648,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   }, [entities]);
 
   const counts = useMemo(
-    () => Object.fromEntries(LAYER_IDS.map((id) => [id, feeds[id].collection.features.length])) as Record<LayerId, number>,
+    () => Object.fromEntries(LAYER_IDS.map((id) => [id, uniqueObservationCount(feeds[id])])) as Record<LayerId, number>,
     [feeds],
   );
 

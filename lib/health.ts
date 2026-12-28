@@ -19,8 +19,25 @@ export type FeedHealth = {
   count: number;
 };
 
+/** Unique observation count for one layer: duplicate feature ids or exact
+ *  coordinate duplicates are counted once so totals never inflate. */
+export function uniqueObservationCount(feed: LayerFeed): number {
+  const seen = new Set<string>();
+  for (const feature of feed.collection.features) {
+    const props = feature.properties as { id?: unknown } | null | undefined;
+    const coords = feature.geometry?.type === "Point" && Array.isArray(feature.geometry.coordinates)
+      ? `${feature.geometry.coordinates[0]},${feature.geometry.coordinates[1]}`
+      : "";
+    const key = props?.id !== undefined && props?.id !== null && String(props.id) !== ""
+      ? `id:${String(props.id)}`
+      : `xy:${coords}`;
+    if (key !== "xy:") seen.add(key);
+  }
+  return seen.size;
+}
+
 export function feedHealth(feed: LayerFeed): FeedHealth {
-  const count = feed.collection.features.length;
+  const count = uniqueObservationCount(feed);
   const observations: ObservationAvailability = count > 0 ? "available" : "none";
   const lastSuccess = feed.fetchedAt;
 

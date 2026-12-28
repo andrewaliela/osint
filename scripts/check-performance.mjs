@@ -120,3 +120,24 @@ test("osm geodata chunk selection only loads chunks intersecting the requested v
   assert.equal(chunkIdsForBbox(index, [-200, -10, 200, 10]).length, 6);
   assert.equal(chunkIdsForBbox(index, [170, 0, 175, 10]).join(","), "c5-r1");
 });
+
+// Review-remediation: duplicate observations in a layer count once in totals and health.
+const healthModule = await import("../lib/health.ts");
+{
+  const dedupeFeed = {
+    state: "live",
+    fetchedAt: "2026-12-28T00:00:00.000Z",
+    reasonKey: "none",
+    collection: {
+      type: "FeatureCollection",
+      features: [
+        { type: "Feature", geometry: { type: "Point", coordinates: [1, 2] }, properties: { id: "a", name: "A" } },
+        { type: "Feature", geometry: { type: "Point", coordinates: [1, 2] }, properties: { id: "a", name: "A duplicate" } },
+        { type: "Feature", geometry: { type: "Point", coordinates: [3, 4] }, properties: { id: "b", name: "B" } },
+        { type: "Feature", geometry: { type: "Point", coordinates: [5, 6] }, properties: {} },
+      ],
+    },
+  };
+  assert.equal(healthModule.uniqueObservationCount(dedupeFeed), 3, "duplicate ids are counted once");
+  assert.equal(healthModule.feedHealth(dedupeFeed).count, 3);
+}
