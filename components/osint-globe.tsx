@@ -25,10 +25,9 @@ import type { Locale } from "@/lib/i18n";
 import { requestVisitorCenter, resolveInitialCenter } from "@/lib/initial-view";
 import { localePath } from "@/lib/site";
 import {
-  Activity, Bike, Building2, Cable, Camera as CameraIcon, Circle, CloudLightning, Compass, Crosshair,
-  FlaskConical, Flame, Globe2, Landmark, MapPin, MapPinned, Mountain, Newspaper, Plane, Radio,
-  Route, Satellite as SatelliteIcon, Search as SearchIcon, Send, Server, Shield, ShieldAlert, Ship,
-  TriangleAlert, Video, Waves, Wind, Zap,
+  Activity, Building2, Camera as CameraIcon, CloudLightning, Crosshair,
+  Flame, Globe2, Landmark, MapPin, MapPinned, Newspaper, Plane, Radio,
+  Route, Satellite as SatelliteIcon, Search as SearchIcon, ShieldAlert, Ship,
   type LucideIcon,
 } from "lucide-react";
 import { searchStrings, type SearchStrings } from "./osint-search-strings";
@@ -94,11 +93,11 @@ const ICON_PIXEL_RATIO = 2;
 /** Icons scale with zoom so they stay readable at global view and street level. */
 const ICON_SIZE = [
   "interpolate", ["linear"], ["zoom"],
-  0.6, 0.52,
-  2, 0.72,
-  4, 0.96,
-  8, 1.16,
-  12, 1.35,
+  0.6, 0.42,
+  2, 0.58,
+  4, 0.82,
+  8, 1.08,
+  12, 1.28,
 ];
 
 type Entity = {
@@ -221,22 +220,6 @@ const LAYER_ICONS: Record<LayerId, LucideIcon> = {
   osmPois: MapPin,
 };
 
-/** Distinct glyphs per sub-layer so a school of data is never confused with another. */
-const SUB_LAYER_ICONS: Record<string, LucideIcon> = {
-  "sat-comms": Radio, "sat-military": Crosshair, "sat-navigation": Compass,
-  "sat-earth": CameraIcon, "sat-science": FlaskConical, "sat-other": Circle,
-  "cctv-feeds": Video, "cctv-locations": MapPin,
-  "av-live": Plane, "av-military": Shield, "av-airports": Building2,
-  "wx-events": Flame, "wx-alerts": TriangleAlert, "wx-metar": Wind,
-  "wx-pirep": Send, "wx-hazard": CloudLightning,
-  "news-reports": Newspaper, "news-geo": MapPinned,
-  "infra-datacenter": Server, "infra-dam": Waves,
-  "reg-land": Mountain, "reg-marine": Waves, "reg-city": Building2,
-  "tr-road": Route, "tr-bike": Bike, "cab-lines": Cable,
-  "osm-hospital": Crosshair, "osm-education": Building2, "osm-power": Zap,
-  "osm-industrial": Server, "osm-other": MapPin,
-};
-
 /** Apply the user's sub-layer choices to one feed without changing source data. */
 function filterBySubLayers(
   layerId: LayerId,
@@ -303,10 +286,12 @@ function graticuleCollection(): FeatureCollection<LineString> {
 type SatVisual = SatPoint & { entity: Entity };
 type SatTrack = { lng: number; lat: number; altKm: number; at: number };
 
-/** Low-noise default set: a few clear global layers, with heavier datasets
- *  and alert feeds loaded only when the visitor turns them on. */
+/** All 14 non-geodata intelligence layers are on by default with bounded
+ *  progressive hydration; geodata layers stay off until the visitor enables them. */
 const DEFAULT_ON: LayerId[] = [
-  "aviation", "maritime", "satellites", "fires", "openMeteo",
+  "aviation", "maritime", "satellites", "cctv", "news", "radio",
+  "opensky", "feodo", "openMeteo", "seismic", "fires", "weather",
+  "conflict", "cyber",
 ];
 
 /** Light layers first; heavier layers load lazily when enabled. */
@@ -773,9 +758,6 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     for (const layer of LAYERS) {
       urls.set(`${ICON_IMAGE_PREFIX}${layer.id}`, `/icons/osint-${layer.id}.png`);
     }
-    for (const sub of Object.values(SUB_LAYERS).flat()) {
-      urls.set(`sub-${sub.id}`, `/icons/sub-${sub.id}.png`);
-    }
     const missing = [...urls.entries()].filter(([name]) => !map.hasImage(name));
     if (missing.length === 0) return;
     await Promise.all(
@@ -1121,9 +1103,9 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
           });
         } else {
           // Point layers use the same Lucide glyphs as the legend, not coloured
-          // dots. `icon-allow-overlap` keeps dense feeds (CCTV, fires) fully
-          // present and clickable; each PNG already carries its layer colour
-          // and a dark disc so it stays legible on the basemap and the globe.
+          // dots. Overlap is disabled at global zoom so dense feeds declutter
+          // instead of forming loops of stacked icons; each PNG carries its
+          // layer colour and a dark disc so it stays legible on the basemap.
           target.addLayer({
             id: layer.id,
             type: "symbol",
@@ -1133,7 +1115,8 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
               "icon-size": ICON_SIZE as never,
               "icon-anchor": "center",
               "icon-rotation-alignment": "viewport",
-              "icon-allow-overlap": true,
+              "icon-allow-overlap": ["case", ["<", ["zoom"], 4], false, true],
+              "icon-padding": 2,
             },
             paint: {
               // Only enabled intelligence layers may draw markers. Layers with
@@ -1164,10 +1147,12 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
             source: layer.id,
             filter: clauses as never,
             layout: {
-              "icon-image": `sub-${sub.id}`,
-              "icon-size": 0.85,
+              "icon-image": `${ICON_IMAGE_PREFIX}${layer.id}`,
+              "icon-size": ICON_SIZE as never,
               "icon-anchor": "center",
-              "icon-allow-overlap": true,
+              "icon-rotation-alignment": "viewport",
+              "icon-allow-overlap": ["case", ["<", ["zoom"], 4], false, true],
+              "icon-padding": 2,
             },
             paint: { "icon-opacity": 0.95 },
           });
@@ -2089,10 +2074,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
                               data-testid={`osint-sublayer-${sub.id}`}
                               className="h-2.5 w-2.5 shrink-0 accent-cyan-400"
                             />
-                            {(() => {
-                              const Icon = SUB_LAYER_ICONS[sub.id] ?? Circle;
-                              return <Icon size={11} strokeWidth={1.8} className="shrink-0" style={{ color: layer.color }} aria-hidden="true" />;
-                            })()}
+                            <Icon size={11} strokeWidth={1.8} className="shrink-0" style={{ color: layer.color }} aria-hidden="true" />
                             <span className="min-w-0 flex-1 truncate">{d.subLayerNames[sub.id] ?? sub.id}</span>
                             <span className="hud-mono shrink-0 text-[8px] text-slate-600">{subCount.toLocaleString()}</span>
                           </label>

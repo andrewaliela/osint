@@ -420,9 +420,9 @@ try {
       await page.waitForSelector('[data-testid="osint-tools-panel"]', { state: "detached" });
       pass(`${label}: desktop layer rail, tools controls, view presets and ticker verified`);
 
-      // Lazy loading and concurrency cap: enable several inactive heavy layers quickly.
+      // Lazy loading and concurrency cap: enable the inactive geodata layers.
       await page.locator('[data-testid="osint-layer-icon-aviation"]').waitFor();
-      const targets = ["regions", "infrastructure", "osmPois", "cctv", "cyber"];
+      const targets = ["regions", "infrastructure", "osmPois"];
       for (const id of targets) {
         const checkbox = page.locator(`label:has([data-testid="osint-layer-icon-${id}"]) input[type="checkbox"]`);
         await checkbox.check({ force: true });

@@ -42,11 +42,30 @@ test("HUD hierarchy keeps one layer panel, secondary Tools sheet and optional ti
   assert.ok(!globe.includes('map.on("move", update)'));
 });
 
-test("default active layers are the curated low-noise set", () => {
+test("default active layers are all 14 non-geodata intelligence layers", () => {
   const globe = read("components/osint-globe.tsx");
   const defaults = globe.match(/const DEFAULT_ON: LayerId\[\] = \[([\s\S]*?)\];/)?.[1] ?? "";
   const ids = [...defaults.matchAll(/"([^"]+)"/g)].map((match) => match[1]);
-  assert.deepEqual(ids, ["aviation", "maritime", "satellites", "fires", "openMeteo"]);
+  assert.deepEqual(ids, [
+    "aviation", "maritime", "satellites", "cctv", "news", "radio",
+    "opensky", "feodo", "openMeteo", "seismic", "fires", "weather",
+    "conflict", "cyber",
+  ]);
+  for (const geodata of ["infrastructure", "regions", "osmPois"]) {
+    assert.ok(!ids.includes(geodata), `${geodata} is geodata and must stay off by default`);
+  }
+});
+
+test("legend glyph equals marker glyph and global zoom declutters", () => {
+  const globe = read("components/osint-globe.tsx");
+  assert.ok(!globe.includes("SUB_LAYER_ICONS"), "divergent sub-layer glyph map must be removed");
+  assert.ok(globe.includes("const Icon = LAYER_ICONS[layer.id];"), "legend sub-rows render the parent glyph");
+  assert.ok(globe.includes('"icon-image": `sub-${sub.id}`') === false, "sub-layer markers must use the parent sprite");
+  assert.ok(
+    globe.includes('"icon-allow-overlap": ["case", ["<", ["zoom"], 4], false, true]'),
+    "global zoom must declutter overlapping glyphs",
+  );
+  assert.ok(globe.includes('"icon-padding": 2'), "symbol padding gives dense feeds breathing room");
 });
 
 test("viewport refresh is debounced/coalesced with bounded concurrency and lazy snapshots", () => {
