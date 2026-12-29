@@ -341,21 +341,25 @@ try {
       const globe = document.querySelector('[data-testid="osint-globe"]');
       return globe?.getAttribute("data-satellites-3d") === "installed";
     }, null, { timeout: 15_000 }).catch(() => {});
-    await waitUntil(() => feedRequests.length >= 5, 6000);
+    await waitUntil(() => feedRequests.length >= 14, 12000);
     await sleep(900);
 
     const initialFeedRequests = [...feedRequests];
     const initialSnapshotRequests = [...snapshotRequests];
-    const expectedDefaults = ["aviation", "maritime", "satellites", "fires", "openMeteo"];
+    const expectedDefaults = [
+      "aviation", "maritime", "satellites", "cctv", "news", "radio",
+      "opensky", "feodo", "openMeteo", "seismic", "fires", "weather",
+      "conflict", "cyber",
+    ];
     for (const id of expectedDefaults) {
       if (!initialFeedRequests.includes(id)) fail(`${label}: default layer ${id} was not requested`);
     }
     for (const heavy of ["infrastructure", "regions", "osmPois"]) {
-      if (initialFeedRequests.includes(heavy)) fail(`${label}: heavy layer ${heavy} loaded eagerly`);
-      if (initialSnapshotRequests.includes(heavy)) fail(`${label}: heavy snapshot ${heavy} loaded eagerly`);
+      if (initialFeedRequests.includes(heavy)) fail(`${label}: geodata layer ${heavy} loaded eagerly`);
+      if (initialSnapshotRequests.includes(heavy)) fail(`${label}: geodata snapshot ${heavy} loaded eagerly`);
     }
-    if (initialFeedRequests.length !== 5) fail(`${label}: expected 5 initial feed requests, got ${initialFeedRequests.length} (${initialFeedRequests.join(",")})`);
-    if (initialSnapshotRequests.length > 5) fail(`${label}: expected at most 5 initial snapshot layer requests, got ${initialSnapshotRequests.length}`);
+    if (initialFeedRequests.length !== 14) fail(`${label}: expected 14 initial feed requests, got ${initialFeedRequests.length} (${initialFeedRequests.join(",")})`);
+    if (initialSnapshotRequests.length > 14) fail(`${label}: expected at most 14 initial snapshot layer requests, got ${initialSnapshotRequests.length}`);
     pass(`${label}: initial requests feeds=[${initialFeedRequests.join(",")}] snapshot=[${initialSnapshotRequests.join(",")}]`);
 
     const desktop = viewport.width >= 640;

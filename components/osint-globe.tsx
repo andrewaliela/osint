@@ -2584,7 +2584,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       ) : null}
 
       {searchSelection && !selected && !toolsOpen ? (
-        <div className="glass-panel absolute bottom-16 right-3 z-20 w-[min(calc(100vw-7.5rem),18rem)] p-3 sm:right-6 sm:w-72" data-testid="osint-search-selection">
+        <div className="glass-panel absolute bottom-28 right-3 z-20 w-[min(calc(100vw-7.5rem),18rem)] p-3 sm:bottom-16 sm:right-6 sm:w-72" data-testid="osint-search-selection">
           <div className="flex items-start justify-between gap-2">
             <p className="hud-mono text-[9px] uppercase tracking-[0.18em] text-cyan-300">{d.selectionTitle}</p>
             <button type="button" onClick={clearSearchSelection} aria-label={d.close} className="text-xs text-slate-400 hover:text-white">✕</button>
