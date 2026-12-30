@@ -23,12 +23,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import type { GlobeDictionary } from "@/lib/dictionaries";
 import type { Locale } from "@/lib/i18n";
 import { requestVisitorCenter, resolveInitialCenter } from "@/lib/initial-view";
+import { LAYER_ICONS, SUB_LAYER_ICONS } from "@/lib/marker-icons";
 import { localePath } from "@/lib/site";
 import {
-  Activity, Building2, Camera as CameraIcon, CloudLightning, Crosshair,
-  Flame, Globe2, Landmark, MapPin, MapPinned, Newspaper, Plane, Radio,
-  Route, Satellite as SatelliteIcon, Search as SearchIcon, ShieldAlert, Ship,
-  type LucideIcon,
+  Building2, Crosshair, Globe2, Landmark, MapPin, MapPinned, Plane, Route,
+  Search as SearchIcon, type LucideIcon,
 } from "lucide-react";
 import { searchStrings, type SearchStrings } from "./osint-search-strings";
 import { LoadingOverlay, type LoaderState } from "./loading-overlay";
@@ -199,26 +198,6 @@ const SAT_CATEGORY_COLORS: Record<string, number> = {
   other: 0x78909c,
 };
 const SAT_OTHER_COLOR = 0xb388ff;
-
-const LAYER_ICONS: Record<LayerId, LucideIcon> = {
-  aviation: Plane,
-  maritime: Ship,
-  satellites: SatelliteIcon,
-  cctv: CameraIcon,
-  seismic: Activity,
-  fires: Flame,
-  cyber: ShieldAlert,
-  news: Newspaper,
-  conflict: Crosshair,
-  weather: CloudLightning,
-  radio: Radio,
-  infrastructure: Building2,
-  regions: Globe2,
-  opensky: Plane,
-  feodo: ShieldAlert,
-  openMeteo: CloudLightning,
-  osmPois: MapPin,
-};
 
 /** Apply the user's sub-layer choices to one feed without changing source data. */
 function filterBySubLayers(
@@ -462,13 +441,10 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   const [offlineStyle, setOfflineStyle] = useState(false);
   const [projection, setProjection] = useState<"globe" | "mercator">("globe");
   const [activeLayers, setActiveLayers] = useState<Record<LayerId, boolean>>(DEFAULT_ACTIVE);
+  // Every layer and sub-layer is on at load except geodata parents (in
+  // DEFAULT_ON) and the airports sub-layer; visitors can switch any of them off.
   const [activeSubLayers, setActiveSubLayers] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(Object.values(SUB_LAYERS).flat().map((sub) => {
-      if (["sat-comms", "sat-other", "av-airports", "cctv-locations", "wx-events", "wx-metar", "wx-pirep", "wx-hazard"].includes(sub.id)) {
-        return [sub.id, false];
-      }
-      return [sub.id, true];
-    })),
+    Object.fromEntries(Object.values(SUB_LAYERS).flat().map((sub) => [sub.id, sub.id !== "av-airports"])),
   );
   const activeSubLayersRef = useRef(activeSubLayers);
   const [selected, setSelected] = useState<Entity | null>(null);
@@ -748,14 +724,18 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   }, []);
 
   /**
-   * Register every layer's legend glyph with the current style. A style swap
-   * (including the offline fallback) drops images, so this is replayed on each
-   * style-ready pass and never assumes a previous style's sprite survives.
+   * Register every parent and sub-layer legend glyph with the current style.
+   * A style swap (including the offline fallback) drops images, so this is
+   * replayed on each style-ready pass and never assumes a previous style's
+   * sprite survives.
    */
   const installIconImages = useCallback(async (map: maplibregl.Map) => {
     const urls = new Map<string, string>();
     for (const layer of LAYERS) {
       urls.set(`${ICON_IMAGE_PREFIX}${layer.id}`, `/icons/osint-${layer.id}.png`);
+      for (const sub of SUB_LAYERS[layer.id]) {
+        urls.set(`sub-${sub.id}`, `/icons/sub-${sub.id}.png`);
+      }
     }
     const missing = [...urls.entries()].filter(([name]) => !map.hasImage(name));
     if (missing.length === 0) return;
@@ -1112,8 +1092,9 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
             paint: { "line-color": layer.color, "line-width": layer.radius, "line-opacity": 0.8 },
           });
         } else {
-          // Point layers use the same Lucide glyphs as the legend, not coloured
-          // dots. `icon-allow-overlap` is a zoom-constant property: a zoom
+          // Parent point carriers are ghosts (opacity 0): sub-layers draw
+          // their own unique legend glyphs, while layers without sub-layers
+          // draw their parent glyph. `icon-allow-overlap` is a zoom-constant property: a zoom
           // expression that is not a top-level "step" (for example a "case")
           // fails style validation and the engine silently drops the whole
           // layer, leaving an empty globe behind a populated HUD. Overlap is
@@ -1167,7 +1148,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
             source: layer.id,
             filter: clauses as never,
             layout: {
-              "icon-image": `${ICON_IMAGE_PREFIX}${layer.id}`,
+              "icon-image": `sub-${sub.id}`,
               "icon-size": ICON_SIZE as never,
               "icon-anchor": "center",
               "icon-rotation-alignment": "viewport",
@@ -2060,7 +2041,10 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
                               data-testid={`osint-sublayer-${sub.id}`}
                               className="h-2.5 w-2.5 shrink-0 accent-cyan-400"
                             />
-                            <Icon size={11} strokeWidth={1.8} className="shrink-0" style={{ color: layer.color }} aria-hidden="true" />
+                            {(() => {
+                              const SubIcon = SUB_LAYER_ICONS[sub.id];
+                              return <SubIcon size={11} strokeWidth={1.8} className="shrink-0" style={{ color: layer.color }} aria-hidden="true" />;
+                            })()}
                             <span className="min-w-0 flex-1 truncate">{d.subLayerNames[sub.id] ?? sub.id}</span>
                             <span className="hud-mono shrink-0 text-[8px] text-slate-600">{subCount.toLocaleString()}</span>
                           </label>

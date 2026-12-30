@@ -58,9 +58,19 @@ test("default active layers are all 14 non-geodata intelligence layers", () => {
 
 test("legend glyph equals marker glyph and global zoom declutters", () => {
   const globe = read("components/osint-globe.tsx");
-  assert.ok(!globe.includes("SUB_LAYER_ICONS"), "divergent sub-layer glyph map must be removed");
-  assert.ok(globe.includes("const Icon = LAYER_ICONS[layer.id];"), "legend sub-rows render the parent glyph");
-  assert.ok(globe.includes('"icon-image": `sub-${sub.id}`') === false, "sub-layer markers must use the parent sprite");
+  const icons = read("lib/marker-icons.ts");
+  const subBlock = icons.match(/export const SUB_LAYER_ICONS: Record<string, LucideIcon> = \{([\s\S]*?)\};/)?.[1] ?? "";
+  const subEntries = [...subBlock.matchAll(/"([^"]+)":\s*([A-Za-z0-9_]+)/g)].map(([, id, icon]) => [id, icon]);
+  assert.equal(subEntries.length, 28, "every active sub-layer must declare its own icon");
+  assert.equal(new Set(subEntries.map(([, icon]) => icon)).size, 28, "sub-layer icons must be genuinely unique");
+  assert.equal(subEntries.find(([id]) => id === "av-airports")?.[1], "Building", "airports must be a structure, not an airplane");
+  const parentBlock = icons.match(/export const LAYER_ICONS: Record<LayerId, LucideIcon> = \{([\s\S]*?)\};/)?.[1] ?? "";
+  const parentIcons = [...parentBlock.matchAll(/:\s*([A-Za-z0-9_]+)/g)].map(([, icon]) => icon);
+  for (const [, icon] of subEntries) assert.ok(!parentIcons.includes(icon), `sub-layer icon ${icon} must not reuse a parent glyph`);
+  assert.ok(globe.includes("const Icon = LAYER_ICONS[layer.id];"), "legend parent rows render the parent glyph");
+  assert.ok(globe.includes("SUB_LAYER_ICONS[sub.id]"), "legend sub-rows render their own unique glyph");
+  assert.ok(globe.includes('"icon-image": `sub-${sub.id}`'), "sub-layer markers use their own sprite");
+  assert.ok(globe.includes('urls.set(`sub-${sub.id}`, `/icons/sub-${sub.id}.png`)'), "sub-layer sprites are registered with MapLibre");
   // icon-allow-overlap is a zoom-constant property: a bare "case" on ["zoom"]
   // fails style validation and the engine silently drops the whole layer
   // (the empty-globe defect). Overlap is allowed at every zoom because
@@ -80,6 +90,20 @@ test("legend glyph equals marker glyph and global zoom declutters", () => {
     "ghost carriers must not consume collision slots",
   );
   assert.ok(globe.includes('"icon-padding": 2'), "symbol padding gives dense feeds breathing room");
+});
+
+test("all layers and sub-layers default on except geodata and airports", () => {
+  const globe = read("components/osint-globe.tsx");
+  const defaults = globe.match(/const DEFAULT_ON: LayerId\[\] = \[([\s\S]*?)\];/)?.[1] ?? "";
+  const parentIds = [...defaults.matchAll(/"([^"]+)"/g)].map((match) => match[1]);
+  assert.deepEqual(parentIds, [
+    "aviation", "maritime", "satellites", "cctv", "news", "radio",
+    "opensky", "feodo", "openMeteo", "seismic", "fires", "weather",
+    "conflict", "cyber",
+  ]);
+  const subDefaults = globe.match(/const \[activeSubLayers[\s\S]*?\]\)\),/)?.[0] ?? "";
+  assert.ok(subDefaults.includes('sub.id !== "av-airports"'), "only the airports sub-layer may be off by default");
+  assert.ok(!subDefaults.includes("sat-comms"), "all other sub-layers must be on by default");
 });
 
 test("map diagnostic handle exposes the instance and style validation errors", () => {

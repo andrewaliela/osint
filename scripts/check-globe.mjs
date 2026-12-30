@@ -482,8 +482,43 @@ try {
       if (markers.rendered?.total < MIN_GLOBAL_MARKERS) fail(`${label}: only ${markers.rendered?.total} markers rendered at global zoom, expected at least ${MIN_GLOBAL_MARKERS}`);
       if (markers.allowOverlap !== "true") fail(`${label}: aviation icon-allow-overlap is ${markers.allowOverlap}`);
       if (markers.ghostIgnorePlacement !== "true") fail(`${label}: ghost satellite carrier icon-ignore-placement is ${markers.ghostIgnorePlacement}`);
+      const subSprites = await page.evaluate(() => {
+        const map = window.__osintMap;
+        // Six satellite sub-layers are drawn by the category-coloured 3D
+        // satellite layer (no 2D symbol layer); the other 22 are MapLibre
+        // symbol layers carrying their own unique legend glyph sprite.
+        const symbolIds = ["cctv-feeds", "cctv-locations", "av-live", "av-military", "av-airports",
+          "wx-events", "wx-alerts", "wx-metar", "wx-pirep", "wx-hazard", "news-reports", "news-geo",
+          "infra-datacenter", "infra-dam", "reg-land", "reg-marine", "reg-city",
+          "osm-hospital", "osm-education", "osm-power", "osm-industrial", "osm-other"];
+        const satelliteIds = ["sat-comms", "sat-military", "sat-navigation", "sat-earth", "sat-science", "sat-other"];
+        return {
+          symbol: symbolIds.map((id) => ({
+            id,
+            registered: map.hasImage(`sub-${id}`),
+            iconImage: map.getLayer(`sub-${id}`) ? map.getLayoutProperty(`sub-${id}`, "icon-image") : null,
+          })),
+          satelliteRegistered: satelliteIds.filter((id) => map.hasImage(`sub-${id}`)).length,
+          satelliteIds,
+        };
+      });
+      const brokenSubSprites = subSprites.symbol.filter((row) => !row.registered || row.iconImage !== `sub-${row.id}`);
+      if (brokenSubSprites.length) fail(`${label}: ${brokenSubSprites.length} sub-layer markers do not use their own unique sprite (${brokenSubSprites.map((r) => r.id).join(",")})`);
+      if (subSprites.satelliteRegistered !== subSprites.satelliteIds.length) fail(`${label}: only ${subSprites.satelliteRegistered}/${subSprites.satelliteIds.length} satellite category glyphs registered`);
+      pass(`${label}: ${subSprites.symbol.length} unique symbol sub-layer glyphs mapped to their markers + ${subSprites.satelliteRegistered} unique satellite category glyphs`);
       const visibleLayers = Object.entries(markers.rendered?.perLayer ?? {}).filter(([, rows]) => rows > 0).length;
       pass(`${label}: ${markers.rendered?.total} markers rendered at global zoom across ${visibleLayers} layers; map errors=${markers.errorCount}`);
+
+      const unchecked = await page.evaluate(() => ({
+        parents: [...document.querySelectorAll('label:has([data-testid^="osint-layer-icon-"]) input[type="checkbox"]:not(:checked)')]
+          .map((el) => el.parentElement?.querySelector('[data-testid^="osint-layer-icon-"]')?.getAttribute("data-testid")?.replace("osint-layer-icon-", "")),
+        subs: [...document.querySelectorAll('input[data-testid^="osint-sublayer-"]:not(:checked)')]
+          .map((el) => el.getAttribute("data-testid")?.replace("osint-sublayer-", "")),
+        checkedSubs: document.querySelectorAll('input[data-testid^="osint-sublayer-"]:checked').length,
+      }));
+      if ((unchecked.parents ?? []).join(",") !== "infrastructure,regions,osmPois") fail(`${label}: unchecked parent layers on load are [${(unchecked.parents ?? []).join(",")}], expected geodata only`);
+      if ((unchecked.subs ?? []).join(",") !== "av-airports") fail(`${label}: unchecked sub-layers on load are [${(unchecked.subs ?? []).join(",")}], expected only av-airports`);
+      pass(`${label}: on-load defaults: all 14 non-geodata layers + ${unchecked.checkedSubs} sub-layers checked; geodata and av-airports off`);
     }
 
     // Search flow: coordinate result reuses the details card without overlap.
