@@ -23,7 +23,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import type { GlobeDictionary } from "@/lib/dictionaries";
 import type { Locale } from "@/lib/i18n";
 import { requestVisitorCenter, resolveInitialCenter } from "@/lib/initial-view";
-import { LAYER_ICONS, SUB_LAYER_ICONS } from "@/lib/marker-icons";
+import { LAYER_ICONS, SUB_LAYER_COLORS, SUB_LAYER_ICONS } from "@/lib/marker-icons";
 import { localePath } from "@/lib/site";
 import {
   Building2, Crosshair, Globe2, Landmark, Layers, MapPin, MapPinned, Plane, Route,
@@ -194,8 +194,8 @@ const SAT_CATEGORY_COLORS: Record<string, number> = {
   military: 0xff5252,
   navigation: 0xffc93c,
   earth_obs: 0x29b6f6,
-  science: 0xb388ff,
-  other: 0x78909c,
+  science: 0xce93d8,
+  other: 0x90a4ae,
 };
 const SAT_OTHER_COLOR = 0xb388ff;
 
@@ -2039,7 +2039,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
                             />
                             {(() => {
                               const SubIcon = SUB_LAYER_ICONS[sub.id];
-                              return <SubIcon size={11} strokeWidth={1.8} className="shrink-0" style={{ color: layer.color }} aria-hidden="true" />;
+                              return <SubIcon size={11} strokeWidth={1.8} className="shrink-0" style={{ color: SUB_LAYER_COLORS[sub.id] ?? layer.color }} aria-hidden="true" />;
                             })()}
                             <span className="min-w-0 flex-1 truncate">{d.subLayerNames[sub.id] ?? sub.id}</span>
                             <span className="hud-mono shrink-0 text-[8px] text-slate-600">{subCount.toLocaleString()}</span>

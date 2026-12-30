@@ -39,6 +39,42 @@ export const LAYER_ICONS: Record<LayerId, LucideIcon> = {
   osmPois: MapPin,
 };
 
+/**
+ * Distinct colour per sub-layer so different data families do not collapse
+ * into one blue/cyan mass on the globe. The 28 sub-layer colours are unique;
+ * satellite legend colours match the 3D satellite category palette.
+ */
+export const SUB_LAYER_COLORS: Record<string, string> = {
+  "sat-comms": "#00E676",
+  "sat-military": "#FF5252",
+  "sat-navigation": "#FFC93C",
+  "sat-earth": "#29B6F6",
+  "sat-science": "#CE93D8",
+  "sat-other": "#90A4AE",
+  "cctv-feeds": "#00C853",
+  "cctv-locations": "#64DD17",
+  "av-live": "#00E5FF",
+  "av-military": "#FF5E7A",
+  "av-airports": "#FFB300",
+  "wx-events": "#FFD54F",
+  "wx-alerts": "#EF5350",
+  "wx-metar": "#009688",
+  "wx-pirep": "#AB47BC",
+  "wx-hazard": "#FF7043",
+  "news-reports": "#FFD740",
+  "news-geo": "#FFAB00",
+  "infra-datacenter": "#607D8B",
+  "infra-dam": "#00B0FF",
+  "reg-land": "#26A69A",
+  "reg-marine": "#3F51B5",
+  "reg-city": "#EC407A",
+  "osm-hospital": "#FF4081",
+  "osm-education": "#42A5F5",
+  "osm-power": "#FFEE58",
+  "osm-industrial": "#B0BEC5",
+  "osm-other": "#9CCC65",
+};
+
 export const SUB_LAYER_ICONS: Record<string, LucideIcon> = {
   "sat-comms": RadioTower,
   "sat-military": Shield,

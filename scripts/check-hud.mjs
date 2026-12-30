@@ -72,6 +72,13 @@ test("legend glyph equals marker glyph and global zoom declutters", () => {
   for (const [, icon] of subEntries) assert.ok(!parentIcons.includes(icon), `sub-layer icon ${icon} must not reuse a parent glyph`);
   assert.ok(globe.includes("const Icon = LAYER_ICONS[layer.id];"), "legend parent rows render the parent glyph");
   assert.ok(globe.includes("SUB_LAYER_ICONS[sub.id]"), "legend sub-rows render their own unique glyph");
+  const colorBlock = icons.match(/export const SUB_LAYER_COLORS: Record<string, string> = \{([\s\S]*?)\};/)?.[1] ?? "";
+  const colorEntries = [...colorBlock.matchAll(/"([^"]+)":\s*"(#[0-9A-Fa-f]{6})"/g)].map(([, id, color]) => [id, color]);
+  assert.equal(colorEntries.length, 28, "every sub-layer must declare its own colour");
+  assert.equal(new Set(colorEntries.map(([, color]) => color.toUpperCase())).size, 28, "sub-layer colours must be distinct");
+  for (const [id] of subEntries) assert.ok(colorEntries.some(([cid]) => cid === id), `sub-layer ${id} is missing a colour`);
+  assert.ok(globe.includes("SUB_LAYER_COLORS[sub.id] ?? layer.color"), "legend sub-rows use the sub-layer colour");
+  assert.ok(globe.includes("SUB_LAYER_COLORS"), "globe imports the sub-layer colour map");
   assert.ok(globe.includes('"icon-image": `sub-${sub.id}`'), "sub-layer markers use their own sprite");
   assert.ok(globe.includes('urls.set(`sub-${sub.id}`, `/icons/sub-${sub.id}.png`)'), "sub-layer sprites are registered with MapLibre");
   // icon-allow-overlap is a zoom-constant property: a bare "case" on ["zoom"]

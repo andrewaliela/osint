@@ -10,7 +10,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import sharp from "sharp";
 import { LAYERS, SUB_LAYERS } from "../lib/osint-data.ts";
-import { LAYER_ICONS, SUB_LAYER_ICONS } from "../lib/marker-icons.ts";
+import { LAYER_ICONS, SUB_LAYER_COLORS, SUB_LAYER_ICONS } from "../lib/marker-icons.ts";
 
 const OUT = path.resolve(import.meta.dirname, "../public/icons");
 const SIZE = 48;
@@ -49,7 +49,8 @@ for (const layer of LAYERS) {
   for (const sub of SUB_LAYERS[layer.id]) {
     const SubIcon = SUB_LAYER_ICONS[sub.id];
     if (!SubIcon) throw new Error(`Missing sub-layer icon for ${sub.id}`);
-    await sharp(Buffer.from(compose(layer.color, SubIcon))).png().toFile(path.join(OUT, `sub-${sub.id}.png`));
+    const subColor = SUB_LAYER_COLORS[sub.id] ?? layer.color;
+    await sharp(Buffer.from(compose(subColor, SubIcon))).png().toFile(path.join(OUT, `sub-${sub.id}.png`));
     count += 1;
   }
 }
