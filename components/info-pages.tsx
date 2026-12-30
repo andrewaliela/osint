@@ -27,7 +27,7 @@ function Section({ id, title, children }: { id: string; title: string; children:
 function AccessNote() {
   return (
     <p className="osint-doc-note">
-      A public view of open-source intelligence, built by Andrew Aliela.
+      A public view of open-source intelligence that I built.
     </p>
   );
 }
@@ -64,8 +64,8 @@ export function DocsContent({ locale }: { locale: Locale }) {
     <PageFrame locale={locale} path="/docs" title={copy.docsTitle} lead={copy.docsLead}>
       <Section id="overview" title="Overview">
         <p>
-          This is an independent Open Source Intelligence platform, built and maintained by
-          Andrew Aliela. It shows real observations from public sources. Stars, nebula and planets
+          I built and maintain this independent Open Source Intelligence platform. It
+          shows real observations from public sources. Stars, nebula and planets
           are decoration and carry no observations.
         </p>
       </Section>
@@ -126,8 +126,7 @@ export function DocsContent({ locale }: { locale: Locale }) {
       </Section>
       <Section id="how-built" title="How this was built">
         <p>
-          This project was built with an approximately 99% agentic workflow under Andrew Aliela’s
-          direction and review. Commits are authored by Andrew Aliela.
+          I built this project and maintain it. Commits are authored by me.
         </p>
       </Section>
       <Section id="interface" title="Using the globe">

@@ -22,7 +22,7 @@ export function StructuredData({ locale, path }: { locale: Locale; path: string 
         applicationCategory: "Open-source intelligence platform",
         operatingSystem: "Web",
         url: site.product.url,
-        description: "An independent open-source intelligence platform by Andrew Aliela. Public observations on a globe, with the source, state and freshness of every layer.",
+        description: "I built this independent open-source intelligence platform. Public observations on a globe, with the source, state and freshness of every layer.",
         publisher: { "@id": `${site.origin}#publisher` },
       },
       {

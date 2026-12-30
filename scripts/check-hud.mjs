@@ -210,8 +210,16 @@ test("scope framing replaces limitation wording in seven locales and README", ()
   assert.ok(readme.includes("## Coverage and operating scope"));
   assert.ok(!readme.includes("docs/third-party-libraries.md"));
   assert.ok(readme.includes("## How this was built"));
-  assert.ok(readme.includes("This project was built with an approximately 99% agentic workflow under Andrew Aliela’s direction and review. Commits are authored by Andrew Aliela."));
-  assert.ok(pages.includes("This project was built with an approximately 99% agentic workflow under Andrew Aliela’s"));
+  assert.ok(readme.includes("I built this project and maintain it. Commits are authored by me, Andrew Aliela."));
+  assert.ok(pages.includes("I built this project and maintain it. Commits are authored by me."));
+});
+
+test("public copy uses first-person voice and never AI-workflow phrasing", () => {
+  const banned = ["written by Andrew Aliela", "by Andrew Aliela", "agentic workflow", "human-written by Andrew Aliela"];
+  for (const file of ["README.md", "components/info-pages.tsx", "components/structured-data.tsx", "components/osint-about-strings.ts", "lib/dictionaries.ts"]) {
+    const text = read(file);
+    for (const phrase of banned) assert.ok(!text.includes(phrase), `${file} contains banned public-copy phrase: ${phrase}`);
+  }
 });
 
 test("LICENSE is the standard MIT text so license detection recognises it", () => {
