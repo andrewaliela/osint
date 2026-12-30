@@ -16,20 +16,38 @@ const OUT = path.resolve(import.meta.dirname, "../public/icons");
 const SIZE = 48;
 const PIXEL_RATIO = 2;
 
-function iconInner(Icon, color) {
-  const markup = renderToStaticMarkup(React.createElement(Icon, { size: 24, strokeWidth: 2.1, color }));
+function iconInner(Icon) {
+  const markup = renderToStaticMarkup(React.createElement(Icon, { size: 24, strokeWidth: 2 }));
   const inner = markup.match(/<svg[^>]*>([\s\S]*)<\/svg>/)?.[1];
   if (!inner) throw new Error("Lucide icon did not render an SVG");
-  return inner.replaceAll('stroke="currentColor"', `stroke="${color}"`);
+  return inner.replaceAll('stroke="currentColor"', "");
+}
+
+/** Soften a layer colour toward white so the glyph reads gently on the globe. */
+function softColor(hex, blend = 0.26) {
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  const mix = (v) => Math.round(v * (1 - blend) + 255 * blend);
+  return `#${[mix(r), mix(g), mix(b)].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
 }
 
 function compose(color, Icon) {
-  // The same 48px @2x dark disc and layer-coloured glyph on both parent and
-  // sub-layer sprites; the scale keeps every marker crisp at global zoom.
+  // Softer original style: a translucent dark disc fading at the edge with no
+  // hard coloured ring, and a gently tinted, slightly translucent glyph.
+  const glyph = softColor(color);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 ${SIZE} ${SIZE}">
-  <circle cx="24" cy="24" r="22" fill="#050c18" fill-opacity="0.94" stroke="${color}" stroke-width="2" />
-  <g transform="translate(10,10) scale(1.1667)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="${color}">
-    ${iconInner(Icon, color)}
+  <defs>
+    <radialGradient id="disc" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#050c18" stop-opacity="0.86" />
+      <stop offset="78%" stop-color="#050c18" stop-opacity="0.80" />
+      <stop offset="93%" stop-color="${glyph}" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="${glyph}" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <circle cx="24" cy="24" r="23" fill="url(#disc)" />
+  <g transform="translate(10,10) scale(1.1667)" fill="none" stroke="${glyph}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.90">
+    ${iconInner(Icon)}
   </g>
 </svg>`;
 }
