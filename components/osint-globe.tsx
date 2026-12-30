@@ -2446,7 +2446,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         <aside
           data-testid="osint-layer-rail"
           aria-label={d.layerPanelTitle}
-          className="glass-panel pointer-events-auto fixed inset-y-3 left-3 z-30 hidden w-48 flex-col p-3 md:flex lg:w-64"
+          className="glass-panel pointer-events-auto fixed bottom-10 left-3 top-3 z-30 hidden w-48 flex-col p-3 md:flex lg:w-64"
         >
           <div className="mb-2 flex shrink-0 items-center justify-between gap-2 border-b border-white/10 pb-2">
             <p className="hud-mono truncate text-[10px] uppercase tracking-[0.18em] text-cyan-300">{d.layerPanelTitle}</p>
@@ -2470,7 +2470,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
           role="dialog"
           aria-modal="false"
           aria-label={ui.toolsTitle}
-          className="glass-panel pointer-events-auto fixed inset-y-3 right-3 z-30 hidden w-48 flex-col p-3 md:flex lg:w-64"
+          className="glass-panel pointer-events-auto fixed bottom-10 right-3 top-3 z-30 hidden w-48 flex-col p-3 md:flex lg:w-64"
         >
           <div className="mb-2 flex shrink-0 items-center justify-between gap-2 border-b border-white/10 pb-2">
             <p className="hud-mono truncate text-[10px] uppercase tracking-[0.16em] text-cyan-300">{ui.toolsTitle}</p>
@@ -2627,7 +2627,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
 
       {/* Optional live intel ticker: toggle from Tools and details. */}
       {tickerOpen ? (
-        <div className="osint-ticker pointer-events-auto absolute bottom-0 left-0 right-0 z-10 h-7 overflow-hidden border-t border-white/10 bg-[#04040A]/80 md:bottom-3 md:left-[13.5rem] md:right-[13.5rem] lg:left-[17.5rem] lg:right-[17.5rem]" data-testid="osint-ticker" aria-label={d.feedTitle}>
+        <div className="osint-ticker pointer-events-auto absolute bottom-0 left-0 right-0 z-10 h-7 overflow-hidden border-t border-white/10 bg-[#04040A]/80" data-testid="osint-ticker" aria-label={d.feedTitle}>
           <div className="osint-ticker-track hud-mono flex h-full w-max items-center whitespace-nowrap text-[10px] text-slate-400">
             {[0, 1].map((copy) => (
               <span key={copy} className="flex shrink-0 items-center">

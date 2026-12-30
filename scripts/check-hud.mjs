@@ -33,6 +33,7 @@ test("HUD hierarchy keeps symmetric full-height sidebars, mobile header menu and
   assert.ok(globe.includes('data-testid="osint-menu-toggle"'));
   assert.ok(globe.includes("md:hidden"), "mobile header menu and sheets must be hidden on desktop");
   assert.ok(globe.includes('data-testid="osint-ticker-toggle"'));
+  assert.ok(/osint-ticker[^`]*absolute bottom-0 left-0 right-0/.test(globe), "footer ticker spans the full bottom width");
   assert.ok(globe.includes('data-testid="osint-guide"'));
   assert.ok(globe.includes('data-testid="osint-guide-dismiss"'));
   // Clock state is isolated so the globe HUD is not re-rendered every second.
@@ -118,8 +119,8 @@ test("all layers and sub-layers default on except geodata and airports", () => {
 
 test("symmetric full-height sidebars, Close buttons, mobile header menu and bounded search", () => {
   const globe = read("components/osint-globe.tsx");
-  assert.ok(globe.includes("inset-y-3 left-3"), "left sidebar spans window height with edge padding");
-  assert.ok(globe.includes("inset-y-3 right-3"), "right sidebar spans window height with edge padding");
+  assert.ok(globe.includes("bottom-10 left-3 top-3"), "left sidebar spans the window height above the ticker with edge padding");
+  assert.ok(globe.includes("bottom-10 right-3 top-3"), "right sidebar spans the window height above the ticker with edge padding");
   assert.ok(globe.includes('data-testid="osint-layers-close"'), "layers sidebar has a clear Close button");
   assert.ok(globe.includes('data-testid="osint-tools-close"'), "tools sidebar has a clear Close button");
   assert.ok(globe.includes('data-testid="osint-menu-toggle"'), "mobile header menu toggle");

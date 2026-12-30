@@ -411,10 +411,13 @@ try {
       const tools = layout.visible.find((v) => v.name === "tools-panel");
       const search = layout.visible.find((v) => v.name === "search");
       if (rail && tools && search) {
-        if (rail.height < layout.innerHeight - 30 || tools.height < layout.innerHeight - 30) fail(`${label}: sidebars do not cover the full window height (${Math.round(rail.height)}, ${Math.round(tools.height)} of ${layout.innerHeight})`);
-        if (rail.left < 8 || rail.top < 8 || rail.bottom > layout.innerHeight - 8 || tools.right > layout.innerWidth - 8 || tools.top < 8) fail(`${label}: sidebars clash with page borders`);
+        if (rail.height < layout.innerHeight - 60 || tools.height < layout.innerHeight - 60) fail(`${label}: sidebars do not cover the full window height (${Math.round(rail.height)}, ${Math.round(tools.height)} of ${layout.innerHeight})`);
+        if (rail.left < 8 || rail.top < 8 || tools.right > layout.innerWidth - 8 || tools.top < 8) fail(`${label}: sidebars clash with page borders`);
+        if (rail.bottom > layout.innerHeight - 36 || tools.bottom > layout.innerHeight - 36) fail(`${label}: sidebars clash with the footer ticker`);
         if (search.left < rail.right || search.right > tools.left) fail(`${label}: search bar does not fit between the two sidebars`);
       }
+      const ticker = layout.visible.find((v) => v.name === "ticker");
+      if (ticker && (ticker.left > 1 || ticker.right < layout.innerWidth - 1)) fail(`${label}: footer ticker does not span the full width (${Math.round(ticker.left)}-${Math.round(ticker.right)} of ${layout.innerWidth})`);
     } else {
       if (layout.railDisplay !== "none" || layout.toolsPanelDisplay !== "none") fail(`${label}: desktop sidebars are visible on mobile by default`);
       if (layout.menuToggleDisplay === "none") fail(`${label}: mobile header menu is hidden`);
