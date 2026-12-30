@@ -6,6 +6,8 @@ services:
     image: ${SITE_IMAGE:-osint-website:local}
     container_name: osint-website
     restart: unless-stopped
+    volumes:
+      - osint-feed-cache:/app/.cache
     networks:
       - edge
     labels:
@@ -26,6 +28,9 @@ services:
       - "traefik.http.routers.osint-website.tls=true"
       - "traefik.http.routers.osint-website.tls.certresolver=letsencrypt"
       - "traefik.http.services.osint-website.loadbalancer.server.port=8080"
+
+volumes:
+  osint-feed-cache:
 
 networks:
   edge:

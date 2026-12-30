@@ -15,7 +15,6 @@ const ALLOWED_HOSTS = new Set([
   "celestrak.org",
   "db.satnogs.org",
   "ll.thespacedevs.com",
-  "api.adsb.lol",
   "api.gdeltproject.org",
   "data.gdeltproject.org",
   "www.cisa.gov",
@@ -63,6 +62,30 @@ const ALLOWED_HOST_PATTERNS = [/^[a-z0-9][a-z0-9-]{0,60}\.api\.radio-browser\.in
 const USER_AGENT =
   "AndrewAliela-OSINT/1.0 (+https://osint.andrewaliela.com)";
 
+/**
+ * Per-host request spacing for public APIs with an explicit 1 req/s limit.
+ * adsb.fi's open data terms limit public endpoints to one request per second
+ * across the whole client, so aviation, OpenSky fallback and military queries
+ * share one queue instead of tripping 429 together.
+ */
+const HOST_MIN_GAP_MS: Record<string, number> = {
+  "opendata.adsb.fi": 1_500,
+};
+let hostGateTail: Promise<void> = Promise.resolve();
+const hostGateLast = new Map<string, number>();
+
+function waitForHostSlot(host: string): Promise<void> {
+  const gapMs = HOST_MIN_GAP_MS[host];
+  if (!gapMs) return Promise.resolve();
+  const run = hostGateTail.then(async () => {
+    const elapsed = Date.now() - (hostGateLast.get(host) ?? 0);
+    if (elapsed < gapMs) await new Promise((resolve) => setTimeout(resolve, gapMs - elapsed));
+    hostGateLast.set(host, Date.now());
+  });
+  hostGateTail = run.catch(() => undefined);
+  return run;
+}
+
 export type SafeFetchOptions = {
   timeoutMs?: number;
   maxBytes?: number;
@@ -109,6 +132,7 @@ export async function fetchBytes(url: string, options: SafeFetchOptions = {}): P
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
+    await waitForHostSlot(host);
     const response = await fetch(url, {
       method: options.method ?? "GET",
       ...(options.body !== undefined ? { body: options.body } : {}),

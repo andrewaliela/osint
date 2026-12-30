@@ -1,6 +1,7 @@
 import { getCached } from "../feed-cache";
 import { collection, pointFeature, type FeedFeature, type FeedPayload } from "../feed-contract";
 import { fetchJson } from "../feed-http";
+import { ADSB_FI_CENTRES, ADSB_FI_SOURCE, adsbFiSample } from "./adsbfi";
 import { payloadFrom } from "../feed-contract";
 import { centroidFor } from "./net-outages";
 
@@ -12,73 +13,16 @@ import { centroidFor } from "./net-outages";
 
 type OpenSkyState = unknown[];
 
-/** ADS-B windows used only when the OpenSky network is unreachable. */
-const ADSB_SAMPLE_CENTRES: ReadonlyArray<readonly [number, number]> = [
-  [51.5, -0.1], [40.7, -74.0], [33.9, -84.4], [37.8, -122.4],
-  [49.0, 2.5], [52.5, 13.4], [41.0, 28.9], [55.7, 37.6],
-  [25.2, 55.3], [19.1, 72.9], [1.35, 103.8], [22.3, 114.2],
-  [35.7, 139.7], [-33.9, 151.2], [-26.2, 28.0], [6.5, 3.4],
-  [-1.3, 36.8], [19.4, -99.1], [-23.5, -46.6], [30.0, 31.2],
-];
-const ADSB_RADIUS_NM = 250;
 const ADSB_MAX = 4000;
-const ADSB_SOURCE = "adsb.lol community ADS-B network (ODbL, data © ADS-B contributors)";
-
-type AdsbAircraft = { hex?: string; flight?: string; lat?: number; lon?: number; alt_baro?: number | string; gs?: number; track?: number };
-type AdsbResponse = { ac?: AdsbAircraft[] };
 
 /**
  * OpenSky is unreachable from datacenter egress (connection attempts time out
  * from datacenter egress), so a live aircraft layer cannot depend on it.
  * After a failed attempt the layer serves a real global ADS-B sample from the
- * keyless adsb.lol network for a while instead of timing out on every request.
+ * keyless adsb.fi network for a while instead of timing out on every request.
  */
 let openSkyUnreachableUntil = 0;
 const OPENSKY_RETRY_MS = 30 * 60_000;
-
-async function adsbSample(): Promise<{ features: FeedFeature[]; windows: number }> {
-  const results = await Promise.allSettled(
-    ADSB_SAMPLE_CENTRES.map(([lat, lng]) =>
-      fetchJson<AdsbResponse>(`https://api.adsb.lol/v2/lat/${lat}/lon/${lng}/dist/${ADSB_RADIUS_NM}`, {
-        timeoutMs: 20_000,
-        maxBytes: 4 * 1024 * 1024,
-      }),
-    ),
-  );
-  const features: FeedFeature[] = [];
-  const seen = new Set<string>();
-  let windows = 0;
-  for (const result of results) {
-    if (result.status !== "fulfilled") continue;
-    windows += 1;
-    for (const aircraft of result.value.ac ?? []) {
-      const lat = Number(aircraft.lat);
-      const lng = Number(aircraft.lon);
-      if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
-      if (Math.abs(lat) > 90 || Math.abs(lng) > 180) continue;
-      const icao = String(aircraft.hex ?? "").toUpperCase();
-      if (!icao || seen.has(icao)) continue;
-      seen.add(icao);
-      const callsign = String(aircraft.flight ?? "").trim();
-      const altitude = Number(aircraft.alt_baro);
-      const speed = Number(aircraft.gs);
-      const parts = [callsign || icao];
-      if (Number.isFinite(altitude)) parts.push(`${altitude.toFixed(0)} ft`);
-      if (Number.isFinite(speed)) parts.push(`${speed.toFixed(0)} kt`);
-      features.push(pointFeature(
-        `opensky-${icao}`,
-        callsign || icao,
-        `ADS-B position · ${parts.join(" · ")} · adsb.lol (ODbL)`,
-        lng,
-        lat,
-        "opensky-aircraft",
-      ));
-      if (features.length >= ADSB_MAX) break;
-    }
-    if (features.length >= ADSB_MAX) break;
-  }
-  return { features, windows };
-}
 
 export async function openskyFeed(): Promise<FeedPayload> {
   const clientId = process.env.OPENSKY_CLIENT_ID ?? "";
@@ -86,8 +30,8 @@ export async function openskyFeed(): Promise<FeedPayload> {
   // OpenSky's terms grant non-profit research and education use only. Use of
   // the REST API in a live product or service, and redistribution of its data,
   // require a written licence. The state-vector path is therefore off unless a
-  // deployment explicitly holds that agreement; the keyless adsb.lol network
-  // (ODbL) supplies the live aircraft layer otherwise.
+  // deployment explicitly holds that agreement; the keyless adsb.fi open data
+  // network (ODbL, non-commercial) supplies the live aircraft layer otherwise.
   const licensed = process.env.OPENSKY_LICENSED === "1";
   const configured = licensed && Boolean(clientId && clientSecret);
   const value = await getCached("opensky:states", 5 * 60_000, async () => {
@@ -155,18 +99,47 @@ export async function openskyFeed(): Promise<FeedPayload> {
       }
     }
 
-    const sample = await adsbSample();
-    if (!sample.features.length) throw new Error("ADS-B sample returned no positioned aircraft");
+    const sample = await adsbFiSample();
+    const features: FeedFeature[] = [];
+    const seen = new Set<string>();
+    for (const { centre, aircraft } of sample.records) {
+      const lat = Number(aircraft.lat ?? aircraft.latitude);
+      const lng = Number(aircraft.lon ?? aircraft.longitude);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+      if (Math.abs(lat) > 90 || Math.abs(lng) > 180) continue;
+      const icao = String(aircraft.hex ?? aircraft.icao24 ?? "").toUpperCase();
+      if (!icao || seen.has(icao)) continue;
+      seen.add(icao);
+      const callsign = String(aircraft.flight ?? aircraft.callsign ?? "").trim();
+      const altitude = Number(aircraft.alt_baro ?? aircraft.alt_geom);
+      const speed = Number(aircraft.gs);
+      const parts = [callsign || icao];
+      if (Number.isFinite(altitude)) parts.push(`${altitude.toFixed(0)} ft`);
+      if (Number.isFinite(speed)) parts.push(`${speed.toFixed(0)} kt`);
+      features.push(pointFeature(
+        `opensky-${icao}`,
+        callsign || icao,
+        `ADS-B position · ${parts.join(" · ")} · adsb.fi open data (ODbL) · near ${centre}`,
+        lng,
+        lat,
+        "opensky-aircraft",
+      ));
+      if (features.length >= ADSB_MAX) break;
+    }
+    if (!features.length) {
+      throw new Error(`ADS-B sample returned no positioned aircraft${sample.failed.length ? ` (${sample.failed.join("; ")})` : ""}`);
+    }
+    const windows = ADSB_FI_CENTRES.length - sample.failed.length;
     const why = configured
       ? "OpenSky Network is unreachable from this host's network"
       : licensed
         ? "OpenSky credentials are not configured for this deployment"
-        : "OpenSky is not licensed for public operational use here; using the keyless adsb.lol ADS-B network (ODbL)";
+        : "OpenSky is not licensed for public operational use here; using the keyless adsb.fi open data ADS-B network (ODbL)";
     return {
-      features: collection(sample.features),
-      source: ADSB_SOURCE,
-      fetchedAt: new Date().toISOString(),
-      reason: `${why}; showing a live global ADS-B sample (${sample.features.length} aircraft across ${sample.windows} regional windows).`,
+      features: collection(features),
+      source: ADSB_FI_SOURCE,
+      fetchedAt: sample.fetchedAt,
+      reason: `${why}; showing a live global ADS-B sample (${features.length} aircraft across ${windows} regional windows).`,
     };
   });
   return payloadFrom("opensky", { ...value, state: "live" });

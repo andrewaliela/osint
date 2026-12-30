@@ -191,9 +191,9 @@ check("http: POST allowed only through the allowlisted wrapper", /method\?: "GET
 check("http: ransomware feed host allowlisted", /"api\.ransomware\.live"/.test(http));
 
 const opensky = uncomment(read("lib/feeds/restricted-sources.ts"));
-check("opensky: ADS-B sample fallback present", /adsbSample/.test(opensky) && /api\.adsb\.lol/.test(opensky));
+check("opensky: ADS-B sample fallback present", /adsbFiSample/.test(opensky) && /ADSB_FI_SOURCE/.test(opensky));
 check("opensky: unreachable state is remembered", /openSkyUnreachableUntil/.test(opensky));
-check("opensky: source names the real provider", /adsb\.lol community ADS-B network/.test(opensky));
+check("opensky: source names the real provider", /adsb\.fi open data ADS-B network/.test(opensky));
 
 if (failures) {
   console.error(`check-build-cycle: ${failures} failure(s)`);

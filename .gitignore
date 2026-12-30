@@ -41,3 +41,6 @@ next-env.d.ts
 
 # generated split geodata chunks
 /data/local/osm-chunks/
+
+# persisted local feed cache
+/.cache/

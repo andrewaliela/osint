@@ -36,6 +36,9 @@ COPY --from=build /app/data/local/osm-bulk.json ./data/local/
 COPY --from=build /app/data/local/osm-chunks ./data/local/osm-chunks
 COPY --from=build /app/data/snapshot ./data/snapshot
 COPY --from=build /app/.next ./.next
+# Persisted last-good feed cache (mounted as a named volume) so upstreams
+# with multi-hour download windows survive container restarts.
+RUN mkdir -p /app/.cache && chown node:node /app/.cache
 USER node
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

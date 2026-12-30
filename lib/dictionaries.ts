@@ -94,7 +94,7 @@ const en: Dictionary = {
       seismic: "USGS / EMSC earthquake feeds",
       fires: "Thermal anomaly satellites", cyber: "Threat-intelligence sources",
       news: "Public news feeds", conflict: "Conflict event reports",
-      weather: "NASA EONET events", radio: "Radio Browser directory", infrastructure: "OpenStreetMap / OpenInfraMap (ODbL)", regions: "Natural Earth (public domain)", opensky: "adsb.lol community ADS-B (ODbL)", feodo: "abuse.ch Feodo Tracker (CC0)", openMeteo: "Open-Meteo (CC BY 4.0)", osmPois: "OpenStreetMap Overpass (ODbL 1.0)", },
+      weather: "NASA EONET events", radio: "Radio Browser directory", infrastructure: "OpenStreetMap / OpenInfraMap (ODbL)", regions: "Natural Earth (public domain)", opensky: "adsb.fi open data ADS-B (ODbL)", feodo: "abuse.ch Feodo Tracker (CC0)", openMeteo: "Open-Meteo (CC BY 4.0)", osmPois: "OpenStreetMap Overpass (ODbL 1.0)", },
     subLayerNames: {
       "sat-comms": "Starlink / comms", "sat-military": "Military / intel",
       "sat-navigation": "Navigation", "sat-earth": "Earth observation",
@@ -174,7 +174,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         seismic: "Vyanzo vya matetemeko vya USGS / EMSC",
         fires: "Satelaiti za joto", cyber: "Vyanzo vya ujasusi wa vitisho",
         news: "Mipango ya habari za umma", conflict: "Ripoti za matukio ya migogoro",
-        weather: "Matukio ya NASA EONET", radio: "Radio Browser directory", infrastructure: "OpenStreetMap / OpenInfraMap (ODbL)", regions: "Natural Earth (public domain)", opensky: "adsb.lol community ADS-B (ODbL)", feodo: "abuse.ch Feodo Tracker (CC0)", openMeteo: "Open-Meteo (CC BY 4.0)", osmPois: "OpenStreetMap Overpass (ODbL 1.0)", },
+        weather: "Matukio ya NASA EONET", radio: "Radio Browser directory", infrastructure: "OpenStreetMap / OpenInfraMap (ODbL)", regions: "Natural Earth (public domain)", opensky: "adsb.fi open data ADS-B (ODbL)", feodo: "abuse.ch Feodo Tracker (CC0)", openMeteo: "Open-Meteo (CC BY 4.0)", osmPois: "OpenStreetMap Overpass (ODbL 1.0)", },
       subLayerNames: {
         "sat-comms": "Starlink / mawasiliano", "sat-military": "Jeshi / ujasusi",
         "sat-navigation": "Urambazaji", "sat-earth": "Uchunguzi wa Dunia",
@@ -251,7 +251,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         seismic: "Flux sismiques USGS / EMSC",
         fires: "Satellites d'anomalies thermiques", cyber: "Sources de renseignement sur les menaces",
         news: "Flux d'actualité publics", conflict: "Rapports d'événements de conflit",
-        weather: "Événements NASA EONET", radio: "Radio Browser directory", infrastructure: "OpenStreetMap / OpenInfraMap (ODbL)", regions: "Natural Earth (public domain)", opensky: "adsb.lol community ADS-B (ODbL)", feodo: "abuse.ch Feodo Tracker (CC0)", openMeteo: "Open-Meteo (CC BY 4.0)", osmPois: "OpenStreetMap Overpass (ODbL 1.0)", },
+        weather: "Événements NASA EONET", radio: "Radio Browser directory", infrastructure: "OpenStreetMap / OpenInfraMap (ODbL)", regions: "Natural Earth (public domain)", opensky: "adsb.fi open data ADS-B (ODbL)", feodo: "abuse.ch Feodo Tracker (CC0)", openMeteo: "Open-Meteo (CC BY 4.0)", osmPois: "OpenStreetMap Overpass (ODbL 1.0)", },
       subLayerNames: {
         "sat-comms": "Starlink / communications", "sat-military": "Militaire / renseignement",
         "sat-navigation": "Navigation", "sat-earth": "Observation de la Terre",
@@ -328,7 +328,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         seismic: "Fuentes sísmicas USGS / EMSC",
         fires: "Satélites de anomalías térmicas", cyber: "Fuentes de inteligencia de amenazas",
         news: "Fuentes públicas de noticias", conflict: "Informes de eventos de conflicto",
-        weather: "Eventos NASA EONET", radio: "Radio Browser directory", infrastructure: "OpenStreetMap / OpenInfraMap (ODbL)", regions: "Natural Earth (public domain)", opensky: "adsb.lol community ADS-B (ODbL)", feodo: "abuse.ch Feodo Tracker (CC0)", openMeteo: "Open-Meteo (CC BY 4.0)", osmPois: "OpenStreetMap Overpass (ODbL 1.0)", },
+        weather: "Eventos NASA EONET", radio: "Radio Browser directory", infrastructure: "OpenStreetMap / OpenInfraMap (ODbL)", regions: "Natural Earth (public domain)", opensky: "adsb.fi open data ADS-B (ODbL)", feodo: "abuse.ch Feodo Tracker (CC0)", openMeteo: "Open-Meteo (CC BY 4.0)", osmPois: "OpenStreetMap Overpass (ODbL 1.0)", },
       subLayerNames: {
         "sat-comms": "Starlink / comunicaciones", "sat-military": "Militar / inteligencia",
         "sat-navigation": "Navegación", "sat-earth": "Observación de la Tierra",
@@ -405,7 +405,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         seismic: "USGS-/EMSC-Erdbebenfeeds",
         fires: "Satelliten für thermische Anomalien", cyber: "Quellen für Bedrohungsnachrichten",
         news: "Öffentliche Nachrichtenfeeds", conflict: "Berichte über Konfliktereignisse",
-        weather: "NASA EONET Ereignisse", radio: "Radio Browser directory", infrastructure: "OpenStreetMap / OpenInfraMap (ODbL)", regions: "Natural Earth (public domain)", opensky: "adsb.lol community ADS-B (ODbL)", feodo: "abuse.ch Feodo Tracker (CC0)", openMeteo: "Open-Meteo (CC BY 4.0)", osmPois: "OpenStreetMap Overpass (ODbL 1.0)", },
+        weather: "NASA EONET Ereignisse", radio: "Radio Browser directory", infrastructure: "OpenStreetMap / OpenInfraMap (ODbL)", regions: "Natural Earth (public domain)", opensky: "adsb.fi open data ADS-B (ODbL)", feodo: "abuse.ch Feodo Tracker (CC0)", openMeteo: "Open-Meteo (CC BY 4.0)", osmPois: "OpenStreetMap Overpass (ODbL 1.0)", },
       subLayerNames: {
         "sat-comms": "Starlink / Kommunikation", "sat-military": "Militär / Aufklärung",
         "sat-navigation": "Navigation", "sat-earth": "Erdbeobachtung",
@@ -482,7 +482,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         seismic: "USGS / EMSC 地震フィード",
         fires: "熱異常観測衛星", cyber: "脅威インテリジェンス情報源",
         news: "公共ニュースフィード", conflict: "紛争事件レポート",
-        weather: "NASA EONET イベント", radio: "Radio Browser directory", infrastructure: "OpenStreetMap / OpenInfraMap (ODbL)", regions: "Natural Earth (public domain)", opensky: "adsb.lol community ADS-B (ODbL)", feodo: "abuse.ch Feodo Tracker (CC0)", openMeteo: "Open-Meteo (CC BY 4.0)", osmPois: "OpenStreetMap Overpass (ODbL 1.0)", },
+        weather: "NASA EONET イベント", radio: "Radio Browser directory", infrastructure: "OpenStreetMap / OpenInfraMap (ODbL)", regions: "Natural Earth (public domain)", opensky: "adsb.fi open data ADS-B (ODbL)", feodo: "abuse.ch Feodo Tracker (CC0)", openMeteo: "Open-Meteo (CC BY 4.0)", osmPois: "OpenStreetMap Overpass (ODbL 1.0)", },
       subLayerNames: {
         "sat-comms": "Starlink／通信", "sat-military": "軍事・情報",
         "sat-navigation": "航法", "sat-earth": "地球観測",
@@ -559,7 +559,7 @@ export const dictionaries: Record<Locale, Dictionary> = {
         seismic: "Feeds sísmicos USGS / EMSC",
         fires: "Satélites de anomalias térmicas", cyber: "Fontes de inteligência de ameaças",
         news: "Fontes públicas de notícias", conflict: "Relatórios de eventos de conflito",
-        weather: "Eventos NASA EONET", radio: "Radio Browser directory", infrastructure: "OpenStreetMap / OpenInfraMap (ODbL)", regions: "Natural Earth (public domain)", opensky: "adsb.lol community ADS-B (ODbL)", feodo: "abuse.ch Feodo Tracker (CC0)", openMeteo: "Open-Meteo (CC BY 4.0)", osmPois: "OpenStreetMap Overpass (ODbL 1.0)", },
+        weather: "Eventos NASA EONET", radio: "Radio Browser directory", infrastructure: "OpenStreetMap / OpenInfraMap (ODbL)", regions: "Natural Earth (public domain)", opensky: "adsb.fi open data ADS-B (ODbL)", feodo: "abuse.ch Feodo Tracker (CC0)", openMeteo: "Open-Meteo (CC BY 4.0)", osmPois: "OpenStreetMap Overpass (ODbL 1.0)", },
       subLayerNames: {
         "sat-comms": "Starlink / comunicações", "sat-military": "Militar / inteligência",
         "sat-navigation": "Navegação", "sat-earth": "Observação da Terra",

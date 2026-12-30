@@ -113,7 +113,7 @@ export function DocsContent({ locale }: { locale: Locale }) {
       <Section id="scope" title="Coverage and operating scope">
         <p>
           Coverage reflects what each public provider returns in the current view. Aircraft coverage
-          uses the public keyless adsb.lol network. Maritime AIS can report zero vessels while a stream
+          uses the public keyless adsb.fi open data network. Maritime AIS can report zero vessels while a stream
           is connected. Satellite positions are derived from propagated orbital elements, and the
           height shown is a labelled display scale. Static maps carry a fixed reference date and are
           labelled REFERENCE.
@@ -156,7 +156,7 @@ export function DocsContent({ locale }: { locale: Locale }) {
           The site code is MIT licensed, copyright Andrew Aliela; see the LICENSE file in the
           repository. Third-party data keeps its own licence and attribution: OpenStreetMap and
           OpenInfraMap (ODbL 1.0), Natural Earth (public domain), GeoNames (CC BY 4.0), OurAirports,
-          adsb.lol (ODbL) and abuse.ch (CC0 where stated). The satellite basemap is NASA GIBS Blue
+          adsb.fi (ODbL) and abuse.ch (CC0 where stated). The satellite basemap is NASA GIBS Blue
           Marble Level 8, credited to NASA. Only openly licensed or public-domain datasets are part
           of the public catalogue.
         </p>
