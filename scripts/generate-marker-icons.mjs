@@ -23,31 +23,18 @@ function iconInner(Icon) {
   return inner.replaceAll('stroke="currentColor"', "");
 }
 
-/** Soften a layer colour toward white so the glyph reads gently on the globe. */
-function softColor(hex, blend = 0.26) {
-  const r = parseInt(hex.slice(1, 3), 16);
-  const g = parseInt(hex.slice(3, 5), 16);
-  const b = parseInt(hex.slice(5, 7), 16);
-  const mix = (v) => Math.round(v * (1 - blend) + 255 * blend);
-  return `#${[mix(r), mix(g), mix(b)].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
-}
-
 function compose(color, Icon) {
-  // Softer original style: a translucent dark disc fading at the edge with no
-  // hard coloured ring, and a gently tinted, slightly translucent glyph.
-  const glyph = softColor(color);
+  // Glyph-only marker on a fully transparent canvas: no disc, halo or backing.
+  // A thin black outline in the glyph's own stroke makes it distinct on both
+  // dark ocean and bright satellite terrain, then the full-strength layer
+  // colour sits on top so markers pop.
+  const inner = iconInner(Icon);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 ${SIZE} ${SIZE}">
-  <defs>
-    <radialGradient id="disc" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#050c18" stop-opacity="0.86" />
-      <stop offset="78%" stop-color="#050c18" stop-opacity="0.80" />
-      <stop offset="93%" stop-color="${glyph}" stop-opacity="0.22" />
-      <stop offset="100%" stop-color="${glyph}" stop-opacity="0" />
-    </radialGradient>
-  </defs>
-  <circle cx="24" cy="24" r="23" fill="url(#disc)" />
-  <g transform="translate(10,10) scale(1.1667)" fill="none" stroke="${glyph}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.90">
-    ${iconInner(Icon)}
+  <g transform="translate(2,2) scale(1.8333)" fill="none" stroke="#000000" stroke-width="3.15" stroke-linecap="round" stroke-linejoin="round" opacity="0.92">
+    ${inner}
+  </g>
+  <g transform="translate(2,2) scale(1.8333)" fill="none" stroke="${color}" stroke-width="2.05" stroke-linecap="round" stroke-linejoin="round" opacity="1">
+    ${inner}
   </g>
 </svg>`;
 }

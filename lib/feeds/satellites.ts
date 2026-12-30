@@ -14,16 +14,20 @@ import {
 import { fetchJson, fetchText } from "../feed-http";
 
 const TLE_URL = "https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=tle";
+/** Dedicated Starlink group: the active catalogue alone can miss most
+ *  Starlink TLEs (5 of ~1719 on 2026-12-30), which empties the comms
+ *  sub-layer even though thousands of Starlink satellites are active. */
+const STARLINK_TLE_URL = "https://celestrak.org/NORAD/elements/gp.php?GROUP=starlink&FORMAT=tle";
 /** Keyless SatNOGS fallback. CelesTrak often rate-limits/503s on serverless. */
 const SATNOGS_URL = "https://db.satnogs.org/api/tle/?format=json";
 const TLE_TTL_MS = 6 * 60 * 60_000;
 const LAUNCH_TTL_MS = 15 * 60_000;
 const LAUNCH_URL = "https://ll.thespacedevs.com/2.3.0/launches/?limit=10&ordering=-net&mode=detailed";
-/** Target the whole active CelesTrak catalogue (~15k objects) for a dense
- *  shell of real positions. A larger upstream catalogue is capped with an
+/** Bound SGP4 propagation and response size: keep every named category first,
+ *  then fill with "other" objects. Larger catalogues are capped with an
  *  explicit reason instead of being silently truncated. */
-const MAX_SATELLITES = 200_000;
-const SOURCE = "CelesTrak / Dr T.S. Kelso (active TLE, SGP4), optional LL2 launch schedule";
+const MAX_SATELLITES = 6000;
+const SOURCE = "CelesTrak / Dr T.S. Kelso (active + Starlink TLE, SGP4), optional LL2 launch schedule";
 
 /**
  * High-level satellite categories. These are the exact `properties.category`
@@ -81,19 +85,26 @@ function parseTles(text: string): Array<{ name: string; line1: string; line2: st
   return sets;
 }
 
-async function tleFeatures(): Promise<{ features: FeedFeature[]; total: number; categories: CategoryCounts; fetchedAt: string; source: string }> {
-  let sets: ReturnType<typeof parseTles> = [];
+async function tleFeatures(): Promise<{ features: FeedFeature[]; total: number; categories: CategoryCounts; fetchedAt: string; source: string; note?: string }> {
+  const headers = { "User-Agent": "OSINT-FRAMEWORK/1.0 TLE proxy (CelesTrak; Dr T.S. Kelso)" };
+  const [activeResult, starlinkResult] = await Promise.allSettled([
+    fetchText(TLE_URL, { timeoutMs: 30_000, maxBytes: 8 * 1024 * 1024, accept: "text/plain", headers })
+      .then((text) => {
+        const parsed = parseTles(text);
+        if (parsed.length === 0) throw new Error("CelesTrak returned no parseable TLE sets");
+        return parsed;
+      }),
+    fetchText(STARLINK_TLE_URL, { timeoutMs: 60_000, maxBytes: 6 * 1024 * 1024, accept: "text/plain", headers })
+      .then((text) => {
+        const parsed = parseTles(text);
+        if (parsed.length === 0) throw new Error("CelesTrak Starlink group returned no parseable TLE sets");
+        return parsed;
+      }),
+  ]);
+  let sets: ReturnType<typeof parseTles> = activeResult.status === "fulfilled" ? activeResult.value : [];
+  let note: string | undefined;
   let source = SOURCE;
-  try {
-    const text = await fetchText(TLE_URL, {
-      timeoutMs: 30_000,
-      maxBytes: 8 * 1024 * 1024,
-      accept: "text/plain",
-      headers: { "User-Agent": "OSINT-FRAMEWORK/1.0 TLE proxy (CelesTrak; Dr T.S. Kelso)" },
-    });
-    sets = parseTles(text);
-    if (sets.length === 0) throw new Error("CelesTrak returned no parseable TLE sets");
-  } catch {
+  if (sets.length === 0) {
     // Fallback: SatNOGS TLE catalogue (keyless). Source label changes with the source.
     const rows = await fetchJson<Array<{ tle0?: string; tle1?: string; tle2?: string }>>(SATNOGS_URL, {
       timeoutMs: 30_000,
@@ -105,6 +116,45 @@ async function tleFeatures(): Promise<{ features: FeedFeature[]; total: number; 
     if (sets.length === 0) throw new Error("No parseable TLE sets from CelesTrak or SatNOGS");
     source = "SatNOGS TLE catalogue (keyless fallback), SGP4 positions; CelesTrak unavailable";
   }
+  const starlinkSets = starlinkResult.status === "fulfilled" ? starlinkResult.value : [];
+  if (starlinkSets.length > 0) {
+    // Starlink group first: its explicit STARLINK names win NORAD-id dedup.
+    const seen = new Set<string>();
+    const merged: typeof sets = [];
+    for (const set of [...starlinkSets, ...sets]) {
+      const norad = set.line2.slice(2, 7).trim();
+      if (seen.has(norad)) continue;
+      seen.add(norad);
+      merged.push(set);
+    }
+    sets = merged;
+  } else {
+    note = " CelesTrak Starlink group unavailable; showing active catalogue only.";
+  }
+  // Round-robin across categories under the display cap so a large Starlink
+  // group can never crowd out military, navigation, earth observation,
+  // science or generic objects.
+  const totalBeforeCap = sets.length;
+  const groups = new Map<SatelliteCategory, typeof sets>();
+  for (const set of sets) {
+    const category = classifySatellite(set.name);
+    if (!groups.has(category)) groups.set(category, []);
+    groups.get(category)!.push(set);
+  }
+  const order = [...groups.keys()];
+  const capped: typeof sets = [];
+  let hadMore = true;
+  while (capped.length < MAX_SATELLITES && hadMore) {
+    hadMore = false;
+    for (const category of order) {
+      const bucket = groups.get(category)!;
+      if (bucket.length > 0 && capped.length < MAX_SATELLITES) {
+        capped.push(bucket.shift()!);
+        hadMore = true;
+      }
+    }
+  }
+  sets = capped;
   const now = new Date();
   const gmst = gstime(now);
   const features: FeedFeature[] = [];
@@ -141,7 +191,7 @@ async function tleFeatures(): Promise<{ features: FeedFeature[]; total: number; 
     }
   }
   if (features.length === 0) throw new Error("No satellite position could be propagated");
-  return { features, total: sets.length, categories, fetchedAt: now.toISOString(), source };
+  return { features, total: totalBeforeCap, categories, fetchedAt: now.toISOString(), source, note };
 }
 
 async function launchFeatures(): Promise<{ features: FeedFeature[]; fetchedAt: string }> {
@@ -180,11 +230,13 @@ export async function satellitesFeed(): Promise<FeedPayload> {
       state: "live" as const,
       total: result.total,
       categories: result.categories,
+      note: result.note,
     };
   });
   const features = [...tle.features.features];
   let state: "live" | "degraded" = tle.state === "stale" ? "degraded" : "live";
   let reason: string | undefined = tle.state === "stale" ? `TLE catalog is last-good; ${tle.reason ?? ""}` : undefined;
+  if (tle.note) reason = `${reason ? reason + " " : ""}${tle.note.trim()}`;
   if (tle.total > MAX_SATELLITES) {
     state = "degraded";
     reason = `${reason ? reason + " " : ""}Showing ${MAX_SATELLITES} of ${tle.total} active catalog objects (display cap); positions are SGP4-propagated from real CelesTrak TLEs.`;
