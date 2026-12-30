@@ -475,11 +475,11 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   const [viewPreset, setViewPreset] = useState<ViewPreset>("global");
   const graticule = false;
   const [satellitePoints, setSatellitePoints] = useState(0);
-  const [imagery, setImagery] = useState(true);
+  const [imagery, setImagery] = useState(false);
   const [terrain3d, setTerrain3d] = useState(false);
   const [mapScale, setMapScale] = useState({ zoom: 2.0, label: "2000 km", width: 102 });
   const terrainRef = useRef(false);
-  const imageryRef = useRef(true);
+  const imageryRef = useRef(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const [sat3dInstalled, setSat3dInstalled] = useState(false);
   const ui = globeUi[locale] ?? globeUi.en;

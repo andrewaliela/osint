@@ -403,6 +403,8 @@ try {
 
     const desktop = viewport.width >= 768;
     const layout = await measure(page);
+    if ((await page.locator('[data-testid="osint-mode-map"]').getAttribute("aria-pressed")) !== "true") fail(`${label}: default basemap is not MAP`);
+    if ((await page.locator('[data-testid="osint-mode-sat"]').getAttribute("aria-pressed")) !== "false") fail(`${label}: default basemap is SAT`);
     if (desktop) {
       if (layout.railDisplay === "none") fail(`${label}: desktop Intelligence Layers sidebar is hidden by default`);
       if (layout.toolsPanelDisplay === "none") fail(`${label}: desktop Tools and Details sidebar is hidden by default`);
