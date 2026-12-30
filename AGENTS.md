@@ -10,7 +10,7 @@ This block is written and re-added by `next dev`, verify at `node_modules/next/d
 
 ## Public catalogue and licensing
 
-- Public layer catalogue: aviation, maritime, satellites, cctv, seismic, fires, cyber, news, conflict, weather, radio, infrastructure, regions, opensky, feodo, openMeteo, osmPois (17 layers). Do not reintroduce retired layers: nuclear, cables/cableLandings, traffic, malware, netOutages or attackOrigins.
+- Public layer catalogue: aviation, maritime, satellites, cctv, seismic, fires, cyber, news, conflict, weather, radio, infrastructure, regions, feodo, openMeteo, osmPois (16 layers). Do not reintroduce retired layers: nuclear, cables/cableLandings, traffic, malware, netOutages, attackOrigins or opensky (merged into Aviation as Live ADS-B).
 - Static reference layers use `state: "reference"` with a fixed date, not live.
 - The satellite basemap is NASA GIBS Blue Marble Level 8; do not use Esri World Imagery.
 - Code is MIT licensed (`LICENSE`); bundled data licences live in `data/local/LICENSES.md`.

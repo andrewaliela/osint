@@ -26,7 +26,6 @@ const CDN_TTL_SECONDS: Record<string, number> = {
   satellites: 300,
   infrastructure: 86_400,
   regions: 86_400,
-  opensky: 120,
   feodo: 1_800,
   openMeteo: 900,
   osmPois: 86_400,
@@ -48,9 +47,10 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
   if (!limit.allowed) return rateLimited(limit.retryAfter);
   const { id } = await context.params;
   const feedId = decodeURIComponent(id);
-  // Retired duplicate layer id: keep the canonical `seismic` feed only and
-  // answer the old alias with a real 404 instead of silently serving it.
-  if (feedId === "seismicLive") {
+  // Retired duplicate layer ids: keep the canonical `seismic` and `aviation`
+  // feeds only and answer the old aliases with a real 404 instead of silently
+  // serving duplicate data.
+  if (feedId === "seismicLive" || feedId === "opensky") {
     return Response.json(
       { error: "unknown feed id", id: feedId },
       { status: 404, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } },

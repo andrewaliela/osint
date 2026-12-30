@@ -64,16 +64,16 @@ const expectedIcons = [
 const missingIcons = expectedIcons.filter((name) => !iconFiles.has(name));
 check("icons: every legend marker has one map image", missingIcons.length === 0, `missing ${missingIcons.join(", ")}`);
 check("icons: no duplicate layer/sub-layer ids", new Set(expectedIcons).size === expectedIcons.length);
-check("layers: exactly 17 canonical layers", LAYERS.length === 17 && new Set(LAYERS.map((l) => l.id)).size === 17, JSON.stringify(LAYERS.map((l) => l.id)));
+check("layers: exactly 16 canonical layers", LAYERS.length === 16 && new Set(LAYERS.map((l) => l.id)).size === 16, JSON.stringify(LAYERS.map((l) => l.id)));
 check("layers: single seismic layer, no duplicate alias", LAYERS.filter((l) => l.id === "seismic" || l.id === "seismicLive").map((l) => l.id).join(",") === "seismic");
 const feedIndex = uncomment(read("lib/feeds/index.ts"));
 check("feeds: no retired seismic alias", !/FEED_ALIASES/.test(feedIndex) && !/seismicLive/.test(feedIndex));
 const feedIdsBlock = (feedIndex.match(/export const FEED_IDS = \[([\s\S]*?)\] as const/) || [, ""])[1];
-check("feeds: canonical list has 17 ids", (feedIdsBlock.match(/"[^"]+"/g) || []).length === 17, feedIdsBlock.replace(/\s+/g, " "));
-check("snapshot: 17 layers only, single seismic", await (async () => {
+check("feeds: canonical list has 16 ids", (feedIdsBlock.match(/"[^"]+"/g) || []).length === 16, feedIdsBlock.replace(/\s+/g, " "));
+check("snapshot: 16 layers only, single seismic", await (async () => {
   const snapshot = JSON.parse(read("data/snapshot/demonstration-snapshot.json"));
   const ids = Object.keys(snapshot.layers);
-  return ids.length === 17 && ids.includes("seismic") && !ids.includes("seismicLive");
+  return ids.length === 16 && ids.includes("seismic") && !ids.includes("seismicLive") && !ids.includes("opensky");
 })());
 const dict = read("lib/dictionaries.ts");
 check("cameras: English labels name both classes", /"cctv-feeds":\s*"Source-backed/.test(dict) && /"cctv-locations":\s*"Catalogue-only/.test(dict));
@@ -178,10 +178,10 @@ check("malware: no invented locations when none resolve", /no locations are inve
 check("http: POST allowed only through the allowlisted wrapper", /method\?: "GET" \| "POST"/.test(http));
 check("http: ransomware feed host allowlisted", /"api\.ransomware\.live"/.test(http));
 
-const opensky = uncomment(read("lib/feeds/restricted-sources.ts"));
-check("opensky: ADS-B sample fallback present", /adsbFiSample/.test(opensky) && /ADSB_FI_SOURCE/.test(opensky));
-check("opensky: unreachable state is remembered", /openSkyUnreachableUntil/.test(opensky));
-check("opensky: source names the real provider", /adsb\.fi open data ADS-B network/.test(opensky));
+const retiredFeedRoute = uncomment(read("app/api/feeds/[id]/route.ts"));
+check("opensky: duplicate ADS-B layer retired with 404", /feedId === "opensky"/.test(retiredFeedRoute) && !/opensky: openskyFeed/.test(feedIndex));
+check("opensky: no duplicate provider remains in restricted sources", !/openskyFeed/.test(malware));
+check("aviation: Live ADS-B keeps the adsb.fi sample", /adsbFiSample/.test(uncomment(read("lib/feeds/aviation.ts"))));
 
 if (failures) {
   console.error(`check-build-cycle: ${failures} failure(s)`);

@@ -43,7 +43,7 @@ const EXCLUDED_FROM_SNAPSHOT = new Set();
 const LAYER_IDS = [
   "aviation", "maritime", "satellites", "cctv", "seismic",
   "fires", "cyber", "news", "conflict", "weather", "radio",
-  "infrastructure", "regions", "opensky", "feodo", "openMeteo", "osmPois",
+  "infrastructure", "regions", "feodo", "openMeteo", "osmPois",
 ];
 
 /**
@@ -52,7 +52,7 @@ const LAYER_IDS = [
  * every point. Counts are labelled as capped in the About panel.
  */
 const MAX_PER_LAYER = {
-  aviation: 400, opensky: 400, satellites: 600, cctv: 250,
+  aviation: 400, satellites: 600, cctv: 250,
   seismic: 250, fires: 200, maritime: 200,
   radio: 100, conflict: 100, weather: 80, regions: 100, osmPois: 100,
   news: 50, infrastructure: 50, openMeteo: 30, cyber: 25, feodo: 20,

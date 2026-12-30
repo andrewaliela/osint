@@ -47,13 +47,13 @@ test("HUD hierarchy keeps symmetric full-height sidebars, mobile header menu and
   assert.ok(!globe.includes('map.on("move", update)'));
 });
 
-test("default active layers are all 17 intelligence layers", () => {
+test("default active layers are all 16 intelligence layers", () => {
   const globe = read("components/osint-globe.tsx");
   const defaults = globe.match(/const DEFAULT_ON: LayerId\[\] = \[([\s\S]*?)\];/)?.[1] ?? "";
   const ids = [...defaults.matchAll(/"([^"]+)"/g)].map((match) => match[1]);
   assert.deepEqual(ids, [
     "aviation", "maritime", "satellites", "cctv", "news", "radio",
-    "opensky", "feodo", "openMeteo", "seismic", "fires", "weather",
+    "feodo", "openMeteo", "seismic", "fires", "weather",
     "conflict", "cyber", "infrastructure", "regions", "osmPois",
   ]);
 });
@@ -66,9 +66,13 @@ test("legend glyph equals marker glyph and global zoom declutters", () => {
   assert.equal(subEntries.length, 28, "every active sub-layer must declare its own icon");
   assert.equal(new Set(subEntries.map(([, icon]) => icon)).size, 28, "sub-layer icons must be genuinely unique");
   assert.equal(subEntries.find(([id]) => id === "av-airports")?.[1], "Building", "airports must be a structure, not an airplane");
+  assert.equal(subEntries.find(([id]) => id === "av-live")?.[1], "Plane", "Live ADS-B must use the plane icon and marker");
   const parentBlock = icons.match(/export const LAYER_ICONS: Record<LayerId, LucideIcon> = \{([\s\S]*?)\};/)?.[1] ?? "";
   const parentIcons = [...parentBlock.matchAll(/:\s*([A-Za-z0-9_]+)/g)].map(([, icon]) => icon);
-  for (const [, icon] of subEntries) assert.ok(!parentIcons.includes(icon), `sub-layer icon ${icon} must not reuse a parent glyph`);
+  for (const [id, icon] of subEntries) {
+    if (id === "av-live") continue;
+    assert.ok(!parentIcons.includes(icon), `sub-layer icon ${icon} must not reuse a parent glyph`);
+  }
   assert.ok(globe.includes("const Icon = LAYER_ICONS[layer.id];"), "legend parent rows render the parent glyph");
   assert.ok(globe.includes("SUB_LAYER_ICONS[sub.id]"), "legend sub-rows render their own unique glyph");
   const colorBlock = icons.match(/export const SUB_LAYER_COLORS: Record<string, string> = \{([\s\S]*?)\};/)?.[1] ?? "";
@@ -107,7 +111,7 @@ test("all layers and sub-layers default on except airports and cities", () => {
   const parentIds = [...defaults.matchAll(/"([^"]+)"/g)].map((match) => match[1]);
   assert.deepEqual(parentIds, [
     "aviation", "maritime", "satellites", "cctv", "news", "radio",
-    "opensky", "feodo", "openMeteo", "seismic", "fires", "weather",
+    "feodo", "openMeteo", "seismic", "fires", "weather",
     "conflict", "cyber", "infrastructure", "regions", "osmPois",
   ]);
   const subDefaults = globe.match(/const \[activeSubLayers[\s\S]*?\]\)\),/)?.[0] ?? "";
@@ -160,14 +164,14 @@ test("seismicLive is removed from every layer surface and snapshot", () => {
   const route = read("app/api/feeds/[id]/route.ts");
   assert.ok(route.includes("seismicLive") && route.includes("status: 404"), "retired alias answers 404");
   const snapshot = JSON.parse(read("data/snapshot/demonstration-snapshot.json"));
-  assert.equal(Object.keys(snapshot.layers).length, 17);
+  assert.equal(Object.keys(snapshot.layers).length, 16);
   assert.ok("seismic" in snapshot.layers);
   assert.ok(!("seismicLive" in snapshot.layers));
   assert.equal(snapshot.observations, Object.values(snapshot.layers).reduce((sum, layer) => sum + layer.features.features.length, 0));
   assert.ok(!existsSync(new URL("../public/icons/osint-seismicLive.png", import.meta.url)));
   const docs = read("AGENTS.md") + read("README.md");
   assert.ok(!docs.includes("seismicLive"));
-  assert.ok(docs.includes("17"));
+  assert.ok(docs.includes("16"));
   const dict = read("lib/dictionaries.ts");
   assert.ok(!dict.includes("seismicLive"));
   assert.ok(dict.includes("USGS / EMSC earthquake feeds"));

@@ -380,21 +380,21 @@ try {
       const globe = document.querySelector('[data-testid="osint-globe"]');
       return globe?.getAttribute("data-satellites-3d") === "installed";
     }, null, { timeout: 15_000 }).catch(() => {});
-    await waitUntil(() => feedRequests.length >= 17, 12000);
+    await waitUntil(() => feedRequests.length >= 16, 12000);
     await sleep(900);
 
     const initialFeedRequests = [...feedRequests];
     const initialSnapshotRequests = [...snapshotRequests];
     const expectedDefaults = [
       "aviation", "maritime", "satellites", "cctv", "news", "radio",
-      "opensky", "feodo", "openMeteo", "seismic", "fires", "weather",
+      "feodo", "openMeteo", "seismic", "fires", "weather",
       "conflict", "cyber", "infrastructure", "regions", "osmPois",
     ];
     for (const id of expectedDefaults) {
       if (!initialFeedRequests.includes(id)) fail(`${label}: default layer ${id} was not requested`);
     }
-    if (initialFeedRequests.length !== 17) fail(`${label}: expected 17 initial feed requests, got ${initialFeedRequests.length} (${initialFeedRequests.join(",")})`);
-    if (initialSnapshotRequests.length > 17) fail(`${label}: expected at most 17 initial snapshot layer requests, got ${initialSnapshotRequests.length}`);
+    if (initialFeedRequests.length !== 16) fail(`${label}: expected 16 initial feed requests, got ${initialFeedRequests.length} (${initialFeedRequests.join(",")})`);
+    if (initialSnapshotRequests.length > 16) fail(`${label}: expected at most 16 initial snapshot layer requests, got ${initialSnapshotRequests.length}`);
     pass(`${label}: initial requests feeds=[${initialFeedRequests.join(",")}] snapshot=[${initialSnapshotRequests.join(",")}]`);
 
     const desktop = viewport.width >= 768;
@@ -445,7 +445,7 @@ try {
           "maritime", "satellites", "cctv", "sub-cctv-feeds", "sub-cctv-locations",
           "news", "sub-news-reports", "sub-news-geo", "radio", "infrastructure",
           "sub-infra-datacenter", "sub-infra-dam", "regions", "sub-reg-land",
-          "sub-reg-marine", "sub-reg-city", "opensky", "feodo", "openMeteo",
+          "sub-reg-marine", "sub-reg-city", "feodo", "openMeteo",
           "osmPois", "sub-osm-hospital", "sub-osm-education", "sub-osm-power",
           "sub-osm-industrial", "sub-osm-other", "seismic", "fires", "weather",
           "sub-wx-events", "sub-wx-alerts", "sub-wx-metar", "sub-wx-pirep",
@@ -460,7 +460,7 @@ try {
         const carriers = [
           "sub-av-live", "sub-av-military", "sub-av-airports", "maritime",
           "sub-cctv-feeds", "sub-cctv-locations", "sub-news-reports", "sub-news-geo",
-          "radio", "opensky", "feodo", "openMeteo", "sub-wx-events",
+          "radio", "feodo", "openMeteo", "sub-wx-events",
           "sub-wx-alerts", "sub-wx-metar", "sub-wx-pirep", "sub-wx-hazard",
           "seismic", "fires", "conflict", "cyber",
         ].filter((id) => styleIds.has(id));
@@ -541,7 +541,7 @@ try {
       if ((unchecked.parents ?? []).length !== 0) fail(`${label}: unchecked parent layers on load are [${(unchecked.parents ?? []).join(",")}], expected all layers on`);
       if ((unchecked.subs ?? []).join(",") !== "av-airports,reg-city") fail(`${label}: unchecked sub-layers on load are [${(unchecked.subs ?? []).join(",")}], expected only av-airports,reg-city`);
       if (unchecked.checkedSubs !== 26) fail(`${label}: expected 26 checked sub-layers on load, got ${unchecked.checkedSubs}`);
-      pass(`${label}: on-load defaults: all 17 layers + ${unchecked.checkedSubs} sub-layers checked; only airports and cities off`);
+      pass(`${label}: on-load defaults: all 16 layers + ${unchecked.checkedSubs} sub-layers checked; only airports and cities off`);
     }
 
     // Search flow: coordinate result reuses the details card without overlap.
@@ -599,7 +599,7 @@ try {
       const concurrency = await page.evaluate(() => window.__osintConcurrency ?? { peakFeeds: 0, peakSnapshots: 0 });
       peakFeeds = concurrency.peakFeeds;
       peakSnapshots = concurrency.peakSnapshots;
-      pass(`${label}: all 17 default layers requested with bounded concurrency; peak feed concurrency=${peakFeeds}, snapshot concurrency=${peakSnapshots}`);
+      pass(`${label}: all 16 default layers requested with bounded concurrency; peak feed concurrency=${peakFeeds}, snapshot concurrency=${peakSnapshots}`);
     } else {
       // Both sidebars hidden by default; header menu opens either sheet.
       await page.locator('[data-testid="osint-menu-toggle"]').click();

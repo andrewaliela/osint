@@ -264,11 +264,12 @@ function graticuleCollection(): FeatureCollection<LineString> {
 type SatVisual = SatPoint & { entity: Entity };
 type SatTrack = { lng: number; lat: number; altKm: number; at: number };
 
-/** All 17 intelligence layers are on by default with bounded progressive
- *  hydration; every sub-layer except airports and cities is also on at load. */
+/** All 16 intelligence layers are on by default with bounded progressive
+ *  hydration; the OpenSky layer was merged into Aviation as Live ADS-B, and
+ *  every sub-layer except airports and cities is on at load. */
 const DEFAULT_ON: LayerId[] = [
   "aviation", "maritime", "satellites", "cctv", "news", "radio",
-  "opensky", "feodo", "openMeteo", "seismic", "fires", "weather",
+  "feodo", "openMeteo", "seismic", "fires", "weather",
   "conflict", "cyber", "infrastructure", "regions", "osmPois",
 ];
 
@@ -276,7 +277,7 @@ const DEFAULT_ON: LayerId[] = [
 const FEED_LOAD_ORDER: readonly LayerId[] = [
   "fires", "seismic", "weather", "news", "conflict", "cyber",
   "feodo", "openMeteo", "radio",
-  "maritime", "aviation", "opensky", "cctv", "satellites",
+  "maritime", "aviation", "cctv", "satellites",
   "infrastructure", "regions", "osmPois",
 ];
 

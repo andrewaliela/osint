@@ -13,7 +13,7 @@ import { weatherFeed } from "./weather";
 import { infrastructureFeed, regionsFeed } from "./static-data";
 import { EXTRA_SOURCES } from "./catalog";
 import { feedFromSources } from "./generic";
-import { feodoFeed, openMeteoFeed, openskyFeed } from "./restricted-sources";
+import { feodoFeed, openMeteoFeed } from "./restricted-sources";
 import { bulkOsmFeed } from "./bulk";
 import type { ViewWindow } from "../feed-view";
 
@@ -31,7 +31,6 @@ export const FEED_IDS = [
   "maritime",
   "infrastructure",
   "regions",
-  "opensky",
   "feodo",
   "openMeteo",
   "osmPois",
@@ -53,7 +52,6 @@ const PROVIDERS: Record<FeedId, (view?: ViewWindow) => Promise<FeedPayload>> = {
   maritime: maritimeFeed,
   infrastructure: infrastructureFeed,
   regions: regionsFeed,
-  opensky: openskyFeed,
   feodo: feodoFeed,
   openMeteo: openMeteoFeed,
   osmPois: bulkOsmFeed,

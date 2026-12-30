@@ -11,11 +11,11 @@ test("independent showcase does not link to the product dashboard or a malformed
   assert.ok(!source("info-pages").includes("iyrinUrl"));
 });
 
-test("default globe enables all 17 layers and opens on Africa without geolocation", () => {
+test("default globe enables all 16 layers and opens on Africa without geolocation", () => {
   const globe = source("osint-globe");
   const defaults = globe.match(/const DEFAULT_ON[^=]*= \[([^\]]*)\]/)?.[1];
   assert.ok(defaults?.includes('"fires"'), "Fires is missing from the default layers");
-  for (const id of ["aviation", "maritime", "satellites", "cctv", "news", "radio", "opensky", "feodo", "openMeteo", "seismic", "fires", "weather", "conflict", "cyber", "infrastructure", "regions", "osmPois"]) {
+  for (const id of ["aviation", "maritime", "satellites", "cctv", "news", "radio", "feodo", "openMeteo", "seismic", "fires", "weather", "conflict", "cyber", "infrastructure", "regions", "osmPois"]) {
     assert.ok(defaults?.includes(`"${id}"`), `${id} is missing from the default layers`);
   }
   assert.ok(globe.includes('useState<ViewPreset>("africa")'), "Africa is the default selected view");

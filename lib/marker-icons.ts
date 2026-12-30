@@ -2,7 +2,7 @@ import {
   Activity, Anchor, Box, Building, Building2, Camera as CameraIcon, Castle, CloudLightning,
   Compass, Crosshair, Factory, FileText, Flame, FlaskConical, Globe2, GraduationCap,
   HeartPulse, LocateFixed, MapPin, MapPinned, Milestone, Mountain, Newspaper, Orbit,
-  Plane, Radar, Radio, RadioTower, Satellite as SatelliteIcon, Send, Server, Shield,
+  Plane, Radio, RadioTower, Satellite as SatelliteIcon, Send, Server, Shield,
   ShieldAlert, Ship, Siren, Swords, Telescope, TriangleAlert, Video, Waves, Wind, Zap,
   type LucideIcon,
 } from "lucide-react";
@@ -13,11 +13,10 @@ import type { LayerId } from "./osint-data";
  * the MapLibre marker sprite for every layer and sub-layer.
  *
  * Parent glyphs are shared where a source family is the same phenomenon
- * (aviation / OpenSky -> Plane, weather / openMeteo -> CloudLightning,
- * cyber / Feodo -> ShieldAlert). Sub-layer glyphs are genuinely unique across
- * all 28 sub-layers and distinct from every parent glyph, so a user can tell
- * an airport (structure) from an aircraft, a radar track, or a military jet
- * both in the panel and on the globe.
+ * (aviation and Live ADS-B use Plane, weather / openMeteo use CloudLightning,
+ * cyber / Feodo use ShieldAlert). Sub-layer glyphs are unique across all 28
+ * sub-layers, so a user can tell an airport (structure) from an aircraft or a
+ * military jet both in the panel and on the globe.
  */
 export const LAYER_ICONS: Record<LayerId, LucideIcon> = {
   aviation: Plane,
@@ -33,7 +32,6 @@ export const LAYER_ICONS: Record<LayerId, LucideIcon> = {
   radio: Radio,
   infrastructure: Building2,
   regions: Globe2,
-  opensky: Plane,
   feodo: ShieldAlert,
   openMeteo: CloudLightning,
   osmPois: MapPin,
@@ -60,14 +58,14 @@ export const SUB_LAYER_COLORS: Record<string, string> = {
   "wx-alerts": "#EF5350",
   "wx-metar": "#009688",
   "wx-pirep": "#AB47BC",
-  "wx-hazard": "#FF7043",
+  "wx-hazard": "#D08770",
   "news-reports": "#FFD740",
   "news-geo": "#FFAB00",
   "infra-datacenter": "#607D8B",
   "infra-dam": "#00B0FF",
   "reg-land": "#26A69A",
   "reg-marine": "#3F51B5",
-  "reg-city": "#EC407A",
+  "reg-city": "#7C4DFF",
   "osm-hospital": "#FF4081",
   "osm-education": "#42A5F5",
   "osm-power": "#FFEE58",
@@ -84,7 +82,7 @@ export const SUB_LAYER_ICONS: Record<string, LucideIcon> = {
   "sat-other": Box,
   "cctv-feeds": Video,
   "cctv-locations": MapPinned,
-  "av-live": Radar,
+  "av-live": Plane,
   "av-military": Swords,
   "av-airports": Building,
   "wx-events": Orbit,
