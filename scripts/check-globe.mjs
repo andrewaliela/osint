@@ -151,8 +151,9 @@ async function measure(page) {
       ["search", '[data-testid="osint-search"]'],
       ["language", ".osint-language"],
       ["layer-rail", '[data-testid="osint-layer-rail"]'],
-      ["layers-toggle", '[data-testid="osint-layers-toggle"]'],
+      ["header-menu", '[data-testid="osint-header-menu"]'],
       ["mobile-panel", '[data-testid="osint-mobile-panel"]'],
+      ["mobile-tools", '[data-testid="osint-mobile-tools-panel"]'],
       ["ticker", '[data-testid="osint-ticker"]'],
       ["tools-panel", '[data-testid="osint-tools-panel"]'],
       ["selection-card", '[data-testid="osint-selection-card"]'],
@@ -191,7 +192,7 @@ async function measure(page) {
     const outOfBounds = visible
       .filter((v) => v.left < -1 || v.right > window.innerWidth + 1 || v.top < -1 || v.bottom > window.innerHeight + 1)
       .map((v) => ({ name: v.name, left: Math.round(v.left), top: Math.round(v.top), right: Math.round(v.right), bottom: Math.round(v.bottom) }));
-    const toggle = document.querySelector('[data-testid="osint-layers-toggle"]');
+    const toggle = document.querySelector('[data-testid="osint-menu-toggle"]');
     const rail = document.querySelector('[data-testid="osint-layer-rail"]');
     return {
       innerWidth: window.innerWidth,
@@ -201,8 +202,9 @@ async function measure(page) {
       visible,
       overlaps,
       outOfBounds,
-      layersToggleDisplay: toggle ? getComputedStyle(toggle).display : "missing",
+      menuToggleDisplay: toggle ? getComputedStyle(toggle).display : "missing",
       railDisplay: rail ? getComputedStyle(rail).display : "missing",
+      toolsPanelDisplay: document.querySelector('[data-testid="osint-tools-panel"]') ? getComputedStyle(document.querySelector('[data-testid="osint-tools-panel"]')).display : "missing",
       longTasks: Array.isArray(window.__osintLongTasks) ? window.__osintLongTasks : [],
     };
   });
@@ -399,14 +401,23 @@ try {
     if (initialSnapshotRequests.length > 14) fail(`${label}: expected at most 14 initial snapshot layer requests, got ${initialSnapshotRequests.length}`);
     pass(`${label}: initial requests feeds=[${initialFeedRequests.join(",")}] snapshot=[${initialSnapshotRequests.join(",")}]`);
 
-    const desktop = viewport.width >= 640;
+    const desktop = viewport.width >= 768;
     const layout = await measure(page);
     if (desktop) {
-      if (layout.layersToggleDisplay !== "none") fail(`${label}: desktop mobile-layers toggle is visible (${layout.layersToggleDisplay})`);
-      if (layout.railDisplay === "none") fail(`${label}: desktop layer rail is hidden`);
+      if (layout.railDisplay === "none") fail(`${label}: desktop Intelligence Layers sidebar is hidden by default`);
+      if (layout.toolsPanelDisplay === "none") fail(`${label}: desktop Tools and Details sidebar is hidden by default`);
+      if (layout.menuToggleDisplay !== "none") fail(`${label}: mobile header menu is visible on desktop`);
+      const rail = layout.visible.find((v) => v.name === "layer-rail");
+      const tools = layout.visible.find((v) => v.name === "tools-panel");
+      const search = layout.visible.find((v) => v.name === "search");
+      if (rail && tools && search) {
+        if (rail.height < layout.innerHeight - 30 || tools.height < layout.innerHeight - 30) fail(`${label}: sidebars do not cover the full window height (${Math.round(rail.height)}, ${Math.round(tools.height)} of ${layout.innerHeight})`);
+        if (rail.left < 8 || rail.top < 8 || rail.bottom > layout.innerHeight - 8 || tools.right > layout.innerWidth - 8 || tools.top < 8) fail(`${label}: sidebars clash with page borders`);
+        if (search.left < rail.right || search.right > tools.left) fail(`${label}: search bar does not fit between the two sidebars`);
+      }
     } else {
-      if (layout.layersToggleDisplay === "none") fail(`${label}: mobile layers toggle is hidden`);
-      if (layout.railDisplay !== "none") fail(`${label}: desktop layer rail is visible on mobile`);
+      if (layout.railDisplay !== "none" || layout.toolsPanelDisplay !== "none") fail(`${label}: desktop sidebars are visible on mobile by default`);
+      if (layout.menuToggleDisplay === "none") fail(`${label}: mobile header menu is hidden`);
     }
     assertLayout(label, layout);
 
@@ -532,17 +543,17 @@ try {
     await page.locator('[data-testid="osint-search-selection"] button').click();
 
     if (desktop) {
-      // Layer rail collapse/expand.
-      await page.locator('[data-testid="osint-rail-collapse"]').click();
-      await page.waitForSelector('[data-testid="osint-rail-expand"]');
-      await page.locator('[data-testid="osint-rail-expand"]').click();
-      await page.waitForSelector('[data-testid="osint-rail-collapse"]');
-
-      // Tools sheet controls, all live.
+      // Both full-height sidebars close with a clear Close button and reopen.
+      await page.locator('[data-testid="osint-layers-close"]').click();
+      await page.waitForSelector('[data-testid="osint-layer-rail"]', { state: "detached" });
+      await page.locator('[data-testid="osint-layers-reopen"]').click();
+      await page.waitForSelector('[data-testid="osint-layer-rail"]');
+      await page.locator('[data-testid="osint-tools-close"]').click();
+      await page.waitForSelector('[data-testid="osint-tools-panel"]', { state: "detached" });
       await page.locator('[data-testid="osint-tools-toggle"]').click();
       await page.waitForSelector('[data-testid="osint-tools-panel"]');
       const toolsLayout = await measure(page);
-      assertLayout(`${label} (tools open)`, toolsLayout);
+      assertLayout(`${label} (both sidebars restored)`, toolsLayout);
       await page.locator('[data-testid="osint-mode-2d"]').click();
       if ((await page.locator('[data-testid="osint-mode-2d"]').getAttribute("aria-pressed")) !== "true") fail(`${label}: 2D control did not activate`);
       await page.locator('[data-testid="osint-mode-3d"]').click();
@@ -569,8 +580,8 @@ try {
       await page.locator('[data-testid="osint-guide-open"]').click();
       await page.waitForSelector('[data-testid="osint-guide"]');
       await page.locator('[data-testid="osint-guide-dismiss"]').click();
-      await page.waitForSelector('[data-testid="osint-tools-panel"]', { state: "detached" });
-      pass(`${label}: desktop layer rail, tools controls, view presets and ticker verified`);
+      await page.waitForSelector('[data-testid="osint-guide"]', { state: "detached" });
+      pass(`${label}: symmetric sidebars, tools controls, view presets and ticker verified`);
 
       // Lazy loading and concurrency cap: enable the inactive geodata layers.
       await page.locator('[data-testid="osint-layer-icon-aviation"]').waitFor();
@@ -589,22 +600,25 @@ try {
       peakSnapshots = concurrency.peakSnapshots;
       pass(`${label}: lazy layers requested on enable; peak feed concurrency=${peakFeeds}, snapshot concurrency=${peakSnapshots}`);
     } else {
-      // Mobile layer sheet works and hides the toggle while open.
-      await page.locator('[data-testid="osint-layers-toggle"]').click();
+      // Both sidebars hidden by default; header menu opens either sheet.
+      await page.locator('[data-testid="osint-menu-toggle"]').click();
+      await page.waitForSelector('[data-testid="osint-header-menu"]');
+      const menuLayout = await measure(page);
+      assertLayout(`${label} (header menu)`, menuLayout);
+      await page.locator('[data-testid="osint-menu-layers"]').click();
       await page.waitForSelector('[data-testid="osint-mobile-panel"]');
       const mobilePanelLayout = await measure(page);
       assertLayout(`${label} (mobile panel)`, mobilePanelLayout);
-      await page.locator('[data-testid="osint-mobile-panel"] button').first().click();
+      await page.locator('[data-testid="osint-layers-close-mobile"]').click();
       await page.waitForSelector('[data-testid="osint-mobile-panel"]', { state: "detached" });
-      await page.waitForSelector('[data-testid="osint-layers-toggle"]');
-      // Mobile tools sheet fits cleanly too.
-      await page.locator('[data-testid="osint-tools-toggle"]').click();
-      await page.waitForSelector('[data-testid="osint-tools-panel"]');
+      await page.locator('[data-testid="osint-menu-toggle"]').click();
+      await page.locator('[data-testid="osint-menu-tools"]').click();
+      await page.waitForSelector('[data-testid="osint-mobile-tools-panel"]');
       const mobileToolsLayout = await measure(page);
       assertLayout(`${label} (tools open)`, mobileToolsLayout);
-      await page.locator('[data-testid="osint-tools-close"]').click();
-      await page.waitForSelector('[data-testid="osint-tools-panel"]', { state: "detached" });
-      pass(`${label}: mobile layer sheet and Tools sheet verified`);
+      await page.locator('[data-testid="osint-tools-close-mobile"]').click();
+      await page.waitForSelector('[data-testid="osint-mobile-tools-panel"]', { state: "detached" });
+      pass(`${label}: mobile header menu, layers sheet and Tools sheet verified`);
     }
 
     if (peakFeeds > 3) fail(`${label}: feed concurrency exceeded cap 3 (peak ${peakFeeds})`);

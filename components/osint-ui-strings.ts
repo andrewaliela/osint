@@ -19,6 +19,7 @@ export type GlobeUiStrings = {
   grid: string;
   toolsTitle: string;
   toolsOpen: string;
+  layersShort: string;
   toolsClose: string;
   aboutShort: string;
   statsTitle: string;
@@ -55,6 +56,8 @@ const en: GlobeUiStrings = {
   toolsTitle: "Tools and details",
 
   toolsOpen: "Tools",
+
+  layersShort: "Layers",
 
   toolsClose: "Close",
 
@@ -107,6 +110,8 @@ export const globeUi: Record<Locale, GlobeUiStrings> = {
 
     toolsOpen: "Zana",
 
+    layersShort: "Tabaka",
+
     toolsClose: "Funga",
 
     aboutShort: "Kuhusu",
@@ -154,6 +159,8 @@ export const globeUi: Record<Locale, GlobeUiStrings> = {
     toolsTitle: "Outils et détails",
 
     toolsOpen: "Outils",
+
+    layersShort: "Couches",
 
     toolsClose: "Fermer",
 
@@ -203,6 +210,8 @@ export const globeUi: Record<Locale, GlobeUiStrings> = {
 
     toolsOpen: "Herramientas",
 
+    layersShort: "Capas",
+
     toolsClose: "Cerrar",
 
     aboutShort: "Acerca",
@@ -250,6 +259,8 @@ export const globeUi: Record<Locale, GlobeUiStrings> = {
     toolsTitle: "Werkzeuge und Details",
 
     toolsOpen: "Werkzeuge",
+
+    layersShort: "Ebenen",
 
     toolsClose: "Schließen",
 
@@ -299,6 +310,8 @@ export const globeUi: Record<Locale, GlobeUiStrings> = {
 
     toolsOpen: "ツール",
 
+    layersShort: "レイヤー",
+
     toolsClose: "閉じる",
 
     aboutShort: "概要",
@@ -346,6 +359,8 @@ export const globeUi: Record<Locale, GlobeUiStrings> = {
     toolsTitle: "Ferramentas e detalhes",
 
     toolsOpen: "Ferramentas",
+
+    layersShort: "Camadas",
 
     toolsClose: "Fechar",
 

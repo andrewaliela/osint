@@ -14,9 +14,13 @@ body {
 /* Language control floats at the top-right and reserves space in the status bar. */
 .osint-language { position: fixed; top: 0.75rem; right: 0.75rem; z-index: 50; }
 .osint-language button { padding: 0.4rem 0.55rem; font-size: 0.75rem; min-width: 42px; min-height: 42px; }
-@media (min-width: 640px) {
-  .osint-language { top: 0.75rem; right: 1.5rem; }
+@media (min-width: 768px) {
+  /* Inside the column between the two full-height desktop sidebars. */
+  .osint-language { top: 0.75rem; right: 13.5rem; }
   .osint-language button { padding: 0.5rem 0.75rem; font-size: 0.75rem; }
+}
+@media (min-width: 1024px) {
+  .osint-language { right: 17.5rem; }
 }
 
 /* Quiet product note just above the ticker. It stays readable and clickable
@@ -335,6 +339,13 @@ body {
    an inline `bottom: 0` on this container, so the override must be important. */
 .maplibregl-ctrl-bottom-right { bottom: 38px !important; }
 .osint-globe--no-ticker .maplibregl-ctrl-bottom-right { bottom: 12px !important; }
+@media (min-width: 768px) {
+  .maplibregl-ctrl-bottom-right { right: 13.5rem !important; bottom: 52px !important; }
+  .osint-globe--no-ticker .maplibregl-ctrl-bottom-right { bottom: 12px !important; }
+}
+@media (min-width: 1024px) {
+  .maplibregl-ctrl-bottom-right { right: 17.5rem !important; }
+}
 .maplibregl-ctrl-attrib { font-size: 11px !important; line-height: 1.4; }
 .osint-globe .maplibregl-ctrl-attrib { background: rgba(4, 4, 10, 0.9); color: #e2e8f0; }
 

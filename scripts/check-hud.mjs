@@ -20,15 +20,18 @@ test("HUD CSS cascade never forces display on data-testid controls", () => {
   assert.ok(!/\.osint-language\s*\{[^}]*bottom:/.test(css), "language control no longer floats over bottom controls");
 });
 
-test("HUD hierarchy keeps one layer panel, secondary Tools sheet and optional ticker", () => {
+test("HUD hierarchy keeps symmetric full-height sidebars, mobile header menu and optional ticker", () => {
   const globe = read("components/osint-globe.tsx");
   assert.ok(globe.includes('data-testid="osint-status-bar"'));
   assert.ok(globe.includes('data-testid="osint-search"'));
   assert.ok(globe.includes('data-testid="osint-layer-rail"'));
-  assert.ok(globe.includes('data-testid="osint-layers-toggle"'));
-  assert.ok(globe.includes("sm:hidden"), "mobile layers toggle must be hidden on desktop");
   assert.ok(globe.includes('data-testid="osint-tools-panel"'));
+  assert.ok(globe.includes('data-testid="osint-layers-close"'));
+  assert.ok(globe.includes('data-testid="osint-tools-close"'));
+  assert.ok(globe.includes('data-testid="osint-layers-reopen"'));
   assert.ok(globe.includes('data-testid="osint-tools-toggle"'));
+  assert.ok(globe.includes('data-testid="osint-menu-toggle"'));
+  assert.ok(globe.includes("md:hidden"), "mobile header menu and sheets must be hidden on desktop");
   assert.ok(globe.includes('data-testid="osint-ticker-toggle"'));
   assert.ok(globe.includes('data-testid="osint-guide"'));
   assert.ok(globe.includes('data-testid="osint-guide-dismiss"'));
@@ -104,6 +107,21 @@ test("all layers and sub-layers default on except geodata and airports", () => {
   const subDefaults = globe.match(/const \[activeSubLayers[\s\S]*?\]\)\),/)?.[0] ?? "";
   assert.ok(subDefaults.includes('sub.id !== "av-airports"'), "only the airports sub-layer may be off by default");
   assert.ok(!subDefaults.includes("sat-comms"), "all other sub-layers must be on by default");
+});
+
+test("symmetric full-height sidebars, Close buttons, mobile header menu and bounded search", () => {
+  const globe = read("components/osint-globe.tsx");
+  assert.ok(globe.includes("inset-y-3 left-3"), "left sidebar spans window height with edge padding");
+  assert.ok(globe.includes("inset-y-3 right-3"), "right sidebar spans window height with edge padding");
+  assert.ok(globe.includes('data-testid="osint-layers-close"'), "layers sidebar has a clear Close button");
+  assert.ok(globe.includes('data-testid="osint-tools-close"'), "tools sidebar has a clear Close button");
+  assert.ok(globe.includes('data-testid="osint-menu-toggle"'), "mobile header menu toggle");
+  assert.ok(globe.includes('data-testid="osint-header-menu"'), "mobile header menu exposes both sidebars");
+  assert.ok(globe.includes('data-testid="osint-menu-layers"') && globe.includes('data-testid="osint-menu-tools"'));
+  assert.ok(
+    globe.includes("md:left-[13.5rem] md:right-[13.5rem] lg:left-[17.5rem] lg:right-[17.5rem]"),
+    "top HUD and search bar are bounded between the two sidebars",
+  );
 });
 
 test("map diagnostic handle exposes the instance and style validation errors", () => {

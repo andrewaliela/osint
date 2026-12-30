@@ -26,8 +26,8 @@ import { requestVisitorCenter, resolveInitialCenter } from "@/lib/initial-view";
 import { LAYER_ICONS, SUB_LAYER_ICONS } from "@/lib/marker-icons";
 import { localePath } from "@/lib/site";
 import {
-  Building2, Crosshair, Globe2, Landmark, MapPin, MapPinned, Plane, Route,
-  Search as SearchIcon, type LucideIcon,
+  Building2, Crosshair, Globe2, Landmark, Layers, MapPin, MapPinned, Plane, Route,
+  Search as SearchIcon, Wrench, type LucideIcon,
 } from "lucide-react";
 import { searchStrings, type SearchStrings } from "./osint-search-strings";
 import { LoadingOverlay, type LoaderState } from "./loading-overlay";
@@ -430,11 +430,13 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   const [ready, setReady] = useState(false);
   const [mapFrameReady, setMapFrameReady] = useState(false);
   const [loaderState, setLoaderState] = useState<LoaderState>("loading");
-  const [panelOpen, setPanelOpen] = useState(false);
-  // The desktop layer rail opens expanded; the mobile drawer stays closed
-  // until the visitor taps the layers button.
-  const [railCollapsed, setRailCollapsed] = useState(false);
-  const [toolsOpen, setToolsOpen] = useState(false);
+  // Symmetric desktop sidebars are both visible by default, each with a Close
+  // button. On small screens both are hidden by default and opened from the
+  // header menu as sheets.
+  const [layersOpen, setLayersOpen] = useState(true);
+  const [toolsOpen, setToolsOpen] = useState(true);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileSheet, setMobileSheet] = useState<"layers" | "tools" | null>(null);
   const [tickerOpen, setTickerOpen] = useState(true);
   const [guideOpen, setGuideOpen] = useState(false);
   const [mapUnavailable, setMapUnavailable] = useState(false);
@@ -1732,8 +1734,8 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         window.setTimeout(() => searchInputRef.current?.focus(), 0);
       } else if (event.key === "Escape") {
         setSearchOpen(false);
-        setToolsOpen(false);
-        setPanelOpen(false);
+        setMobileSheet(null);
+        setMobileMenuOpen(false);
         setGuideOpen(false);
       }
     };
@@ -1923,33 +1925,26 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   }
 
   function openCase() {
-    setToolsOpen(false);
+    setMobileSheet(null);
+    setMobileMenuOpen(false);
     setAboutOpen(false);
     setCaseOpen(true);
   }
 
   function openAbout() {
-    setToolsOpen(false);
+    setMobileSheet(null);
+    setMobileMenuOpen(false);
     setCaseOpen(false);
     setAboutFocus("top");
     setAboutOpen(true);
   }
 
   function openHealth() {
-    setToolsOpen(false);
+    setMobileSheet(null);
+    setMobileMenuOpen(false);
     setCaseOpen(false);
     setAboutFocus("health");
     setAboutOpen(true);
-  }
-
-  function toggleTools() {
-    const next = !toolsOpen;
-    setToolsOpen(next);
-    if (next) {
-      setAboutOpen(false);
-      setCaseOpen(false);
-      setPanelOpen(false);
-    }
   }
 
   function dismissGuide() {
@@ -1962,7 +1957,8 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   }
 
   function openGuide() {
-    setToolsOpen(false);
+    setMobileSheet(null);
+    setMobileMenuOpen(false);
     setGuideOpen(true);
   }
 
@@ -2064,6 +2060,162 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     );
   }
 
+  /** Shared Tools and details body: rendered in the desktop sidebar and the mobile sheet. */
+  function toolsBody() {
+    return (
+<div className="osint-layer-scroll min-h-0 flex-1 space-y-4 overflow-y-auto p-3 text-[11px] text-slate-300">
+  <section aria-label={ui.statsTitle}>
+    <p className="hud-mono text-[10px] uppercase tracking-[0.16em] text-cyan-300/80">{ui.statsTitle}</p>
+    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+      <StatusChip
+        kind={offlineStyle ? "degraded" : chipKind(overallState)}
+        text={offlineStyle ? d.status.degraded : d.status[overallState]}
+      />
+      <ZuluClock label={d.zulu} />
+      <span>{visibleTotal} {d.entities}</span>
+    </div>
+    <div
+      className="mt-2 border-t border-white/10 pt-2 text-[10px] leading-5 text-slate-300"
+      data-testid="osint-health-strip"
+      title={`${about.healthReachable} ${health.reachable}, ${about.healthFailing} ${health.failing}, ${about.healthUnconfigured} ${health.unconfigured}, ${about.healthExcluded} ${health.excluded}, ${about.healthPending} ${health.pending}`}
+    >
+      <p>
+        <span className="text-cyan-300/80">{about.healthIntegration}</span> {health.reachable}/{LAYER_IDS.length} ·{" "}
+        <span className="text-cyan-300/80">{about.healthObservations}</span> {health.withObservations}/{LAYER_IDS.length} ·{" "}
+        {health.observations.toLocaleString()}
+      </p>
+      <p className="mt-1 text-slate-400">
+        {snapshotLayers > 0 && snapshotMeta?.capturedAt
+          ? `${about.snapshotTitle}: ${utcStamp(snapshotMeta.capturedAt, true)}`
+          : `${about.healthLast}: ${utcStamp(health.lastSuccess, true) || about.healthNone}`}
+      </p>
+    </div>
+    <div className="mt-2 border-t border-white/10 pt-2" data-testid="osint-health-summary">
+      <p className="hud-mono text-[10px] uppercase tracking-[0.16em] text-cyan-300/80">{about.healthTitle}</p>
+      <p className="hud-mono mt-1 text-[10px] leading-4 text-slate-400">
+        {about.healthIntegration} {health.reachable}/{LAYER_IDS.length} · {about.healthObservations} {health.withObservations}/{LAYER_IDS.length}
+      </p>
+      {hiddenUnavailable.length > 0 && settled ? (
+        <button
+          type="button"
+          data-testid="osint-health-link"
+          onClick={openHealth}
+          className="hud-mono mt-1.5 w-full rounded border border-white/10 px-2 py-1 text-left text-[10px] text-slate-400 hover:border-cyan-400/40 hover:text-cyan-200"
+        >
+          {about.healthUnavailableLink.replace("{n}", String(hiddenUnavailable.length))}
+        </button>
+      ) : null}
+    </div>
+  </section>
+
+  <section>
+    <p className="hud-mono text-[10px] uppercase tracking-[0.16em] text-cyan-300/80">{ui.viewTitle}</p>
+    <div
+      className="mt-2 flex flex-wrap gap-1"
+      role="group"
+      aria-label={ui.viewTitle}
+      data-testid="osint-view-control"
+    >
+      {CONTINENT_IDS.map((preset) => (
+        <button
+          key={preset}
+          type="button"
+          data-testid={`osint-view-${preset}`}
+          title={ui.viewFull[preset]}
+          aria-label={ui.viewFull[preset]}
+          aria-pressed={viewPreset === preset}
+          onClick={() => focusView(preset)}
+          className={`osint-view-chip hud-mono shrink-0 ${viewPreset === preset ? "osint-view-chip--active" : ""}`}
+        >
+          {ui.view[preset]}
+        </button>
+      ))}
+    </div>
+    <div
+      className="mt-2 flex items-center gap-1"
+      data-testid="osint-view-modes"
+      role="group"
+      aria-label="Map view controls"
+    >
+      <button type="button" data-testid="osint-mode-2d" aria-pressed={projection === "mercator"} onClick={() => chooseProjection("2d")}
+        className={`rounded px-1.5 py-1 uppercase tracking-wider ${projection === "mercator" ? "bg-cyan-400/15 text-cyan-200" : "text-slate-400 hover:text-white"}`}>2D</button>
+      <button type="button" data-testid="osint-mode-3d" aria-pressed={projection === "globe"} onClick={() => chooseProjection("3d")}
+        className={`rounded px-1.5 py-1 uppercase tracking-wider ${projection === "globe" ? "bg-cyan-400/15 text-cyan-200" : "text-slate-400 hover:text-white"}`}>3D</button>
+      <span className="mx-0.5 h-3 w-px bg-white/15" aria-hidden="true" />
+      <button type="button" data-testid="osint-mode-map" aria-pressed={!imagery} onClick={() => setImagery(false)}
+        className={`rounded px-1.5 py-1 uppercase tracking-wider ${!imagery ? "bg-cyan-400/15 text-cyan-200" : "text-slate-400 hover:text-white"}`}>MAP</button>
+      <button type="button" data-testid="osint-mode-sat" aria-pressed={imagery} onClick={() => setImagery(true)}
+        className={`rounded px-1.5 py-1 uppercase tracking-wider ${imagery ? "bg-cyan-400/15 text-cyan-200" : "text-slate-400 hover:text-white"}`}>SAT</button>
+    </div>
+    <div
+      className="mt-2 flex flex-wrap items-center gap-1"
+      data-testid="osint-tool-rail"
+    >
+      <button type="button" title={d.zoomIn} aria-label={d.zoomIn} onClick={() => zoomBy(1)} disabled={mapUnavailable} className="tool-button">+</button>
+      <button type="button" title={d.zoomOut} aria-label={d.zoomOut} onClick={() => zoomBy(-1)} disabled={mapUnavailable} className="tool-button">−</button>
+      <button type="button" title={d.rotateLeft} aria-label={d.rotateLeft} onClick={() => rotateBy(-45)} disabled={mapUnavailable} className="tool-button">↶</button>
+      <button type="button" title={d.rotateRight} aria-label={d.rotateRight} onClick={() => rotateBy(45)} disabled={mapUnavailable} className="tool-button">↷</button>
+      <button
+        type="button"
+        title="Find my location"
+        aria-label="Find my location"
+        onClick={() => {
+          if (!navigator.geolocation) return;
+          navigator.geolocation.getCurrentPosition(
+            (position) => {
+              const { latitude, longitude } = position.coords;
+              mapRef.current?.flyTo({ center: [longitude, latitude], zoom: 10, duration: 1400, essential: true });
+              pushFeed(`Location · ${latitude.toFixed(3)}, ${longitude.toFixed(3)}`);
+            },
+            () => pushFeed("Location unavailable"),
+            { enableHighAccuracy: true, timeout: 12_000 },
+          );
+        }}
+        disabled={mapUnavailable}
+        className="tool-button"
+      >
+        ⌖
+      </button>
+      <button type="button" title={d.resetView} aria-label={d.resetView} onClick={() => resetView()} disabled={mapUnavailable} className="tool-button">⌂</button>
+    </div>
+    <div
+      className="mt-2 flex items-center gap-2 text-[10px] text-slate-400"
+      data-testid="osint-scale"
+      aria-label="Map scale"
+    >
+      <span className="text-cyan-300">Z {mapScale.zoom.toFixed(1)}</span>
+      <span className="relative block h-2 border-b border-l border-r border-slate-400" style={{ width: mapScale.width }} aria-hidden="true" />
+      <span>{mapScale.label}</span>
+    </div>
+  </section>
+
+  <section className="space-y-2 border-t border-white/10 pt-3">
+    <button
+      type="button"
+      data-testid="osint-ticker-toggle"
+      onClick={() => setTickerOpen((open) => !open)}
+      className="w-full rounded border border-white/10 px-2 py-1.5 text-left hover:border-cyan-400/40 hover:text-white"
+    >
+      {tickerOpen ? ui.tickerHide : ui.tickerShow}
+    </button>
+    <button
+      type="button"
+      data-testid="osint-guide-open"
+      onClick={openGuide}
+      className="w-full rounded border border-white/10 px-2 py-1.5 text-left hover:border-cyan-400/40 hover:text-white"
+    >
+      {ui.guideOpen}
+    </button>
+    <div className="flex items-center gap-3 text-[11px]">
+      <Link href={localePath(locale, "docs")} className="text-cyan-300 underline underline-offset-2 hover:text-white">Docs</Link>
+      <span aria-hidden="true" className="text-slate-600">·</span>
+      <Link href={localePath(locale, "privacy")} className="text-cyan-300 underline underline-offset-2 hover:text-white">Privacy</Link>
+    </div>
+  </section>
+</div>
+    );
+  }
+
   return (
     <div
       ref={rootRef}
@@ -2114,15 +2266,15 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         </div>
       ) : null}
 
-      {/* Compact top HUD: one status row plus the place search, with the right
-          edge reserved for the language control so nothing overlaps. */}
-      <div className="pointer-events-none absolute left-3 right-3 top-3 z-30 flex flex-col gap-2 sm:left-6 sm:right-6">
+      {/* Compact top HUD: status row and place search, bounded to the column
+          between the two desktop sidebars with the language control at right. */}
+      <div className="pointer-events-none absolute left-3 right-3 top-3 z-30 flex flex-col gap-2 md:left-[13.5rem] md:right-[13.5rem] lg:left-[17.5rem] lg:right-[17.5rem]">
         <div
-          className="glass-panel hud-mono pointer-events-auto mr-[6.75rem] flex min-w-0 items-center gap-2 px-2 py-1.5 text-[11px] text-slate-200 sm:mr-[9.75rem] sm:gap-3 sm:px-3"
+          className="glass-panel hud-mono pointer-events-auto mr-[6.875rem] flex min-w-0 items-center gap-1.5 px-2 py-1.5 text-[11px] text-slate-200 md:mr-[8.25rem] md:gap-2 md:px-3"
           data-testid="osint-status-bar"
         >
-          <span className="hidden min-w-0 shrink-0 items-center font-semibold tracking-[0.12em] text-cyan-300 sm:inline-flex">OPEN SOURCE INTELLIGENCE</span>
-          <span className="min-w-0 flex-1 truncate sm:flex-none">
+          <span className="hidden min-w-0 shrink-0 items-center font-semibold tracking-[0.12em] text-cyan-300 xl:inline-flex">OPEN SOURCE INTELLIGENCE</span>
+          <span className="min-w-0 flex-1 truncate">
             {snapshotLayers > 0 ? (
               <StatusChip
                 kind="snapshot"
@@ -2150,8 +2302,8 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
               onClick={openAbout}
               className="pointer-events-auto shrink-0 rounded border border-cyan-400/25 px-1.5 py-0.5 text-[11px] font-medium text-cyan-200 hover:border-cyan-300/60 hover:text-white"
             >
-              <span className="sm:hidden">{ui.aboutShort}</span>
-              <span className="hidden sm:inline">{about.open}</span>
+              <span className="lg:hidden">{ui.aboutShort}</span>
+              <span className="hidden lg:inline">{about.open}</span>
             </button>
             <button
               type="button"
@@ -2165,21 +2317,50 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
             </button>
             <button
               type="button"
-              data-testid="osint-tools-toggle"
-              aria-expanded={toolsOpen}
-              aria-controls="osint-tools-panel"
+              data-testid="osint-menu-toggle"
+              aria-expanded={mobileMenuOpen}
+              aria-controls="osint-header-menu"
+              aria-label={ui.toolsTitle}
               title={ui.toolsTitle}
-              onClick={toggleTools}
-              className={`pointer-events-auto shrink-0 rounded border px-1.5 py-0.5 text-[11px] font-medium ${toolsOpen ? "border-cyan-300/70 bg-cyan-400/10 text-white" : "border-white/15 text-slate-200 hover:border-cyan-300/60 hover:text-white"}`}
+              onClick={() => setMobileMenuOpen((open) => !open)}
+              className="pointer-events-auto shrink-0 rounded border border-white/15 px-1.5 py-0.5 text-[11px] font-medium text-cyan-200 hover:border-cyan-300/60 hover:text-white md:hidden"
             >
-              {ui.toolsOpen}
+              ☰
             </button>
+            {!layersOpen ? (
+              <button
+                type="button"
+                data-testid="osint-layers-reopen"
+                aria-label={d.layerPanelTitle}
+                title={d.layerPanelTitle}
+                onClick={() => setLayersOpen(true)}
+                className="pointer-events-auto hidden shrink-0 items-center justify-center rounded border border-white/15 px-1.5 py-0.5 text-[11px] font-medium text-slate-200 hover:border-cyan-300/60 hover:text-white md:inline-flex"
+              >
+                <Layers size={13} className="lg:hidden" />
+                <span className="hidden lg:inline">{ui.layersShort}</span>
+              </button>
+            ) : null}
+            {!toolsOpen ? (
+              <button
+                type="button"
+                data-testid="osint-tools-toggle"
+                aria-expanded={toolsOpen}
+                aria-controls="osint-tools-panel"
+                aria-label={ui.toolsTitle}
+                title={ui.toolsTitle}
+                onClick={() => setToolsOpen(true)}
+                className="pointer-events-auto hidden shrink-0 items-center justify-center rounded border border-white/15 px-1.5 py-0.5 text-[11px] font-medium text-slate-200 hover:border-cyan-300/60 hover:text-white md:inline-flex"
+              >
+                <Wrench size={13} className="lg:hidden" />
+                <span className="hidden lg:inline">{ui.toolsOpen}</span>
+              </button>
+            ) : null}
           </span>
         </div>
 
         {/* Layered place search. Results are real geocoder/coordinate data. */}
         <div
-          className="osint-search glass-panel pointer-events-auto relative mx-auto w-full max-w-[32rem] sm:mx-0 sm:ml-[17rem] sm:mr-auto sm:w-[calc(100%-17rem)]"
+          className="osint-search glass-panel pointer-events-auto relative w-full"
           data-testid="osint-search"
         >
           <div className="flex items-center gap-2 px-3 py-1">
@@ -2259,70 +2440,29 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         </div>
       </div>
 
-      {/* Desktop left panel: one collapsible layer list, below the top HUD. */}
-      <div
-        className={`pointer-events-none absolute bottom-10 left-3 top-[8.75rem] z-20 hidden flex-col gap-2 sm:left-6 sm:flex ${railCollapsed ? "w-12" : "w-64"}`}
-        data-testid="osint-layer-rail"
-      >
-        {railCollapsed ? (
-          <button
-            type="button"
-            data-testid="osint-rail-expand"
-            aria-label={ui.expandLayers}
-            title={ui.expandLayers}
-            onClick={() => setRailCollapsed(false)}
-            className="osint-rail-cta glass-panel pointer-events-auto flex h-12 w-12 shrink-0 items-center justify-center text-lg hover:text-white"
-          >
-            ☰
-          </button>
-        ) : (
-          <aside aria-label={d.layerPanelTitle} className="glass-panel pointer-events-auto flex min-h-0 flex-1 flex-col p-3 pb-4">
-            <div className="mb-2 flex shrink-0 items-center justify-between gap-2">
-              <p className="hud-mono text-[10px] uppercase tracking-[0.18em] text-cyan-300">{d.layerPanelTitle}</p>
-              <button
-                type="button"
-                data-testid="osint-rail-collapse"
-                aria-label={ui.collapseLayers}
-                title={ui.collapseLayers}
-                onClick={() => setRailCollapsed(true)}
-                className="hud-mono rounded px-1 text-[11px] text-slate-500 hover:bg-white/5 hover:text-white"
-              >
-                ‹
-              </button>
-            </div>
-            <div className="osint-layer-scroll -mr-1 min-h-0 flex-1 overflow-y-auto pb-2 pr-1">{layerList()}</div>
-          </aside>
-        )}
-      </div>
-
-      {/* Small screens: one layers toggle opens the shared layer list as a sheet. */}
-      <button
-        type="button"
-        data-testid="osint-layers-toggle"
-        aria-expanded={panelOpen}
-        aria-controls="osint-mobile-panel"
-        onClick={() => setPanelOpen((open) => !open)}
-        className={`glass-panel hud-mono pointer-events-auto absolute bottom-24 left-3 z-30 flex items-center gap-2 px-3 py-2 text-[11px] text-cyan-200 sm:hidden ${panelOpen || toolsOpen ? "hidden" : ""}`}
-      >
-        <span aria-hidden="true">☰</span>{d.layerPanelTitle}
-      </button>
-      {panelOpen ? (
-        <div
-          id="osint-mobile-panel"
-          data-testid="osint-mobile-panel"
-          className="glass-panel fixed inset-x-2 bottom-24 z-40 flex max-h-[68dvh] flex-col gap-2 p-3 pb-4 sm:hidden"
+      {/* Symmetric full-height desktop sidebars: both open by default with
+          clear Close buttons, pinned inside the viewport edges with padding. */}
+      {layersOpen ? (
+        <aside
+          data-testid="osint-layer-rail"
+          aria-label={d.layerPanelTitle}
+          className="glass-panel pointer-events-auto fixed inset-y-3 left-3 z-30 hidden w-48 flex-col p-3 md:flex lg:w-64"
         >
-          <div className="flex shrink-0 items-center justify-between">
-            <p className="hud-mono text-[10px] uppercase tracking-[0.18em] text-cyan-300">{d.layerPanelTitle}</p>
-            <button type="button" onClick={() => setPanelOpen(false)} aria-label={d.close} className="px-2 text-sm text-slate-400 hover:text-white">✕</button>
+          <div className="mb-2 flex shrink-0 items-center justify-between gap-2 border-b border-white/10 pb-2">
+            <p className="hud-mono truncate text-[10px] uppercase tracking-[0.18em] text-cyan-300">{d.layerPanelTitle}</p>
+            <button
+              type="button"
+              data-testid="osint-layers-close"
+              onClick={() => setLayersOpen(false)}
+              className="hud-mono shrink-0 rounded border border-white/15 px-2 py-0.5 text-[11px] text-slate-300 hover:border-cyan-400/50 hover:text-white"
+            >
+              {d.close}
+            </button>
           </div>
-          <div className="osint-layer-scroll min-h-0 flex-1 overflow-y-auto">{layerList()}</div>
-        </div>
+          <div className="osint-layer-scroll -mr-1 min-h-0 flex-1 overflow-y-auto pb-2 pr-1">{layerList()}</div>
+        </aside>
       ) : null}
 
-      {/* Secondary Tools and details sheet: clocks, health counters, view
-          presets, projection/basemap controls, zoom/rotate/locate, scale, ticker
-          toggle and guide re-open. Keeps the main HUD compact and uncluttered. */}
       {toolsOpen ? (
         <aside
           id="osint-tools-panel"
@@ -2330,174 +2470,84 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
           role="dialog"
           aria-modal="false"
           aria-label={ui.toolsTitle}
-          className="glass-panel fixed bottom-24 right-3 top-[8.75rem] z-50 flex w-[min(92vw,21rem)] flex-col overflow-hidden sm:right-6"
+          className="glass-panel pointer-events-auto fixed inset-y-3 right-3 z-30 hidden w-48 flex-col p-3 md:flex lg:w-64"
         >
-          <header className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-3 py-2">
-            <p className="hud-mono text-[10px] uppercase tracking-[0.16em] text-cyan-300">{ui.toolsTitle}</p>
+          <div className="mb-2 flex shrink-0 items-center justify-between gap-2 border-b border-white/10 pb-2">
+            <p className="hud-mono truncate text-[10px] uppercase tracking-[0.16em] text-cyan-300">{ui.toolsTitle}</p>
             <button
               type="button"
               data-testid="osint-tools-close"
               onClick={() => setToolsOpen(false)}
-              className="hud-mono rounded border border-white/15 px-2 py-0.5 text-[11px] text-slate-300 hover:border-cyan-400/50 hover:text-white"
+              className="hud-mono shrink-0 rounded border border-white/15 px-2 py-0.5 text-[11px] text-slate-300 hover:border-cyan-400/50 hover:text-white"
             >
-              {ui.toolsClose}
+              {d.close}
             </button>
-          </header>
-          <div className="osint-layer-scroll min-h-0 flex-1 space-y-4 overflow-y-auto p-3 text-[11px] text-slate-300">
-            <section aria-label={ui.statsTitle}>
-              <p className="hud-mono text-[10px] uppercase tracking-[0.16em] text-cyan-300/80">{ui.statsTitle}</p>
-              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                <StatusChip
-                  kind={offlineStyle ? "degraded" : chipKind(overallState)}
-                  text={offlineStyle ? d.status.degraded : d.status[overallState]}
-                />
-                <ZuluClock label={d.zulu} />
-                <span>{visibleTotal} {d.entities}</span>
-              </div>
-              <div
-                className="mt-2 border-t border-white/10 pt-2 text-[10px] leading-5 text-slate-300"
-                data-testid="osint-health-strip"
-                title={`${about.healthReachable} ${health.reachable}, ${about.healthFailing} ${health.failing}, ${about.healthUnconfigured} ${health.unconfigured}, ${about.healthExcluded} ${health.excluded}, ${about.healthPending} ${health.pending}`}
-              >
-                <p>
-                  <span className="text-cyan-300/80">{about.healthIntegration}</span> {health.reachable}/{LAYER_IDS.length} ·{" "}
-                  <span className="text-cyan-300/80">{about.healthObservations}</span> {health.withObservations}/{LAYER_IDS.length} ·{" "}
-                  {health.observations.toLocaleString()}
-                </p>
-                <p className="mt-1 text-slate-400">
-                  {snapshotLayers > 0 && snapshotMeta?.capturedAt
-                    ? `${about.snapshotTitle}: ${utcStamp(snapshotMeta.capturedAt, true)}`
-                    : `${about.healthLast}: ${utcStamp(health.lastSuccess, true) || about.healthNone}`}
-                </p>
-              </div>
-              <div className="mt-2 border-t border-white/10 pt-2" data-testid="osint-health-summary">
-                <p className="hud-mono text-[10px] uppercase tracking-[0.16em] text-cyan-300/80">{about.healthTitle}</p>
-                <p className="hud-mono mt-1 text-[10px] leading-4 text-slate-400">
-                  {about.healthIntegration} {health.reachable}/{LAYER_IDS.length} · {about.healthObservations} {health.withObservations}/{LAYER_IDS.length}
-                </p>
-                {hiddenUnavailable.length > 0 && settled ? (
-                  <button
-                    type="button"
-                    data-testid="osint-health-link"
-                    onClick={openHealth}
-                    className="hud-mono mt-1.5 w-full rounded border border-white/10 px-2 py-1 text-left text-[10px] text-slate-400 hover:border-cyan-400/40 hover:text-cyan-200"
-                  >
-                    {about.healthUnavailableLink.replace("{n}", String(hiddenUnavailable.length))}
-                  </button>
-                ) : null}
-              </div>
-            </section>
-
-            <section>
-              <p className="hud-mono text-[10px] uppercase tracking-[0.16em] text-cyan-300/80">{ui.viewTitle}</p>
-              <div
-                className="mt-2 flex flex-wrap gap-1"
-                role="group"
-                aria-label={ui.viewTitle}
-                data-testid="osint-view-control"
-              >
-                {CONTINENT_IDS.map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    data-testid={`osint-view-${preset}`}
-                    title={ui.viewFull[preset]}
-                    aria-label={ui.viewFull[preset]}
-                    aria-pressed={viewPreset === preset}
-                    onClick={() => focusView(preset)}
-                    className={`osint-view-chip hud-mono shrink-0 ${viewPreset === preset ? "osint-view-chip--active" : ""}`}
-                  >
-                    {ui.view[preset]}
-                  </button>
-                ))}
-              </div>
-              <div
-                className="mt-2 flex items-center gap-1"
-                data-testid="osint-view-modes"
-                role="group"
-                aria-label="Map view controls"
-              >
-                <button type="button" data-testid="osint-mode-2d" aria-pressed={projection === "mercator"} onClick={() => chooseProjection("2d")}
-                  className={`rounded px-1.5 py-1 uppercase tracking-wider ${projection === "mercator" ? "bg-cyan-400/15 text-cyan-200" : "text-slate-400 hover:text-white"}`}>2D</button>
-                <button type="button" data-testid="osint-mode-3d" aria-pressed={projection === "globe"} onClick={() => chooseProjection("3d")}
-                  className={`rounded px-1.5 py-1 uppercase tracking-wider ${projection === "globe" ? "bg-cyan-400/15 text-cyan-200" : "text-slate-400 hover:text-white"}`}>3D</button>
-                <span className="mx-0.5 h-3 w-px bg-white/15" aria-hidden="true" />
-                <button type="button" data-testid="osint-mode-map" aria-pressed={!imagery} onClick={() => setImagery(false)}
-                  className={`rounded px-1.5 py-1 uppercase tracking-wider ${!imagery ? "bg-cyan-400/15 text-cyan-200" : "text-slate-400 hover:text-white"}`}>MAP</button>
-                <button type="button" data-testid="osint-mode-sat" aria-pressed={imagery} onClick={() => setImagery(true)}
-                  className={`rounded px-1.5 py-1 uppercase tracking-wider ${imagery ? "bg-cyan-400/15 text-cyan-200" : "text-slate-400 hover:text-white"}`}>SAT</button>
-              </div>
-              <div
-                className="mt-2 flex flex-wrap items-center gap-1"
-                data-testid="osint-tool-rail"
-              >
-                <button type="button" title={d.zoomIn} aria-label={d.zoomIn} onClick={() => zoomBy(1)} disabled={mapUnavailable} className="tool-button">+</button>
-                <button type="button" title={d.zoomOut} aria-label={d.zoomOut} onClick={() => zoomBy(-1)} disabled={mapUnavailable} className="tool-button">−</button>
-                <button type="button" title={d.rotateLeft} aria-label={d.rotateLeft} onClick={() => rotateBy(-45)} disabled={mapUnavailable} className="tool-button">↶</button>
-                <button type="button" title={d.rotateRight} aria-label={d.rotateRight} onClick={() => rotateBy(45)} disabled={mapUnavailable} className="tool-button">↷</button>
-                <button
-                  type="button"
-                  title="Find my location"
-                  aria-label="Find my location"
-                  onClick={() => {
-                    if (!navigator.geolocation) return;
-                    navigator.geolocation.getCurrentPosition(
-                      (position) => {
-                        const { latitude, longitude } = position.coords;
-                        mapRef.current?.flyTo({ center: [longitude, latitude], zoom: 10, duration: 1400, essential: true });
-                        pushFeed(`Location · ${latitude.toFixed(3)}, ${longitude.toFixed(3)}`);
-                      },
-                      () => pushFeed("Location unavailable"),
-                      { enableHighAccuracy: true, timeout: 12_000 },
-                    );
-                  }}
-                  disabled={mapUnavailable}
-                  className="tool-button"
-                >
-                  ⌖
-                </button>
-                <button type="button" title={d.resetView} aria-label={d.resetView} onClick={() => resetView()} disabled={mapUnavailable} className="tool-button">⌂</button>
-              </div>
-              <div
-                className="mt-2 flex items-center gap-2 text-[10px] text-slate-400"
-                data-testid="osint-scale"
-                aria-label="Map scale"
-              >
-                <span className="text-cyan-300">Z {mapScale.zoom.toFixed(1)}</span>
-                <span className="relative block h-2 border-b border-l border-r border-slate-400" style={{ width: mapScale.width }} aria-hidden="true" />
-                <span>{mapScale.label}</span>
-              </div>
-            </section>
-
-            <section className="space-y-2 border-t border-white/10 pt-3">
-              <button
-                type="button"
-                data-testid="osint-ticker-toggle"
-                onClick={() => setTickerOpen((open) => !open)}
-                className="w-full rounded border border-white/10 px-2 py-1.5 text-left hover:border-cyan-400/40 hover:text-white"
-              >
-                {tickerOpen ? ui.tickerHide : ui.tickerShow}
-              </button>
-              <button
-                type="button"
-                data-testid="osint-guide-open"
-                onClick={openGuide}
-                className="w-full rounded border border-white/10 px-2 py-1.5 text-left hover:border-cyan-400/40 hover:text-white"
-              >
-                {ui.guideOpen}
-              </button>
-              <div className="flex items-center gap-3 text-[11px]">
-                <Link href={localePath(locale, "docs")} className="text-cyan-300 underline underline-offset-2 hover:text-white">Docs</Link>
-                <span aria-hidden="true" className="text-slate-600">·</span>
-                <Link href={localePath(locale, "privacy")} className="text-cyan-300 underline underline-offset-2 hover:text-white">Privacy</Link>
-              </div>
-            </section>
           </div>
+          {toolsBody()}
+        </aside>
+      ) : null}
+
+      {/* Mobile: both sidebars hidden by default; the header menu opens either
+          as a sheet with the same content and a clear Close button. */}
+      {mobileMenuOpen ? (
+        <div
+          id="osint-header-menu"
+          data-testid="osint-header-menu"
+          className="glass-panel pointer-events-auto absolute left-3 right-3 top-[6.25rem] z-40 flex flex-col gap-1 p-2 md:hidden"
+        >
+          <button
+            type="button"
+            data-testid="osint-menu-layers"
+            onClick={() => { setMobileSheet("layers"); setMobileMenuOpen(false); }}
+            className="rounded border border-white/10 px-3 py-2 text-left text-[11px] text-cyan-200 hover:border-cyan-400/50 hover:text-white"
+          >
+            {d.layerPanelTitle}
+          </button>
+          <button
+            type="button"
+            data-testid="osint-menu-tools"
+            onClick={() => { setMobileSheet("tools"); setMobileMenuOpen(false); }}
+            className="rounded border border-white/10 px-3 py-2 text-left text-[11px] text-cyan-200 hover:border-cyan-400/50 hover:text-white"
+          >
+            {ui.toolsTitle}
+          </button>
+        </div>
+      ) : null}
+
+      {mobileSheet === "layers" ? (
+        <aside
+          id="osint-mobile-panel"
+          data-testid="osint-mobile-panel"
+          aria-label={d.layerPanelTitle}
+          className="glass-panel pointer-events-auto fixed inset-x-2 bottom-24 top-[6.5rem] z-40 flex flex-col p-3 md:hidden"
+        >
+          <div className="mb-2 flex shrink-0 items-center justify-between gap-2 border-b border-white/10 pb-2">
+            <p className="hud-mono truncate text-[10px] uppercase tracking-[0.18em] text-cyan-300">{d.layerPanelTitle}</p>
+            <button type="button" data-testid="osint-layers-close-mobile" onClick={() => setMobileSheet(null)} className="hud-mono shrink-0 rounded border border-white/15 px-2 py-0.5 text-[11px] text-slate-300 hover:border-cyan-400/50 hover:text-white">{d.close}</button>
+          </div>
+          <div className="osint-layer-scroll -mr-1 min-h-0 flex-1 overflow-y-auto pb-2 pr-1">{layerList()}</div>
+        </aside>
+      ) : null}
+
+      {mobileSheet === "tools" ? (
+        <aside
+          id="osint-mobile-tools-panel"
+          data-testid="osint-mobile-tools-panel"
+          role="dialog"
+          aria-modal="false"
+          aria-label={ui.toolsTitle}
+          className="glass-panel pointer-events-auto fixed inset-x-2 bottom-24 top-[6.5rem] z-40 flex flex-col p-3 md:hidden"
+        >
+          <div className="mb-2 flex shrink-0 items-center justify-between gap-2 border-b border-white/10 pb-2">
+            <p className="hud-mono truncate text-[10px] uppercase tracking-[0.16em] text-cyan-300">{ui.toolsTitle}</p>
+            <button type="button" data-testid="osint-tools-close-mobile" onClick={() => setMobileSheet(null)} className="hud-mono shrink-0 rounded border border-white/15 px-2 py-0.5 text-[11px] text-slate-300 hover:border-cyan-400/50 hover:text-white">{d.close}</button>
+          </div>
+          {toolsBody()}
         </aside>
       ) : null}
 
       {/* First-use guide: three short steps, dismissible and remembered. */}
-      {guideOpen && !toolsOpen && !aboutOpen && !caseOpen ? (
+      {guideOpen && !mobileSheet && !aboutOpen && !caseOpen ? (
         <aside
           data-testid="osint-guide"
           role="note"
@@ -2524,8 +2574,8 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       ) : null}
 
       {/* Selection card / details tray, above the ticker. */}
-      {selected && !toolsOpen ? (
-        <div className="glass-panel absolute bottom-24 right-3 z-20 w-[min(calc(100vw-7.5rem),18rem)] p-3 sm:bottom-16 sm:right-6 sm:w-72" data-testid="osint-selection-card">
+      {selected && !mobileSheet ? (
+        <div className="glass-panel absolute bottom-24 right-3 z-20 w-[min(calc(100vw-7.5rem),18rem)] p-3 md:bottom-20 md:right-[13.5rem] md:w-64 lg:right-[17.5rem]" data-testid="osint-selection-card">
           <div className="flex items-start justify-between gap-2">
             <p className="hud-mono text-[9px] uppercase tracking-[0.18em] text-amber-300">{d.selectionTitle}</p>
             <button type="button" onClick={clearSelection} aria-label={d.close} className="text-xs text-slate-400 hover:text-white">✕</button>
@@ -2553,8 +2603,8 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         </div>
       ) : null}
 
-      {searchSelection && !selected && !toolsOpen ? (
-        <div className="glass-panel absolute bottom-40 right-3 z-20 w-[min(calc(100vw-7.5rem),18rem)] p-3 sm:bottom-16 sm:right-6 sm:w-72" data-testid="osint-search-selection">
+      {searchSelection && !selected && !mobileSheet ? (
+        <div className="glass-panel absolute bottom-40 right-3 z-20 w-[min(calc(100vw-7.5rem),18rem)] p-3 sm:bottom-20 sm:right-[13.5rem] sm:w-64 lg:right-[17.5rem]" data-testid="osint-search-selection">
           <div className="flex items-start justify-between gap-2">
             <p className="hud-mono text-[9px] uppercase tracking-[0.18em] text-cyan-300">{d.selectionTitle}</p>
             <button type="button" onClick={clearSearchSelection} aria-label={d.close} className="text-xs text-slate-400 hover:text-white">✕</button>
@@ -2577,7 +2627,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
 
       {/* Optional live intel ticker: toggle from Tools and details. */}
       {tickerOpen ? (
-        <div className="osint-ticker pointer-events-auto absolute bottom-0 left-0 right-0 z-10 h-7 overflow-hidden border-t border-white/10 bg-[#04040A]/80" data-testid="osint-ticker" aria-label={d.feedTitle}>
+        <div className="osint-ticker pointer-events-auto absolute bottom-0 left-0 right-0 z-10 h-7 overflow-hidden border-t border-white/10 bg-[#04040A]/80 md:bottom-3 md:left-[13.5rem] md:right-[13.5rem] lg:left-[17.5rem] lg:right-[17.5rem]" data-testid="osint-ticker" aria-label={d.feedTitle}>
           <div className="osint-ticker-track hud-mono flex h-full w-max items-center whitespace-nowrap text-[10px] text-slate-400">
             {[0, 1].map((copy) => (
               <span key={copy} className="flex shrink-0 items-center">
