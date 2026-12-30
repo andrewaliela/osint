@@ -34,7 +34,7 @@ const ghostIcon = /"icon-opacity"\s*:\s*layer\.id\s*===\s*"satellites"\s*\?\s*0\
 check("markers: no ghosted icons for disabled layers", !ghostIcon);
 check(
   "markers: sub-layer icons carry the display",
-  /"icon-opacity"\s*:\s*layer\.id\s*===\s*"satellites"\s*\|\|\s*SUB_LAYERS\[layer\.id\]\.length\s*>\s*0\s*\?\s*0\s*:\s*0\.98/.test(globe),
+  /const ghost = layer\.id === "satellites" \|\| SUB_LAYERS\[layer\.id\]\.length > 0;[\s\S]*?"icon-opacity": ghost \? 0 : 0\.98/.test(globe),
 );
 
 // 3. Camera inventory: two classes, source-backed vs catalogue-only,

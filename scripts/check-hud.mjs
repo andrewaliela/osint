@@ -61,11 +61,32 @@ test("legend glyph equals marker glyph and global zoom declutters", () => {
   assert.ok(!globe.includes("SUB_LAYER_ICONS"), "divergent sub-layer glyph map must be removed");
   assert.ok(globe.includes("const Icon = LAYER_ICONS[layer.id];"), "legend sub-rows render the parent glyph");
   assert.ok(globe.includes('"icon-image": `sub-${sub.id}`') === false, "sub-layer markers must use the parent sprite");
+  // icon-allow-overlap is a zoom-constant property: a bare "case" on ["zoom"]
+  // fails style validation and the engine silently drops the whole layer
+  // (the empty-globe defect). Overlap is allowed at every zoom because
+  // collision declutter in globe projection suppresses ~95% of dense feeds
+  // (measured 2026-12-30: 1418 markers with overlap vs 103 decluttered at
+  // global zoom), which reads as an empty globe.
   assert.ok(
-    globe.includes('"icon-allow-overlap": ["case", ["<", ["zoom"], 4], false, true]'),
-    "global zoom must declutter overlapping glyphs",
+    globe.includes('"icon-allow-overlap": true'),
+    "markers must place freely at every zoom; zoom-conditional overlap is banned",
+  );
+  assert.ok(
+    !globe.includes('["case", ["<", ["zoom"]'),
+    "a case-on-zoom layout expression is rejected by the style spec and drops the layer",
+  );
+  assert.ok(
+    globe.includes('...(ghost ? { "icon-ignore-placement": true } : {})'),
+    "ghost carriers must not consume collision slots",
   );
   assert.ok(globe.includes('"icon-padding": 2'), "symbol padding gives dense feeds breathing room");
+});
+
+test("map diagnostic handle exposes the instance and style validation errors", () => {
+  const globe = read("components/osint-globe.tsx");
+  assert.ok(globe.includes("__osintMap"), "the browser checks need the map instance handle");
+  assert.ok(globe.includes("__osintMapErrors"), "style validation errors must be captured for the browser checks");
+  assert.ok(!globe.includes("rotateTo("), "idle bearing rotation invalidates symbol placement and starves the globe");
 });
 
 test("viewport refresh is debounced/coalesced with bounded concurrency and lazy snapshots", () => {

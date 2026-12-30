@@ -519,7 +519,6 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   const [searchSelection, setSearchSelection] = useState<SearchResult | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const lastInteractionRef = useRef(0);
-  const autoRotatingRef = useRef(false);
   const search: SearchStrings = searchStrings[locale] ?? searchStrings.en;
 
   useEffect(() => {
@@ -947,6 +946,17 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     // loaded ("Style is not done loading"). The projection is applied from the
     // style-ready handler below, together with all style-dependent layers.
     mapRef.current = map;
+    // Diagnostic handle for the browser checks and operator triage. Style
+    // validation failures (for example an invalid layout expression, which
+    // silently drops the layer) surface here but never in the browser console.
+    // Passive only: no secrets, no behaviour change.
+    const diag = window as unknown as { __osintMap?: maplibregl.Map; __osintMapErrors?: string[] };
+    diag.__osintMap = map;
+    diag.__osintMapErrors = [];
+    map.on("error", (event) => {
+      const list = (window as unknown as { __osintMapErrors?: string[] }).__osintMapErrors;
+      if (list && list.length < 50) list.push(String((event as { error?: { message?: string } }).error?.message ?? event));
+    });
 
     // Viewport-aware feeds refresh after the camera settles, not on every frame.
     // Programmatic set-up moves during the first second are not user pans.
@@ -1103,9 +1113,18 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
           });
         } else {
           // Point layers use the same Lucide glyphs as the legend, not coloured
-          // dots. Overlap is disabled at global zoom so dense feeds declutter
-          // instead of forming loops of stacked icons; each PNG carries its
-          // layer colour and a dark disc so it stays legible on the basemap.
+          // dots. `icon-allow-overlap` is a zoom-constant property: a zoom
+          // expression that is not a top-level "step" (for example a "case")
+          // fails style validation and the engine silently drops the whole
+          // layer, leaving an empty globe behind a populated HUD. Overlap is
+          // therefore allowed at every zoom: with 14 default layers the
+          // collision declutter in globe projection suppresses ~95% of dense
+          // feeds (measured 2026-12-30: 1418 markers with overlap vs 103
+          // decluttered at global zoom), which reads as an empty globe.
+          // Ghost carriers (the 3D satellite layer or the filtered `sub-*`
+          // layers draw the markers) never take collision slots: an invisible
+          // layer must not suppress visible markers or basemap labels.
+          const ghost = layer.id === "satellites" || SUB_LAYERS[layer.id].length > 0;
           target.addLayer({
             id: layer.id,
             type: "symbol",
@@ -1115,15 +1134,16 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
               "icon-size": ICON_SIZE as never,
               "icon-anchor": "center",
               "icon-rotation-alignment": "viewport",
-              "icon-allow-overlap": ["case", ["<", ["zoom"], 4], false, true],
+              "icon-allow-overlap": true,
               "icon-padding": 2,
+              ...(ghost ? { "icon-ignore-placement": true } : {}),
             },
             paint: {
               // Only enabled intelligence layers may draw markers. Layers with
               // sub-layers are carried by the filtered `sub-*` symbol layers;
               // a second ghosted marker set at 0.25 opacity would leave blurred
               // icons visible for disabled sub-layers, so it is removed entirely.
-              "icon-opacity": layer.id === "satellites" || SUB_LAYERS[layer.id].length > 0 ? 0 : 0.98,
+              "icon-opacity": ghost ? 0 : 0.98,
             },
           });
         }
@@ -1151,7 +1171,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
               "icon-size": ICON_SIZE as never,
               "icon-anchor": "center",
               "icon-rotation-alignment": "viewport",
-              "icon-allow-overlap": ["case", ["<", ["zoom"], 4], false, true],
+              "icon-allow-overlap": true,
               "icon-padding": 2,
             },
             paint: { "icon-opacity": 0.95 },
@@ -1785,45 +1805,11 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     setSearchSelection(null);
   }
 
-  // Very slow idle tilt on the X axis only. Every user interaction pauses it
-  // for 20s. setPitch uses duration 0 so navigation and picking are unaffected.
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !ready) return;
-    // The idle window starts when the map becomes usable, not at module load.
-    lastInteractionRef.current = Date.now();
-    const note = () => { if (!autoRotatingRef.current) lastInteractionRef.current = Date.now(); };
-    const events = ["dragstart", "zoomstart", "mousedown", "touchstart", "wheel"];
-    events.forEach((name) => map.on(name as Parameters<typeof map.on>[0], note));
-    // Layer toggles, panel toggle, search and tool buttons never touch the map
-    // layer events, so pause on any pointer/key interaction in the document too.
-    document.addEventListener("pointerdown", note, true);
-    document.addEventListener("keydown", note, true);
-    const motion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-    let reduce = motion?.matches ?? false;
-    const onMotion = (event: MediaQueryListEvent) => { reduce = event.matches; };
-    motion?.addEventListener?.("change", onMotion);
-    // Read-only observability: lets verification confirm idle motion and an
-    // immediate pause without touching React state or the map's click path.
-    const bearingEl = document.querySelector('[data-testid="osint-globe"]');
-    const publish = () => bearingEl?.setAttribute("data-map-bearing", map.getBearing().toFixed(2));
-    publish();
-    const timer = window.setInterval(() => {
-      if (reduce || !mapRef.current || Date.now() - lastInteractionRef.current < 20_000) return;
-      autoRotatingRef.current = true;
-      mapRef.current.rotateTo((mapRef.current.getBearing() + 0.10) % 360, { duration: 0 });
-      autoRotatingRef.current = false;
-      publish();
-    }, 400);
-    return () => {
-      events.forEach((name) => map.off(name as Parameters<typeof map.on>[0], note));
-      document.removeEventListener("pointerdown", note, true);
-      document.removeEventListener("keydown", note, true);
-      motion?.removeEventListener?.("change", onMotion);
-      window.clearInterval(timer);
-    };
-  }, [ready]);
-
+  // Idle bearing rotation was removed: every `rotateTo` invalidates MapLibre's
+  // symbol placement, and with 14 default layers the 2ms-per-frame placement
+  // pass could not complete before the next 400ms tick, leaving only a
+  // handful of markers visible after idle. It also re-triggered viewport feed
+  // refreshes. The camera stays still until the visitor moves it.
   function toggleLayer(id: LayerId) {
     const turningOn = !activeLayers[id];
     setActiveLayers((previous) => ({ ...previous, [id]: !previous[id] }));
@@ -2332,7 +2318,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         aria-expanded={panelOpen}
         aria-controls="osint-mobile-panel"
         onClick={() => setPanelOpen((open) => !open)}
-        className={`glass-panel hud-mono pointer-events-auto absolute bottom-12 left-3 z-30 flex items-center gap-2 px-3 py-2 text-[11px] text-cyan-200 sm:hidden ${panelOpen || toolsOpen ? "hidden" : ""}`}
+        className={`glass-panel hud-mono pointer-events-auto absolute bottom-24 left-3 z-30 flex items-center gap-2 px-3 py-2 text-[11px] text-cyan-200 sm:hidden ${panelOpen || toolsOpen ? "hidden" : ""}`}
       >
         <span aria-hidden="true">☰</span>{d.layerPanelTitle}
       </button>
@@ -2340,7 +2326,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         <div
           id="osint-mobile-panel"
           data-testid="osint-mobile-panel"
-          className="glass-panel fixed inset-x-2 bottom-20 z-40 flex max-h-[68dvh] flex-col gap-2 p-3 pb-4 sm:hidden"
+          className="glass-panel fixed inset-x-2 bottom-24 z-40 flex max-h-[68dvh] flex-col gap-2 p-3 pb-4 sm:hidden"
         >
           <div className="flex shrink-0 items-center justify-between">
             <p className="hud-mono text-[10px] uppercase tracking-[0.18em] text-cyan-300">{d.layerPanelTitle}</p>
@@ -2360,7 +2346,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
           role="dialog"
           aria-modal="false"
           aria-label={ui.toolsTitle}
-          className="glass-panel fixed bottom-20 right-3 top-[8.75rem] z-50 flex w-[min(92vw,21rem)] flex-col overflow-hidden sm:right-6"
+          className="glass-panel fixed bottom-24 right-3 top-[8.75rem] z-50 flex w-[min(92vw,21rem)] flex-col overflow-hidden sm:right-6"
         >
           <header className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 px-3 py-2">
             <p className="hud-mono text-[10px] uppercase tracking-[0.16em] text-cyan-300">{ui.toolsTitle}</p>
@@ -2555,7 +2541,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
 
       {/* Selection card / details tray, above the ticker. */}
       {selected && !toolsOpen ? (
-        <div className="glass-panel absolute bottom-16 right-3 z-20 w-[min(calc(100vw-7.5rem),18rem)] p-3 sm:right-6 sm:w-72" data-testid="osint-selection-card">
+        <div className="glass-panel absolute bottom-24 right-3 z-20 w-[min(calc(100vw-7.5rem),18rem)] p-3 sm:bottom-16 sm:right-6 sm:w-72" data-testid="osint-selection-card">
           <div className="flex items-start justify-between gap-2">
             <p className="hud-mono text-[9px] uppercase tracking-[0.18em] text-amber-300">{d.selectionTitle}</p>
             <button type="button" onClick={clearSelection} aria-label={d.close} className="text-xs text-slate-400 hover:text-white">✕</button>
@@ -2584,7 +2570,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
       ) : null}
 
       {searchSelection && !selected && !toolsOpen ? (
-        <div className="glass-panel absolute bottom-28 right-3 z-20 w-[min(calc(100vw-7.5rem),18rem)] p-3 sm:bottom-16 sm:right-6 sm:w-72" data-testid="osint-search-selection">
+        <div className="glass-panel absolute bottom-40 right-3 z-20 w-[min(calc(100vw-7.5rem),18rem)] p-3 sm:bottom-16 sm:right-6 sm:w-72" data-testid="osint-search-selection">
           <div className="flex items-start justify-between gap-2">
             <p className="hud-mono text-[9px] uppercase tracking-[0.18em] text-cyan-300">{d.selectionTitle}</p>
             <button type="button" onClick={clearSearchSelection} aria-label={d.close} className="text-xs text-slate-400 hover:text-white">✕</button>

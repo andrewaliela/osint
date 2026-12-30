@@ -30,6 +30,16 @@ const VIEWPORTS = [
   { name: "390x844", width: 390, height: 844 },
   { name: "320x700", width: 320, height: 700 },
 ];
+
+/**
+ * Floor for placed OSINT markers at the initial global zoom. Feeds loading is
+ * not marker rendering: the engine silently drops any layer whose layout fails
+ * style validation, and a dropped layer leaves an empty globe behind a fully
+ * populated HUD. This harness stubs feeds with 2 features each (22 markers
+ * across the default carriers), so the floor is fixture-scaled; real-feed
+ * density is verified separately against the built server.
+ */
+const MIN_GLOBAL_MARKERS = 15;
 const TINY_PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
   "base64",
@@ -257,6 +267,27 @@ try {
       } catch {
         // Long-task observer unavailable.
       }
+      // Measure real browser-side in-flight feed/snapshot concurrency. Node
+      // route handlers can outlive aborted fetches and overcount the peak.
+      window.__osintConcurrency = { feeds: 0, snapshots: 0, peakFeeds: 0, peakSnapshots: 0 };
+      const originalFetch = window.fetch.bind(window);
+      window.fetch = (input, init) => {
+        const url = typeof input === "string" ? input : input instanceof Request ? input.url : String(input);
+        const isFeed = /\/api\/feeds\/[^/?]+/.test(url);
+        const isSnapshot = /\/api\/snapshot\/(?!manifest)[^/?]+/.test(url);
+        if (!isFeed && !isSnapshot) return originalFetch(input, init);
+        const counter = window.__osintConcurrency;
+        if (isFeed) { counter.feeds += 1; counter.peakFeeds = Math.max(counter.peakFeeds, counter.feeds); }
+        if (isSnapshot) { counter.snapshots += 1; counter.peakSnapshots = Math.max(counter.peakSnapshots, counter.snapshots); }
+        const done = () => {
+          if (isFeed) counter.feeds -= 1;
+          if (isSnapshot) counter.snapshots -= 1;
+        };
+        return originalFetch(input, init).then(
+          (response) => { done(); return response; },
+          (error) => { done(); throw error; },
+        );
+      };
     });
 
     await context.route("**/*", async (route) => {
@@ -274,9 +305,14 @@ try {
             try {
               await sleep(120);
               if (id === "seismicLive") {
+                if (trackedFeeds.get(id) === url) trackedFeeds.delete(id);
                 await route.continue();
                 return;
               }
+              // Release before fulfilling: the app may queue the next feed as
+              // soon as this response reaches the browser, before Node runs a
+              // finally block, which would otherwise overcount concurrency.
+              if (trackedFeeds.get(id) === url) trackedFeeds.delete(id);
               await route.fulfill({
                 status: 200,
                 contentType: "application/json",
@@ -302,6 +338,7 @@ try {
             try {
               const response = await route.fetch();
               await sleep(90);
+              if (trackedSnapshots.get(id) === url) trackedSnapshots.delete(id);
               await route.fulfill({ response });
             } finally {
               if (trackedSnapshots.get(id) === url) trackedSnapshots.delete(id);
@@ -373,6 +410,82 @@ try {
     }
     assertLayout(label, layout);
 
+    if (desktop) {
+      // Feeds loading is not marker rendering. The engine silently drops any
+      // layer whose layout fails style validation (an invalid zoom
+      // expression), so assert the style kept every OSINT symbol layer, no
+      // validation error fired, and real markers are placed at global zoom.
+      const markers = await page.evaluate(async (minimum) => {
+        const map = window.__osintMap;
+        if (!map) return { fatal: "map diagnostic handle missing" };
+        const expected = [
+          "aviation", "sub-av-live", "sub-av-military", "sub-av-airports",
+          "maritime", "satellites", "cctv", "sub-cctv-feeds", "sub-cctv-locations",
+          "news", "sub-news-reports", "sub-news-geo", "radio", "infrastructure",
+          "sub-infra-datacenter", "sub-infra-dam", "regions", "sub-reg-land",
+          "sub-reg-marine", "sub-reg-city", "opensky", "feodo", "openMeteo",
+          "osmPois", "sub-osm-hospital", "sub-osm-education", "sub-osm-power",
+          "sub-osm-industrial", "sub-osm-other", "seismic", "fires", "weather",
+          "sub-wx-events", "sub-wx-alerts", "sub-wx-metar", "sub-wx-pirep",
+          "sub-wx-hazard", "conflict", "cyber",
+        ];
+        const styleIds = new Set(map.getStyle().layers.map((layer) => layer.id));
+        const missing = expected.filter((id) => !styleIds.has(id));
+        const present = expected.filter((id) => styleIds.has(id));
+        // Ghost carriers (opacity 0: the 3D satellite layer or the filtered
+        // sub-layers draw the markers) and off-by-default geodata layers are
+        // asserted for presence but not counted: only visible carriers count.
+        const carriers = [
+          "sub-av-live", "sub-av-military", "sub-av-airports", "maritime",
+          "sub-cctv-feeds", "sub-cctv-locations", "sub-news-reports", "sub-news-geo",
+          "radio", "opensky", "feodo", "openMeteo", "sub-wx-events",
+          "sub-wx-alerts", "sub-wx-metar", "sub-wx-pirep", "sub-wx-hazard",
+          "seismic", "fires", "conflict", "cyber",
+        ].filter((id) => styleIds.has(id));
+        const countRendered = () => {
+          let total = 0;
+          const perLayer = {};
+          for (const id of carriers) {
+            try {
+              const rows = map.queryRenderedFeatures({ layers: [id] }).length;
+              perLayer[id] = rows;
+              total += rows;
+            } catch { /* style mid-swap */ }
+          }
+          return { total, perLayer };
+        };
+        // Progressive hydration means data (and therefore placement) keeps
+        // landing for a while: every setData invalidates the symbol pass and
+        // the final placement only completes after the last commit. Poll
+        // generously instead of sampling a half-hydrated globe.
+        let rendered = countRendered();
+        for (let attempt = 0; attempt < 40 && rendered.total < minimum; attempt++) {
+          await new Promise((resolve) => setTimeout(resolve, 600));
+          rendered = countRendered();
+        }
+        const readLayout = (id, property) => {
+          try { return JSON.stringify(map.getLayoutProperty(id, property)); } catch { return "missing"; }
+        };
+        const errors = (window.__osintMapErrors ?? []).slice();
+        return {
+          missing,
+          rendered,
+          errorCount: errors.length,
+          fatalErrors: errors.filter((message) => /expression may only be used|Failed to parse|non-existing layer/i.test(message)),
+          allowOverlap: readLayout("aviation", "icon-allow-overlap"),
+          ghostIgnorePlacement: readLayout("satellites", "icon-ignore-placement"),
+        };
+      }, MIN_GLOBAL_MARKERS);
+      if (markers.fatal) fail(`${label}: ${markers.fatal}`);
+      if (markers.missing?.length) fail(`${label}: style dropped ${markers.missing.length} OSINT symbol layers (${markers.missing.join(",")})`);
+      if (markers.fatalErrors?.length) fail(`${label}: ${markers.fatalErrors.length} style validation errors; first: ${markers.fatalErrors[0]}`);
+      if (markers.rendered?.total < MIN_GLOBAL_MARKERS) fail(`${label}: only ${markers.rendered?.total} markers rendered at global zoom, expected at least ${MIN_GLOBAL_MARKERS}`);
+      if (markers.allowOverlap !== "true") fail(`${label}: aviation icon-allow-overlap is ${markers.allowOverlap}`);
+      if (markers.ghostIgnorePlacement !== "true") fail(`${label}: ghost satellite carrier icon-ignore-placement is ${markers.ghostIgnorePlacement}`);
+      const visibleLayers = Object.entries(markers.rendered?.perLayer ?? {}).filter(([, rows]) => rows > 0).length;
+      pass(`${label}: ${markers.rendered?.total} markers rendered at global zoom across ${visibleLayers} layers; map errors=${markers.errorCount}`);
+    }
+
     // Search flow: coordinate result reuses the details card without overlap.
     const searchInput = page.locator('[data-testid="osint-search"] input');
     await searchInput.fill("18, 2");
@@ -436,6 +549,9 @@ try {
         if (!feedRequests.includes(id)) fail(`${label}: enabling ${id} did not request its feed`);
         if (!snapshotRequests.includes(id)) fail(`${label}: enabling ${id} did not request its snapshot`);
       }
+      const concurrency = await page.evaluate(() => window.__osintConcurrency ?? { peakFeeds: 0, peakSnapshots: 0 });
+      peakFeeds = concurrency.peakFeeds;
+      peakSnapshots = concurrency.peakSnapshots;
       pass(`${label}: lazy layers requested on enable; peak feed concurrency=${peakFeeds}, snapshot concurrency=${peakSnapshots}`);
     } else {
       // Mobile layer sheet works and hides the toggle while open.
