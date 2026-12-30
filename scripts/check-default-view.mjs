@@ -11,13 +11,17 @@ test("independent showcase does not link to the product dashboard or a malformed
   assert.ok(!source("info-pages").includes("iyrinUrl"));
 });
 
-test("default globe enables Fires and lands on the visitor's continent then region", () => {
+test("default globe enables all 17 layers and opens on Africa without geolocation", () => {
   const globe = source("osint-globe");
   const defaults = globe.match(/const DEFAULT_ON[^=]*= \[([^\]]*)\]/)?.[1];
   assert.ok(defaults?.includes('"fires"'), "Fires is missing from the default layers");
-  const startup = globe.split("// Land on the user's own continent")[1]?.split("// Feed client")[0];
-  assert.ok(startup?.includes("jumpTo({ center: target.center })"), "startup must use the continent centre");
-  assert.ok(startup?.includes("flyTo({ center: [longitude, latitude], zoom: 3.2"), "granted geolocation re-centres on the visitor at region zoom");
+  for (const id of ["aviation", "maritime", "satellites", "cctv", "news", "radio", "opensky", "feodo", "openMeteo", "seismic", "fires", "weather", "conflict", "cyber", "infrastructure", "regions", "osmPois"]) {
+    assert.ok(defaults?.includes(`"${id}"`), `${id} is missing from the default layers`);
+  }
+  assert.ok(globe.includes('useState<ViewPreset>("africa")'), "Africa is the default selected view");
+  assert.ok(globe.includes("center: VIEW_PRESETS.africa.center") && globe.includes("zoom: VIEW_PRESETS.africa.zoom"), "map opens on the Africa preset");
+  assert.ok(!globe.includes("resolveInitialCenter") && !globe.includes("requestVisitorCenter"), "no timezone/geolocation startup auto-jump");
+  assert.ok(!globe.includes("Land on the user's own continent"), "continent auto-jump startup removed");
 });
 
 test("boot screen shows the animated halo and scan sweep and live video has no playback controls", () => {

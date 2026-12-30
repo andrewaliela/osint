@@ -22,7 +22,6 @@ import type { Feature, FeatureCollection, LineString, Point, Polygon } from "geo
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { GlobeDictionary } from "@/lib/dictionaries";
 import type { Locale } from "@/lib/i18n";
-import { requestVisitorCenter, resolveInitialCenter } from "@/lib/initial-view";
 import { LAYER_ICONS, SUB_LAYER_COLORS, SUB_LAYER_ICONS } from "@/lib/marker-icons";
 import { localePath } from "@/lib/site";
 import {
@@ -265,15 +264,15 @@ function graticuleCollection(): FeatureCollection<LineString> {
 type SatVisual = SatPoint & { entity: Entity };
 type SatTrack = { lng: number; lat: number; altKm: number; at: number };
 
-/** All 14 non-geodata intelligence layers are on by default with bounded
- *  progressive hydration; geodata layers stay off until the visitor enables them. */
+/** All 17 intelligence layers are on by default with bounded progressive
+ *  hydration; every sub-layer except airports and cities is also on at load. */
 const DEFAULT_ON: LayerId[] = [
   "aviation", "maritime", "satellites", "cctv", "news", "radio",
   "opensky", "feodo", "openMeteo", "seismic", "fires", "weather",
-  "conflict", "cyber",
+  "conflict", "cyber", "infrastructure", "regions", "osmPois",
 ];
 
-/** Light layers first; heavier layers load lazily when enabled. */
+/** Light layers first; heavier layers follow through the same bounded queue. */
 const FEED_LOAD_ORDER: readonly LayerId[] = [
   "fires", "seismic", "weather", "news", "conflict", "cyber",
   "feodo", "openMeteo", "radio",
@@ -437,16 +436,15 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   const [toolsOpen, setToolsOpen] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileSheet, setMobileSheet] = useState<"layers" | "tools" | null>(null);
-  const [tickerOpen, setTickerOpen] = useState(true);
   const [guideOpen, setGuideOpen] = useState(false);
   const [mapUnavailable, setMapUnavailable] = useState(false);
   const [offlineStyle, setOfflineStyle] = useState(false);
   const [projection, setProjection] = useState<"globe" | "mercator">("globe");
   const [activeLayers, setActiveLayers] = useState<Record<LayerId, boolean>>(DEFAULT_ACTIVE);
-  // Every layer and sub-layer is on at load except geodata parents (in
-  // DEFAULT_ON) and the airports sub-layer; visitors can switch any of them off.
+  // Every sub-layer is on at load except airports and cities; visitors can
+  // switch any of them off.
   const [activeSubLayers, setActiveSubLayers] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(Object.values(SUB_LAYERS).flat().map((sub) => [sub.id, sub.id !== "av-airports"])),
+    Object.fromEntries(Object.values(SUB_LAYERS).flat().map((sub) => [sub.id, sub.id !== "av-airports" && sub.id !== "reg-city"])),
   );
   const activeSubLayersRef = useRef(activeSubLayers);
   const [selected, setSelected] = useState<Entity | null>(null);
@@ -472,12 +470,12 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   // icons blink even when a poll returns exactly the same points.
   const dataSignaturesRef = useRef<Record<string, string>>({});
   const [cameraTarget, setCameraTarget] = useState<CameraTarget | null>(null);
-  const [viewPreset, setViewPreset] = useState<ViewPreset>("global");
+  const [viewPreset, setViewPreset] = useState<ViewPreset>("africa");
   const graticule = false;
   const [satellitePoints, setSatellitePoints] = useState(0);
   const [imagery, setImagery] = useState(false);
   const [terrain3d, setTerrain3d] = useState(false);
-  const [mapScale, setMapScale] = useState({ zoom: 2.0, label: "2000 km", width: 102 });
+  const [mapScale, setMapScale] = useState({ zoom: 2.6, label: "1000 km", width: 78 });
   const terrainRef = useRef(false);
   const imageryRef = useRef(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -901,21 +899,15 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
 
     maplibregl.setWorkerUrl(`/vendor/maplibre/${maplibregl.getVersion()}/maplibre-gl-worker.mjs`);
 
-    // Open near the visitor without a permission prompt. Reuse the same zoom
-    // 2.0 used by the reset control. Resolve the centre before creating the
-    // map so the first requested viewport is already the right one.
-    const initialView = resolveInitialCenter({
-      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      permissionState: "prompt",
-    });
-
+    // Open on Africa by default. No geolocation or timezone lookup runs at
+    // startup; the globe only moves when the visitor picks a view or searches.
     let map: maplibregl.Map;
     try {
       map = new maplibregl.Map({
         container,
         style: ONLINE_STYLE_URL,
-        center: initialView.center,
-        zoom: 2.0,
+        center: VIEW_PRESETS.africa.center,
+        zoom: VIEW_PRESETS.africa.zoom,
         minZoom: 0.4,
         maxZoom: 18,
         attributionControl: { compact: false },
@@ -1380,57 +1372,6 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     };
   }, [ready]);
 
-  // Land on the user's own continent without a permission prompt. Browser
-  // timezone is a good continent signal; only already-granted geolocation is
-  // used for a more precise fly-to.
-  useEffect(() => {
-    if (!ready) return;
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
-    let continent: ViewPreset = "global";
-    if (tz.startsWith("Europe/")) continent = "europe";
-    else if (tz.startsWith("Asia/")) continent = "asia";
-    else if (tz.startsWith("Australia/") || tz.startsWith("Pacific/")) continent = "oceania";
-    else if (tz.startsWith("Antarctica/")) continent = "antarctica";
-    else if (tz.startsWith("America/")) {
-      const south = /Argentina|Sao_Paulo|Buenos_Aires|Lima|Bogota|Santiago|Caracas|La_Paz|Montevideo|Asuncion|Quito|Cayenne/;
-      continent = south.test(tz) ? "southAmerica" : "northAmerica";
-    }
-    queueMicrotask(() => setViewPreset(continent));
-    const target = VIEW_PRESETS[continent];
-    mapRef.current?.jumpTo({ center: target.center });
-    // Centre on the visitor when we can, but never after they have moved the
-    // map themselves. A granted permission uses the position immediately; a
-    // prompt asks once; a denial leaves the timezone centre in place.
-    const centreOnVisitor = (latitude: number, longitude: number) => {
-      if (lastInteractionRef.current) return;
-      mapRef.current?.flyTo({ center: [longitude, latitude], zoom: 3.2, duration: 1200, essential: true });
-    };
-    const askVisitor = () => {
-      void requestVisitorCenter().then((visitor) => {
-        if (visitor) centreOnVisitor(visitor.center[1], visitor.center[0]);
-      });
-    };
-    if (navigator.permissions?.query) {
-      navigator.permissions
-        .query({ name: "geolocation" as PermissionName })
-        .then((result) => {
-          if (result.state === "denied") return;
-          if (result.state === "granted") {
-            navigator.geolocation.getCurrentPosition(
-              (position) => centreOnVisitor(position.coords.latitude, position.coords.longitude),
-              askVisitor,
-              { maximumAge: 300_000, timeout: 6_000 },
-            );
-            return;
-          }
-          askVisitor();
-        })
-        .catch(askVisitor);
-    } else {
-      askVisitor();
-    }
-  }, [ready]);
-
   // Feed client -----------------------------------------------------------
   // One bounded queue for viewport-aware layer requests. Each request has its
   // own deadline and in-flight guard, and only active layers are polled. Pan
@@ -1847,22 +1788,6 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
     mapRef.current?.flyTo({ center: target.center, zoom: target.zoom, duration: 900, essential: true });
   }
 
-  function resetView() {
-    setViewPreset("global");
-    mapRef.current?.flyTo({ center: [18, 2], zoom: 2.0, bearing: 0, pitch: 0, duration: 900, essential: true });
-    setSelected(null);
-  }
-
-  function zoomBy(delta: number) {
-    const map = mapRef.current;
-    if (map) map.easeTo({ zoom: map.getZoom() + delta, duration: 300 });
-  }
-
-  function rotateBy(delta: number) {
-    const map = mapRef.current;
-    if (map) map.easeTo({ bearing: map.getBearing() + delta, duration: 400 });
-  }
-
   function clearSelection() {
     popupRef.current?.remove();
     popupRef.current = null;
@@ -2148,37 +2073,6 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         className={`rounded px-1.5 py-1 uppercase tracking-wider ${imagery ? "bg-cyan-400/15 text-cyan-200" : "text-slate-400 hover:text-white"}`}>SAT</button>
     </div>
     <div
-      className="mt-2 flex flex-wrap items-center gap-1"
-      data-testid="osint-tool-rail"
-    >
-      <button type="button" title={d.zoomIn} aria-label={d.zoomIn} onClick={() => zoomBy(1)} disabled={mapUnavailable} className="tool-button">+</button>
-      <button type="button" title={d.zoomOut} aria-label={d.zoomOut} onClick={() => zoomBy(-1)} disabled={mapUnavailable} className="tool-button">−</button>
-      <button type="button" title={d.rotateLeft} aria-label={d.rotateLeft} onClick={() => rotateBy(-45)} disabled={mapUnavailable} className="tool-button">↶</button>
-      <button type="button" title={d.rotateRight} aria-label={d.rotateRight} onClick={() => rotateBy(45)} disabled={mapUnavailable} className="tool-button">↷</button>
-      <button
-        type="button"
-        title="Find my location"
-        aria-label="Find my location"
-        onClick={() => {
-          if (!navigator.geolocation) return;
-          navigator.geolocation.getCurrentPosition(
-            (position) => {
-              const { latitude, longitude } = position.coords;
-              mapRef.current?.flyTo({ center: [longitude, latitude], zoom: 10, duration: 1400, essential: true });
-              pushFeed(`Location · ${latitude.toFixed(3)}, ${longitude.toFixed(3)}`);
-            },
-            () => pushFeed("Location unavailable"),
-            { enableHighAccuracy: true, timeout: 12_000 },
-          );
-        }}
-        disabled={mapUnavailable}
-        className="tool-button"
-      >
-        ⌖
-      </button>
-      <button type="button" title={d.resetView} aria-label={d.resetView} onClick={() => resetView()} disabled={mapUnavailable} className="tool-button">⌂</button>
-    </div>
-    <div
       className="mt-2 flex items-center gap-2 text-[10px] text-slate-400"
       data-testid="osint-scale"
       aria-label="Map scale"
@@ -2190,14 +2084,6 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   </section>
 
   <section className="space-y-2 border-t border-white/10 pt-3">
-    <button
-      type="button"
-      data-testid="osint-ticker-toggle"
-      onClick={() => setTickerOpen((open) => !open)}
-      className="w-full rounded border border-white/10 px-2 py-1.5 text-left hover:border-cyan-400/40 hover:text-white"
-    >
-      {tickerOpen ? ui.tickerHide : ui.tickerShow}
-    </button>
     <button
       type="button"
       data-testid="osint-guide-open"
@@ -2219,7 +2105,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   return (
     <div
       ref={rootRef}
-      className={`osint-globe fixed inset-0 z-0 overflow-hidden bg-[#04040A]${tickerOpen ? "" : " osint-globe--no-ticker"}`}
+      className="osint-globe fixed inset-0 z-0 overflow-hidden bg-[#04040A]"
       style={{ position: "fixed", inset: 0, width: "100vw", height: "100dvh" }}
       data-testid="osint-globe"
       data-satellites-3d={sat3dInstalled ? "installed" : "pending"}
@@ -2625,9 +2511,8 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         />
       ) : null}
 
-      {/* Optional live intel ticker: toggle from Tools and details. */}
-      {tickerOpen ? (
-        <div className="osint-ticker pointer-events-auto absolute bottom-0 left-0 right-0 z-10 h-7 overflow-hidden border-t border-white/10 bg-[#04040A]/80" data-testid="osint-ticker" aria-label={d.feedTitle}>
+      {/* Permanent live intel ticker footer. */}
+      <div className="osint-ticker pointer-events-auto absolute bottom-0 left-0 right-0 z-10 h-7 overflow-hidden border-t border-white/10 bg-[#04040A]/80" data-testid="osint-ticker" aria-label={d.feedTitle}>
           <div className="osint-ticker-track hud-mono flex h-full w-max items-center whitespace-nowrap text-[10px] text-slate-400">
             {[0, 1].map((copy) => (
               <span key={copy} className="flex shrink-0 items-center">
@@ -2648,8 +2533,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
               </span>
             ))}
           </div>
-        </div>
-      ) : null}
+      </div>
 
       <LoadingOverlay state={loaderState} strings={d.loading} />
 

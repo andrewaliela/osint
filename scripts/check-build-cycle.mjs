@@ -87,28 +87,16 @@ const camera = read("components/camera-viewer.tsx");
 check("camera stream: no player controls", !/\bcontrols\b/.test(uncomment(camera)));
 check("camera stream: muted autoplay keeps live playback possible", /autoPlay/.test(camera) && /muted/.test(camera) && /playsInline/.test(camera));
 
-// 5. Default view Z 2.0 / 2000 km.
-check("default view: map starts at zoom 2.0", /new maplibregl\.Map\(\{[\s\S]*?zoom:\s*2\.0/.test(globe));
-check("default view: scale strip reads Z 2.0 / 2000 km", /useState\(\{\s*zoom:\s*2\.0,\s*label:\s*"2000 km"/.test(globe));
-check("default view: reset returns to zoom 2.0", /function resetView\(\)[\s\S]*?zoom:\s*2\.0/.test(globe));
+// 5. Default view: Africa preset at zoom 2.6 / 1000 km, selected on load.
+check("default view: Africa preset is the selected view", /useState<ViewPreset>\("africa"\)/.test(globe));
+check("default view: map starts on the Africa preset", /new maplibregl\.Map\(\{[\s\S]*?center:\s*VIEW_PRESETS\.africa\.center[\s\S]*?zoom:\s*VIEW_PRESETS\.africa\.zoom/.test(globe));
+check("default view: Africa preset centred on [18, 2] at zoom 2.6", /africa:\s*\{\s*center:\s*\[18,\s*2\],\s*zoom:\s*2\.6\s*\}/.test(globe));
+check("default view: scale strip starts at Z 2.6 / 1000 km", /useState\(\{\s*zoom:\s*2\.6,\s*label:\s*"1000 km"/.test(globe));
+check("default view: ticker toggle and navigation icon rail removed", !globe.includes('data-testid="osint-ticker-toggle"') && !globe.includes('data-testid="osint-tool-rail"'));
 
-// 6. Location load with a privacy-safe random fallback. Pure functions are
-//    unit-tested here, then the globe is checked for their use at zoom 2.0.
-if (!existsSync("lib/initial-view.ts")) {
-  check("location: initial-view module exists", false);
-} else {
-  const view = await import("../lib/initial-view.ts");
-  const precise = view.resolveInitialCenter({ timeZone: "Africa/Nairobi", permissionState: "granted", position: { latitude: -1.29, longitude: 36.82 } });
-  check("location: granted position wins", precise.source === "geolocation" && precise.center[0] === 36.82 && precise.center[1] === -1.29, JSON.stringify(precise));
-  const tz = view.resolveInitialCenter({ timeZone: "Africa/Nairobi", permissionState: "prompt", random: () => 0 });
-  check("location: timezone lands near the user without a prompt", tz.source === "timezone" && tz.center[0] === 18 && tz.center[1] === 2, JSON.stringify(tz));
-  const denied = view.resolveInitialCenter({ timeZone: "Europe/London", permissionState: "denied", random: () => 0.99 });
-  const unknown = view.resolveInitialCenter({ timeZone: "", permissionState: "prompt", random: () => 0.5 });
-  check("location: denial uses random fallback", denied.source === "random" && view.FALLBACK_CENTERS.some((c) => c[0] === denied.center[0] && c[1] === denied.center[1]), JSON.stringify(denied));
-  check("location: unknown timezone uses random fallback", unknown.source === "random" && view.FALLBACK_CENTERS.some((c) => c[0] === unknown.center[0] && c[1] === unknown.center[1]), JSON.stringify(unknown));
-  check("location: fallback pool is distributed and valid", view.FALLBACK_CENTERS.length >= 4 && view.FALLBACK_CENTERS.every(([lng, lat]) => lng >= -180 && lng <= 180 && lat >= -90 && lat <= 90));
-  check("location: globe uses resolver and keeps zoom 2.0", /resolveInitialCenter\(/.test(globe) && /flyTo\(\{[\s\S]*?zoom:\s*2\.0/.test(globe));
-}
+// 6. No timezone/geolocation startup auto-jump: the globe stays on Africa.
+check("location: no initial-view resolver or geolocation startup in the globe", !/resolveInitialCenter|requestVisitorCenter/.test(globe));
+check("location: no continent auto-jump effect", !globe.includes("Land on the user's own continent"));
 
 // 7. Independent identity: no iyrin self-description and no malformed URL.
 const scanRoots = ["app", "components", "lib", "docs"];

@@ -380,7 +380,7 @@ try {
       const globe = document.querySelector('[data-testid="osint-globe"]');
       return globe?.getAttribute("data-satellites-3d") === "installed";
     }, null, { timeout: 15_000 }).catch(() => {});
-    await waitUntil(() => feedRequests.length >= 14, 12000);
+    await waitUntil(() => feedRequests.length >= 17, 12000);
     await sleep(900);
 
     const initialFeedRequests = [...feedRequests];
@@ -388,23 +388,29 @@ try {
     const expectedDefaults = [
       "aviation", "maritime", "satellites", "cctv", "news", "radio",
       "opensky", "feodo", "openMeteo", "seismic", "fires", "weather",
-      "conflict", "cyber",
+      "conflict", "cyber", "infrastructure", "regions", "osmPois",
     ];
     for (const id of expectedDefaults) {
       if (!initialFeedRequests.includes(id)) fail(`${label}: default layer ${id} was not requested`);
     }
-    for (const heavy of ["infrastructure", "regions", "osmPois"]) {
-      if (initialFeedRequests.includes(heavy)) fail(`${label}: geodata layer ${heavy} loaded eagerly`);
-      if (initialSnapshotRequests.includes(heavy)) fail(`${label}: geodata snapshot ${heavy} loaded eagerly`);
-    }
-    if (initialFeedRequests.length !== 14) fail(`${label}: expected 14 initial feed requests, got ${initialFeedRequests.length} (${initialFeedRequests.join(",")})`);
-    if (initialSnapshotRequests.length > 14) fail(`${label}: expected at most 14 initial snapshot layer requests, got ${initialSnapshotRequests.length}`);
+    if (initialFeedRequests.length !== 17) fail(`${label}: expected 17 initial feed requests, got ${initialFeedRequests.length} (${initialFeedRequests.join(",")})`);
+    if (initialSnapshotRequests.length > 17) fail(`${label}: expected at most 17 initial snapshot layer requests, got ${initialSnapshotRequests.length}`);
     pass(`${label}: initial requests feeds=[${initialFeedRequests.join(",")}] snapshot=[${initialSnapshotRequests.join(",")}]`);
 
     const desktop = viewport.width >= 768;
     const layout = await measure(page);
     if ((await page.locator('[data-testid="osint-mode-map"]').getAttribute("aria-pressed")) !== "true") fail(`${label}: default basemap is not MAP`);
     if ((await page.locator('[data-testid="osint-mode-sat"]').getAttribute("aria-pressed")) !== "false") fail(`${label}: default basemap is SAT`);
+    const defaultView = await page.evaluate(() => {
+      const map = window.__osintMap;
+      return {
+        attr: document.querySelector('[data-testid="osint-globe"]')?.getAttribute("data-view"),
+        center: map ? map.getCenter().toArray() : null,
+        zoom: map ? map.getZoom() : null,
+      };
+    });
+    if (defaultView.attr !== "africa") fail(`${label}: default selected view is ${defaultView.attr}, expected africa`);
+    if (!defaultView.center || Math.abs(defaultView.center[0] - 18) > 8 || Math.abs(defaultView.center[1] - 2) > 8 || Math.abs((defaultView.zoom ?? 0) - 2.6) > 0.2) fail(`${label}: map did not open on Africa (center ${JSON.stringify(defaultView.center)}, zoom ${defaultView.zoom})`);
     if (desktop) {
       if (layout.railDisplay === "none") fail(`${label}: desktop Intelligence Layers sidebar is hidden by default`);
       if (layout.toolsPanelDisplay === "none") fail(`${label}: desktop Tools and Details sidebar is hidden by default`);
@@ -532,9 +538,10 @@ try {
           .map((el) => el.getAttribute("data-testid")?.replace("osint-sublayer-", "")),
         checkedSubs: document.querySelectorAll('input[data-testid^="osint-sublayer-"]:checked').length,
       }));
-      if ((unchecked.parents ?? []).join(",") !== "infrastructure,regions,osmPois") fail(`${label}: unchecked parent layers on load are [${(unchecked.parents ?? []).join(",")}], expected geodata only`);
-      if ((unchecked.subs ?? []).join(",") !== "av-airports") fail(`${label}: unchecked sub-layers on load are [${(unchecked.subs ?? []).join(",")}], expected only av-airports`);
-      pass(`${label}: on-load defaults: all 14 non-geodata layers + ${unchecked.checkedSubs} sub-layers checked; geodata and av-airports off`);
+      if ((unchecked.parents ?? []).length !== 0) fail(`${label}: unchecked parent layers on load are [${(unchecked.parents ?? []).join(",")}], expected all layers on`);
+      if ((unchecked.subs ?? []).join(",") !== "av-airports,reg-city") fail(`${label}: unchecked sub-layers on load are [${(unchecked.subs ?? []).join(",")}], expected only av-airports,reg-city`);
+      if (unchecked.checkedSubs !== 26) fail(`${label}: expected 26 checked sub-layers on load, got ${unchecked.checkedSubs}`);
+      pass(`${label}: on-load defaults: all 17 layers + ${unchecked.checkedSubs} sub-layers checked; only airports and cities off`);
     }
 
     // Search flow: coordinate result reuses the details card without overlap.
@@ -567,43 +574,32 @@ try {
       if ((await page.locator('[data-testid="osint-mode-map"]').getAttribute("aria-pressed")) !== "true") fail(`${label}: MAP control did not activate`);
       await page.locator('[data-testid="osint-mode-sat"]').click();
       if ((await page.locator('[data-testid="osint-mode-sat"]').getAttribute("aria-pressed")) !== "true") fail(`${label}: SAT control did not activate`);
-      const zoomBefore = await page.locator('[data-testid="osint-scale"]').innerText();
-      await page.locator('[data-testid="osint-tool-rail"] button').first().click();
-      await sleep(500);
-      const zoomAfter = await page.locator('[data-testid="osint-scale"]').innerText();
-      if (zoomBefore === zoomAfter) fail(`${label}: zoom-in control did not change the scale readout (${zoomBefore})`);
+      if (await page.locator('[data-testid="osint-tool-rail"]').count() !== 0) fail(`${label}: navigation icon rail is still rendered in Tools and Details`);
+      if (await page.locator('[data-testid="osint-ticker-toggle"]').count() !== 0) fail(`${label}: ticker hide/show button is still rendered`);
       await page.locator('[data-testid="osint-view-europe"]').click();
       await page.waitForFunction(() => document.querySelector('[data-testid="osint-globe"]')?.getAttribute("data-view") === "europe", null, { timeout: 3000 }).catch(() => fail(`${label}: view preset did not update data-view`));
-      const tickerToggle = page.locator('[data-testid="osint-ticker-toggle"]');
-      const hideLabel = await tickerToggle.innerText();
-      await tickerToggle.click();
-      await page.waitForFunction(() => !document.querySelector('[data-testid="osint-ticker"]'), null, { timeout: 3000 }).catch(() => fail(`${label}: ticker did not hide`));
-      await page.waitForFunction((before) => document.querySelector('[data-testid="osint-ticker-toggle"]')?.textContent !== before, hideLabel, { timeout: 3000 }).catch(() => fail(`${label}: ticker toggle label did not change`));
-      await tickerToggle.click();
-      await page.waitForSelector('[data-testid="osint-ticker"]');
-      await page.waitForFunction((before) => document.querySelector('[data-testid="osint-ticker-toggle"]')?.textContent === before, hideLabel, { timeout: 3000 }).catch(() => fail(`${label}: ticker toggle label did not restore`));
+      await page.locator('[data-testid="osint-view-africa"]').click();
+      await page.waitForFunction(() => document.querySelector('[data-testid="osint-globe"]')?.getAttribute("data-view") === "africa", null, { timeout: 3000 }).catch(() => fail(`${label}: Africa view preset did not re-select`));
+      if (await page.locator('[data-testid="osint-ticker"]').count() !== 1) fail(`${label}: permanent footer ticker is missing`);
       await page.locator('[data-testid="osint-guide-open"]').click();
       await page.waitForSelector('[data-testid="osint-guide"]');
       await page.locator('[data-testid="osint-guide-dismiss"]').click();
       await page.waitForSelector('[data-testid="osint-guide"]', { state: "detached" });
       pass(`${label}: symmetric sidebars, tools controls, view presets and ticker verified`);
 
-      // Lazy loading and concurrency cap: enable the inactive geodata layers.
+      // All geodata layers load by default; verify their feeds and snapshots
+      // were requested within the bounded concurrency caps.
       await page.locator('[data-testid="osint-layer-icon-aviation"]').waitFor();
       const targets = ["regions", "infrastructure", "osmPois"];
-      for (const id of targets) {
-        const checkbox = page.locator(`label:has([data-testid="osint-layer-icon-${id}"]) input[type="checkbox"]`);
-        await checkbox.check({ force: true });
-      }
       await waitUntil(() => targets.every((id) => feedRequests.includes(id)) && targets.every((id) => snapshotRequests.includes(id)), 6000);
       for (const id of targets) {
-        if (!feedRequests.includes(id)) fail(`${label}: enabling ${id} did not request its feed`);
-        if (!snapshotRequests.includes(id)) fail(`${label}: enabling ${id} did not request its snapshot`);
+        if (!feedRequests.includes(id)) fail(`${label}: default layer ${id} did not request its feed`);
+        if (!snapshotRequests.includes(id)) fail(`${label}: default layer ${id} did not request its snapshot`);
       }
       const concurrency = await page.evaluate(() => window.__osintConcurrency ?? { peakFeeds: 0, peakSnapshots: 0 });
       peakFeeds = concurrency.peakFeeds;
       peakSnapshots = concurrency.peakSnapshots;
-      pass(`${label}: lazy layers requested on enable; peak feed concurrency=${peakFeeds}, snapshot concurrency=${peakSnapshots}`);
+      pass(`${label}: all 17 default layers requested with bounded concurrency; peak feed concurrency=${peakFeeds}, snapshot concurrency=${peakSnapshots}`);
     } else {
       // Both sidebars hidden by default; header menu opens either sheet.
       await page.locator('[data-testid="osint-menu-toggle"]').click();

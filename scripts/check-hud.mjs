@@ -20,7 +20,7 @@ test("HUD CSS cascade never forces display on data-testid controls", () => {
   assert.ok(!/\.osint-language\s*\{[^}]*bottom:/.test(css), "language control no longer floats over bottom controls");
 });
 
-test("HUD hierarchy keeps symmetric full-height sidebars, mobile header menu and optional ticker", () => {
+test("HUD hierarchy keeps symmetric full-height sidebars, mobile header menu and permanent ticker", () => {
   const globe = read("components/osint-globe.tsx");
   assert.ok(globe.includes('data-testid="osint-status-bar"'));
   assert.ok(globe.includes('data-testid="osint-search"'));
@@ -32,7 +32,8 @@ test("HUD hierarchy keeps symmetric full-height sidebars, mobile header menu and
   assert.ok(globe.includes('data-testid="osint-tools-toggle"'));
   assert.ok(globe.includes('data-testid="osint-menu-toggle"'));
   assert.ok(globe.includes("md:hidden"), "mobile header menu and sheets must be hidden on desktop");
-  assert.ok(globe.includes('data-testid="osint-ticker-toggle"'));
+  assert.ok(!globe.includes('data-testid="osint-ticker-toggle"'), "the ticker is permanent and has no hide/show button");
+  assert.ok(!globe.includes('data-testid="osint-tool-rail"'), "the navigation icon rail is removed from Tools and Details");
   assert.ok(/osint-ticker[^`]*absolute bottom-0 left-0 right-0/.test(globe), "footer ticker spans the full bottom width");
   assert.ok(globe.includes('data-testid="osint-guide"'));
   assert.ok(globe.includes('data-testid="osint-guide-dismiss"'));
@@ -46,18 +47,15 @@ test("HUD hierarchy keeps symmetric full-height sidebars, mobile header menu and
   assert.ok(!globe.includes('map.on("move", update)'));
 });
 
-test("default active layers are all 14 non-geodata intelligence layers", () => {
+test("default active layers are all 17 intelligence layers", () => {
   const globe = read("components/osint-globe.tsx");
   const defaults = globe.match(/const DEFAULT_ON: LayerId\[\] = \[([\s\S]*?)\];/)?.[1] ?? "";
   const ids = [...defaults.matchAll(/"([^"]+)"/g)].map((match) => match[1]);
   assert.deepEqual(ids, [
     "aviation", "maritime", "satellites", "cctv", "news", "radio",
     "opensky", "feodo", "openMeteo", "seismic", "fires", "weather",
-    "conflict", "cyber",
+    "conflict", "cyber", "infrastructure", "regions", "osmPois",
   ]);
-  for (const geodata of ["infrastructure", "regions", "osmPois"]) {
-    assert.ok(!ids.includes(geodata), `${geodata} is geodata and must stay off by default`);
-  }
 });
 
 test("legend glyph equals marker glyph and global zoom declutters", () => {
@@ -103,17 +101,18 @@ test("legend glyph equals marker glyph and global zoom declutters", () => {
   assert.ok(globe.includes('"icon-padding": 2'), "symbol padding gives dense feeds breathing room");
 });
 
-test("all layers and sub-layers default on except geodata and airports", () => {
+test("all layers and sub-layers default on except airports and cities", () => {
   const globe = read("components/osint-globe.tsx");
   const defaults = globe.match(/const DEFAULT_ON: LayerId\[\] = \[([\s\S]*?)\];/)?.[1] ?? "";
   const parentIds = [...defaults.matchAll(/"([^"]+)"/g)].map((match) => match[1]);
   assert.deepEqual(parentIds, [
     "aviation", "maritime", "satellites", "cctv", "news", "radio",
     "opensky", "feodo", "openMeteo", "seismic", "fires", "weather",
-    "conflict", "cyber",
+    "conflict", "cyber", "infrastructure", "regions", "osmPois",
   ]);
   const subDefaults = globe.match(/const \[activeSubLayers[\s\S]*?\]\)\),/)?.[0] ?? "";
-  assert.ok(subDefaults.includes('sub.id !== "av-airports"'), "only the airports sub-layer may be off by default");
+  assert.ok(subDefaults.includes('sub.id !== "av-airports"'), "airports sub-layer is off by default");
+  assert.ok(subDefaults.includes('sub.id !== "reg-city"'), "cities sub-layer is off by default");
   assert.ok(!subDefaults.includes("sat-comms"), "all other sub-layers must be on by default");
 });
 
