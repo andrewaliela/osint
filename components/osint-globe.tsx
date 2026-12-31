@@ -312,6 +312,7 @@ const DEFAULT_ACTIVE = Object.fromEntries(
 type GlobeProps = {
   globe: GlobeDictionary;
   locale: Locale;
+  languageControl?: React.ReactNode;
 };
 
 function initialFeeds(): Record<LayerId, LayerFeed> {
@@ -408,7 +409,7 @@ function feedIsUnavailable(feed: LayerFeed): boolean {
   return feed.state === "unavailable" || feed.state === "key_missing";
 }
 
-export function OsintGlobe({ globe, locale }: GlobeProps) {
+export function OsintGlobe({ globe, locale, languageControl }: GlobeProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const popupRef = useRef<maplibregl.Popup | null>(null);
@@ -442,10 +443,9 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   const [offlineStyle, setOfflineStyle] = useState(false);
   const [projection, setProjection] = useState<"globe" | "mercator">("globe");
   const [activeLayers, setActiveLayers] = useState<Record<LayerId, boolean>>(DEFAULT_ACTIVE);
-  // Every sub-layer is on at load except airports and cities; visitors can
-  // switch any of them off.
+  // Every sub-layer is on at load; visitors can switch any of them off.
   const [activeSubLayers, setActiveSubLayers] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(Object.values(SUB_LAYERS).flat().map((sub) => [sub.id, sub.id !== "av-airports" && sub.id !== "reg-city"])),
+    Object.fromEntries(Object.values(SUB_LAYERS).flat().map((sub) => [sub.id, true])),
   );
   const activeSubLayersRef = useRef(activeSubLayers);
   const [selected, setSelected] = useState<Entity | null>(null);
@@ -2106,7 +2106,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
   return (
     <div
       ref={rootRef}
-      className="osint-globe fixed inset-0 z-0 overflow-hidden bg-[#04040A]"
+      className="osint-globe fixed inset-0 z-0 overflow-clip bg-[#04040A]"
       style={{ position: "fixed", inset: 0, width: "100vw", height: "100dvh" }}
       data-testid="osint-globe"
       data-satellites-3d={sat3dInstalled ? "installed" : "pending"}
@@ -2155,13 +2155,14 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
 
       {/* Compact top HUD: status row and place search, bounded to the column
           between the two desktop sidebars with the language control at right. */}
-      <div className="pointer-events-none absolute left-3 right-3 top-3 z-30 flex flex-col gap-2 md:left-[13.5rem] md:right-[13.5rem] lg:left-[17.5rem] lg:right-[17.5rem]">
+      <div className="pointer-events-none absolute left-3 right-3 top-3 z-[70] flex flex-col gap-2 md:z-30 md:left-[13.5rem] md:right-[13.5rem] lg:left-[17.5rem] lg:right-[17.5rem]">
         <div
-          className="glass-panel hud-mono pointer-events-auto mr-[6.875rem] flex min-w-0 items-center gap-1.5 px-2 py-1.5 text-[11px] text-slate-200 md:mr-[8.25rem] md:gap-2 md:px-3"
+          className="glass-panel hud-mono pointer-events-auto flex min-w-0 flex-wrap items-center gap-1.5 px-2 py-1.5 text-[11px] text-slate-200 md:mr-[8.25rem] md:gap-2 md:px-3"
           data-testid="osint-status-bar"
         >
+          <span className="osint-mobile-brand hud-mono basis-full text-[10px] font-semibold tracking-[0.14em] text-cyan-300 md:hidden">OPEN SOURCE INTELLIGENCE</span>
           <span className="hidden min-w-0 shrink-0 items-center font-semibold tracking-[0.12em] text-cyan-300 xl:inline-flex">OPEN SOURCE INTELLIGENCE</span>
-          <span className="min-w-0 flex-1 truncate">
+          <span className="min-w-0 flex-1">
             {snapshotLayers > 0 ? (
               <StatusChip
                 kind="snapshot"
@@ -2187,7 +2188,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
               aria-label={about.open}
               title={about.open}
               onClick={openAbout}
-              className="pointer-events-auto shrink-0 rounded border border-cyan-400/25 px-1.5 py-0.5 text-[11px] font-medium text-cyan-200 hover:border-cyan-300/60 hover:text-white"
+              className="pointer-events-auto hidden shrink-0 rounded border border-cyan-400/25 px-1.5 py-0.5 text-[11px] font-medium text-cyan-200 hover:border-cyan-300/60 hover:text-white md:inline-flex"
             >
               <span className="lg:hidden">{ui.aboutShort}</span>
               <span className="hidden lg:inline">{about.open}</span>
@@ -2198,7 +2199,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
               aria-label={`${caseStrings.title} (${caseItems.length})`}
               title={`${caseStrings.title} (${caseItems.length})`}
               onClick={openCase}
-              className="pointer-events-auto shrink-0 rounded border border-white/15 px-1.5 py-0.5 text-[11px] font-medium text-slate-200 hover:border-cyan-300/60 hover:text-white"
+              className="pointer-events-auto hidden shrink-0 rounded border border-white/15 px-1.5 py-0.5 text-[11px] font-medium text-slate-200 hover:border-cyan-300/60 hover:text-white md:inline-flex"
             >
               {caseStrings.open} ({caseItems.length})
             </button>
@@ -2210,7 +2211,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
               aria-label={ui.toolsTitle}
               title={ui.toolsTitle}
               onClick={() => setMobileMenuOpen((open) => !open)}
-              className="pointer-events-auto shrink-0 rounded border border-white/15 px-1.5 py-0.5 text-[11px] font-medium text-cyan-200 hover:border-cyan-300/60 hover:text-white md:hidden"
+              className="pointer-events-auto inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded border border-white/15 text-base font-medium text-cyan-200 hover:border-cyan-300/60 hover:text-white md:hidden"
             >
               ☰
             </button>
@@ -2380,7 +2381,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
         <div
           id="osint-header-menu"
           data-testid="osint-header-menu"
-          className="glass-panel pointer-events-auto absolute left-3 right-3 top-[6.25rem] z-40 flex flex-col gap-1 p-2 md:hidden"
+          className="glass-panel pointer-events-auto absolute left-3 right-3 top-[8rem] z-[70] flex flex-col gap-1 p-2 md:hidden"
         >
           <button
             type="button"
@@ -2398,6 +2399,23 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
           >
             {ui.toolsTitle}
           </button>
+          <button
+            type="button"
+            data-testid="osint-menu-about"
+            onClick={() => { openAbout(); setMobileMenuOpen(false); }}
+            className="rounded border border-white/10 px-3 py-2 text-left text-[11px] text-cyan-200 hover:border-cyan-400/50 hover:text-white"
+          >
+            {about.open}
+          </button>
+          <button
+            type="button"
+            data-testid="osint-menu-case"
+            onClick={() => { openCase(); setMobileMenuOpen(false); }}
+            className="rounded border border-white/10 px-3 py-2 text-left text-[11px] text-cyan-200 hover:border-cyan-400/50 hover:text-white"
+          >
+            {caseStrings.open} ({caseItems.length})
+          </button>
+          {languageControl ? <div className="osint-menu-language pt-1" data-testid="osint-menu-language">{languageControl}</div> : null}
         </div>
       ) : null}
 
@@ -2406,7 +2424,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
           id="osint-mobile-panel"
           data-testid="osint-mobile-panel"
           aria-label={d.layerPanelTitle}
-          className="glass-panel pointer-events-auto fixed inset-x-2 bottom-24 top-[6.5rem] z-40 flex flex-col p-3 md:hidden"
+          className="glass-panel pointer-events-auto fixed inset-x-2 bottom-24 top-[8rem] z-40 flex flex-col p-3 md:hidden"
         >
           <div className="mb-2 flex shrink-0 items-center justify-between gap-2 border-b border-white/10 pb-2">
             <p className="hud-mono truncate text-[10px] uppercase tracking-[0.18em] text-cyan-300">{d.layerPanelTitle}</p>
@@ -2423,7 +2441,7 @@ export function OsintGlobe({ globe, locale }: GlobeProps) {
           role="dialog"
           aria-modal="false"
           aria-label={ui.toolsTitle}
-          className="glass-panel pointer-events-auto fixed inset-x-2 bottom-24 top-[6.5rem] z-40 flex flex-col p-3 md:hidden"
+          className="glass-panel pointer-events-auto fixed inset-x-2 bottom-24 top-[8rem] z-40 flex flex-col p-3 md:hidden"
         >
           <div className="mb-2 flex shrink-0 items-center justify-between gap-2 border-b border-white/10 pb-2">
             <p className="hud-mono truncate text-[10px] uppercase tracking-[0.16em] text-cyan-300">{ui.toolsTitle}</p>

@@ -539,9 +539,9 @@ try {
         checkedSubs: document.querySelectorAll('input[data-testid^="osint-sublayer-"]:checked').length,
       }));
       if ((unchecked.parents ?? []).length !== 0) fail(`${label}: unchecked parent layers on load are [${(unchecked.parents ?? []).join(",")}], expected all layers on`);
-      if ((unchecked.subs ?? []).join(",") !== "av-airports,reg-city") fail(`${label}: unchecked sub-layers on load are [${(unchecked.subs ?? []).join(",")}], expected only av-airports,reg-city`);
-      if (unchecked.checkedSubs !== 26) fail(`${label}: expected 26 checked sub-layers on load, got ${unchecked.checkedSubs}`);
-      pass(`${label}: on-load defaults: all 16 layers + ${unchecked.checkedSubs} sub-layers checked; only airports and cities off`);
+      if ((unchecked.subs ?? []).length !== 0) fail(`${label}: unchecked sub-layers on load are [${(unchecked.subs ?? []).join(",")}], expected all sub-layers on`);
+      if (unchecked.checkedSubs !== 28) fail(`${label}: expected 28 checked sub-layers on load, got ${unchecked.checkedSubs}`);
+      pass(`${label}: on-load defaults: all 16 layers + ${unchecked.checkedSubs} sub-layers checked`);
     }
 
     // Search flow: coordinate result reuses the details card without overlap.
@@ -564,6 +564,7 @@ try {
       await page.waitForSelector('[data-testid="osint-tools-panel"]', { state: "detached" });
       await page.locator('[data-testid="osint-tools-toggle"]').click();
       await page.waitForSelector('[data-testid="osint-tools-panel"]');
+      await page.waitForTimeout(400);
       const toolsLayout = await measure(page);
       assertLayout(`${label} (both sidebars restored)`, toolsLayout);
       await page.locator('[data-testid="osint-mode-2d"]').click();

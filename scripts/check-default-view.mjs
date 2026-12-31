@@ -24,6 +24,16 @@ test("default globe enables all 16 layers and opens on Africa without geolocatio
   assert.ok(!globe.includes("Land on the user's own continent"), "continent auto-jump startup removed");
 });
 
+test("all sub-layers default on at load, including airports and cities", () => {
+  const globe = source("osint-globe");
+  const init = globe.match(/useState<Record<string, boolean>>\(\(\) =>\s*([\s\S]*?)\),\s*\);/)?.[1];
+  assert.ok(init, "activeSubLayers initializer not found");
+  assert.ok(init.includes('sub.id !== "av-airports"') === false && init.includes('sub.id !== "reg-city"') === false, "sub-layers are still excluded by default");
+  assert.ok(init.includes("Object.values(SUB_LAYERS).flat()"), "initializer does not enumerate every sub-layer");
+  assert.ok(!/:\s*false/.test(init), "a sub-layer defaults to false");
+  assert.ok(globe.includes("Every sub-layer is on at load"), "default-on comment missing");
+});
+
 test("boot screen shows the animated halo and scan sweep and live video has no playback controls", () => {
   const loader = source("loading-overlay");
   assert.ok(loader.includes("osint-loader__halo") && loader.includes("osint-loader__scan") && loader.includes("osint-loader__bar"));

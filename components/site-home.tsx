@@ -6,6 +6,7 @@ import type { SnapshotSummary } from "@/lib/snapshot";
 import { aboutStrings } from "./osint-about-strings";
 import { OsintGlobe } from "./osint-globe";
 import { SiteShell } from "./site-shell";
+import { LanguageToggle } from "./language-toggle";
 
 /**
  * The home surface is the fullscreen globe and its HUD. The globe comes first
@@ -111,7 +112,11 @@ export function SiteHome({ locale, snapshot = null }: { locale: Locale; snapshot
             </div>
           </noscript>
         )}
-        <OsintGlobe globe={d.globe} locale={locale} />
+        <OsintGlobe
+          globe={d.globe}
+          locale={locale}
+          languageControl={<LanguageToggle locale={locale} path="/" label={d.labels.language} />}
+        />
       </main>
     </SiteShell>
   );

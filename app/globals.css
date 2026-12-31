@@ -12,6 +12,23 @@ body {
 .osint-viewport { position: fixed; inset: 0; width: 100vw; height: 100dvh; overflow: hidden; }
 
 /* Language control floats at the top-right and reserves space in the status bar. */
+/* P6: on mobile the language control moves into the single header menu. */
+@media (max-width: 767px) {
+  .osint-language { display: none; }
+}
+.osint-mobile-brand { display: flex; align-items: center; gap: 0.45rem; }
+.osint-mobile-brand::before {
+  content: "";
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border: 1px solid #00e5ff;
+  border-radius: 3px;
+  background: rgba(0, 229, 255, 0.25);
+}
+.osint-menu-language { border-top: 1px solid rgb(255 255 255 / 12%); padding-top: 0.5rem; }
+.osint-menu-language .osint-lang-select { width: 100%; min-height: 44px; }
 .osint-language { position: fixed; top: 0.75rem; right: 0.75rem; z-index: 50; }
 .osint-language button { padding: 0.4rem 0.55rem; font-size: 0.75rem; min-width: 42px; min-height: 42px; }
 @media (min-width: 768px) {

@@ -105,7 +105,7 @@ test("legend glyph equals marker glyph and global zoom declutters", () => {
   assert.ok(globe.includes('"icon-padding": 2'), "symbol padding gives dense feeds breathing room");
 });
 
-test("all layers and sub-layers default on except airports and cities", () => {
+test("all layers and sub-layers default on at load", () => {
   const globe = read("components/osint-globe.tsx");
   const defaults = globe.match(/const DEFAULT_ON: LayerId\[\] = \[([\s\S]*?)\];/)?.[1] ?? "";
   const parentIds = [...defaults.matchAll(/"([^"]+)"/g)].map((match) => match[1]);
@@ -115,9 +115,10 @@ test("all layers and sub-layers default on except airports and cities", () => {
     "conflict", "cyber", "infrastructure", "regions", "osmPois",
   ]);
   const subDefaults = globe.match(/const \[activeSubLayers[\s\S]*?\]\)\),/)?.[0] ?? "";
-  assert.ok(subDefaults.includes('sub.id !== "av-airports"'), "airports sub-layer is off by default");
-  assert.ok(subDefaults.includes('sub.id !== "reg-city"'), "cities sub-layer is off by default");
-  assert.ok(!subDefaults.includes("sat-comms"), "all other sub-layers must be on by default");
+  assert.ok(subDefaults.includes("Object.values(SUB_LAYERS).flat()"), "every sub-layer must be enumerated");
+  assert.ok(!subDefaults.includes('sub.id !== "av-airports"'), "airports sub-layer must default on");
+  assert.ok(!subDefaults.includes('sub.id !== "reg-city"'), "cities sub-layer must default on");
+  assert.ok(!/:\s*false/.test(subDefaults), "no sub-layer may default off");
 });
 
 test("symmetric full-height sidebars, Close buttons, mobile header menu and bounded search", () => {
